@@ -46,6 +46,11 @@ Run `supabase/billing.sql`. Plans stay **off** for everyone.
    product, named "Founding". Copy both price IDs (`price_...`).
    Tournament, league and extra-round prices don't need products: the
    checkout function sends the price from `plan_tiers`.
+   **Tax code:** with Stripe's Managed Payments on (the default for new
+   accounts), every product needs a tax code. Edit the club product and set
+   its tax code to "Software as a service (SaaS) - personal use"
+   (`txcd_10103000`). The checkout function sends the same code for
+   everything else; to change it, set the `STRIPE_TAX_CODE` secret.
 2. **Customer portal.** Go to Settings → Billing → Customer portal and
    activate it. Allow updating the payment method, viewing invoices and
    cancelling subscriptions. For testing, set cancellation to

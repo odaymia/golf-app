@@ -6,7 +6,8 @@
 // name it "create-checkout", paste this file. Secrets (Edge Functions ->
 // Secrets): STRIPE_SECRET_KEY (sk_test_... while testing),
 // STRIPE_PRICE_CLUB, STRIPE_PRICE_CLUB_FOUNDING (recurring yearly prices),
-// optional APP_URL (default https://scribblegolfclub.com).
+// optional APP_URL (default https://scribblegolfclub.com), optional
+// STRIPE_TAX_CODE (default txcd_10103000, software as a service).
 // Needs supabase/billing.sql. Prices for tournaments, leagues and add-on
 // rounds come from public.plan_tiers, never from the app. See
 // docs/billing-setup.md.
@@ -21,6 +22,10 @@ const json = (body: unknown, status = 200) =>
 
 const env = (k: string) => (globalThis as any).Deno?.env.get(k) ?? '';
 const FOUNDING_CLUBS = 50;
+// Stripe tax code for what we sell (software as a service). Stripe's
+// Managed Payments (on by default for new accounts) refuses products
+// without one. Override with the STRIPE_TAX_CODE secret.
+const TAX_CODE = () => env('STRIPE_TAX_CODE') || 'txcd_10103000';
 
 // Stripe's API takes form encoding with bracketed keys.
 export function formEncode(obj: Record<string, unknown>, prefix = ''): string {
@@ -121,7 +126,7 @@ async function handler(req: Request) {
         const size = t.max_players == null ? 'any size' : `up to ${t.max_players} players`;
         name = `${lg.name}: ${kind} plan, ${size}${plan?.spentCents ? ' (upgrade)' : ''}`;
       }
-      line = { price_data: { currency: 'usd', unit_amount: cents, product_data: { name } }, quantity: 1 };
+      line = { price_data: { currency: 'usd', unit_amount: cents, product_data: { name, tax_code: TAX_CODE() } }, quantity: 1 };
     } else if (product === 'club') {
       mode = 'subscription';
       const clubs = await db('purchases?product=eq.club&select=id', { headers: { Prefer: 'count=exact' } });
