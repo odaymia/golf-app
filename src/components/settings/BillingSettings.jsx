@@ -65,7 +65,7 @@ export default function BillingSettings() {
           <>
             <p>Every league and tournament you organize, any size, for one yearly price.</p>
             <p className="muted small">
-              {money(PRICES.clubYear)} a year. Founding price {money(PRICES.clubFoundingYear)} a year for the first 50 clubs. Cancel any time.
+              {money(PRICES.clubYear)} a year. Founding price {money(PRICES.clubFoundingYear)} a year for the first 50 clubs. Plus sales tax where it applies. Cancel any time.
             </p>
             <button className="btn btn-primary full" disabled={!!busy} onClick={() => run('club', () => buy({ product: 'club' }))}>
               {busy === 'club' ? 'Opening checkout…' : 'Get the club plan'}

@@ -132,7 +132,7 @@ export default function PlanCard({ data, reload }) {
             </div>
           )}
           <p className="hint">
-            Paid once{kind === 'league' ? ' per season (15 rounds or 12 months)' : ''} on Stripe’s secure checkout. Players never pay. Running a club? The
+            Paid once{kind === 'league' ? ' per season (15 rounds or 12 months)' : ''} on Stripe’s secure checkout, plus sales tax where it applies. Players never pay. Running a club? The
             club plan in Settings covers every league and tournament you organize.
           </p>
         </div>
