@@ -90,7 +90,7 @@ export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onD
             <RyderSetup data={data} computed={computed} me={me} reload={reload} onOpenEvent={openEvent} />
           </div>
         ) : section === 'overview' ? (
-          <ProOverview data={data} computed={computed} isAdmin={isAdmin} go={go} openEvent={openEvent} />
+          <ProOverview data={data} computed={computed} isAdmin={isAdmin} go={go} openEvent={openEvent} reload={reload} />
         ) : section === 'players' ? (
           <ProPlayers data={data} computed={computed} me={me} isAdmin={isAdmin} reload={reload} />
         ) : section === 'schedule' ? (

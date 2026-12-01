@@ -22,6 +22,21 @@ import { getSession, loadProfile, onAuthChange } from './lib/account.js';
 // straight back there.
 import { readPlace, writePlace } from './lib/place.js';
 import { logEvent, logVisit } from './lib/usage.js';
+import { readBillingTestParam } from './lib/plans.js';
+import { saveCheckoutResult } from './lib/billing.js';
+
+// Billing (docs/billing-setup.md): ?billing=test|off turns test mode on or
+// off on this phone; back from Stripe: ?checkout=done|cancel&league=ID
+// opens that league (its Plan card shows the result).
+readBillingTestParam();
+saveCheckoutResult();
+const LINKED_LEAGUE = (() => {
+  const q = new URLSearchParams(location.search);
+  const id = q.get('league');
+  if (!q.has('billing') && !q.has('checkout') && !id) return null;
+  history.replaceState(null, '', location.pathname);
+  return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+})();
 
 // Shared post link (/app/?post=ID), read once when the app loads.
 const LINKED_POST = (() => {
@@ -111,6 +126,14 @@ export default function App() {
     setSocialStart({ name: 'post', params: { postId: linkedPost }, under: 'feed' });
     setScreen('social');
   }, [ready, linkedPost]);
+
+  // Back from Stripe checkout: open the league that was paid for.
+  useEffect(() => {
+    if (!ready || !LINKED_LEAGUE) return;
+    setLeagueStart(null);
+    setLeagueId(LINKED_LEAGUE);
+    setScreen('league');
+  }, [ready]);
 
   // Every change to the round is written to the device right away, and a
   // shared round queues what changed for the other phones.

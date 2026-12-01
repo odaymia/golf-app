@@ -1,3 +1,4 @@
+import PlanCard from '../PlanCard.jsx';
 import { orderEvents } from '../../lib/league/season.js';
 import { Standings } from '../LeagueHome.jsx';
 import TournamentBoard from '../TournamentBoard.jsx';
@@ -6,7 +7,7 @@ const fmtDate = (d) =>
   d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'No date';
 
 // The commissioner's home: the numbers, what needs doing, and the top of the table.
-export default function ProOverview({ data, computed, isAdmin, go, openEvent }) {
+export default function ProOverview({ data, computed, isAdmin, go, openEvent, reload }) {
   const { members } = data;
   const events = orderEvents(data.events);
   const today = new Date().toLocaleDateString('en-CA');
@@ -38,6 +39,7 @@ export default function ProOverview({ data, computed, isAdmin, go, openEvent }) 
   return (
     <div className="pro-page">
       <h2 className="pro-h">Overview</h2>
+      {isAdmin && <PlanCard data={data} reload={reload} />}
       <div className="pro-stats">
         <div className="pro-stat">
           <span>Players</span>

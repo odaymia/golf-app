@@ -46,8 +46,9 @@ to add to dues. The club plan is still about a quarter of Golf Genius
   anything in the app can be bypassed.
 
 ## Payments
-- Sell organizer plans on the website (Stripe checkout, same setup as
-  instructors, docs/instructors.md) to avoid the 15–30% store fee.
+- Built (test mode first): Stripe Checkout + webhook + customer portal, see
+  docs/billing-setup.md. Organizer plans sell on Stripe's web checkout to
+  avoid the 15–30% store fee.
 - Store apps: Apple/Google generally require in-app purchase for digital
   goods; US rules changed in 2025 to allow linking out to web checkout.
   Check the current rules when submitting.

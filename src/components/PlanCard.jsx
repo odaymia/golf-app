@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react';
+import { buy, loadPlan, takeCheckoutResult } from '../lib/billing.js';
+import { LIMITS, LEAGUE_TIERS, TOURNAMENT_TIERS, billingTestMode, playedRounds, plansLive, tierToBuy, upgradeCents } from '../lib/plans.js';
+
+const money = (cents) => `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`;
+const sizeText = (t) => (t.maxPlayers == null ? 'any size' : `up to ${t.maxPlayers} players`);
+// Button text: "Get up to 40 players", "Upgrade to 60 players", "Upgrade to any size".
+const offer = (verb, t) => (verb === 'Upgrade' ? `Upgrade to ${t.maxPlayers == null ? 'any size' : `${t.maxPlayers} players`}` : `${verb} ${sizeText(t)}`);
+
+// The organizer's plan for this league / tournament: what's paid, what the
+// field needs, and buttons to pay on Stripe's checkout page. Shown only
+// while plans are live (or billing test mode on this phone).
+export default function PlanCard({ data, reload }) {
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const plan = data.plan;
+  const kind = data.league.settings?.kind === 'tournament' ? 'tournament' : 'league';
+
+  // Back from Stripe: the webhook records the payment a moment later, so
+  // check a few times until the plan changes.
+  useEffect(() => {
+    const result = takeCheckoutResult(data.league.id);
+    if (result === 'cancel') return setNote('Payment cancelled. Nothing was charged.');
+    if (result !== 'done') return undefined;
+    setNote('Payment received. Updating your plan…');
+    const before = JSON.stringify(data.plan ?? null);
+    let tries = 0;
+    let live = true;
+    const tick = async () => {
+      tries++;
+      const p = await loadPlan(data.league.id);
+      if (!live) return;
+      if (JSON.stringify(p) !== before) {
+        setNote('Payment received. Your plan is updated. Thank you!');
+        reload({ quiet: true });
+      } else if (tries < 10) setTimeout(tick, 2000);
+      else setNote('Payment received. It can take a minute to show here; pull to refresh or reopen the page.');
+    };
+    setTimeout(tick, 1500);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on return from Stripe
+  }, []);
+
+  if (!plansLive()) return null;
+
+  const players = plan?.players ?? data.members.length;
+  const club = !!plan?.club;
+  const paidTier = plan?.paidTier ?? null;
+  const tiers = kind === 'tournament' ? TOURNAMENT_TIERS : LEAGUE_TIERS;
+  const paid = tiers.find((t) => t.key === paidTier);
+  const need = tierToBuy({ kind, players, paidTier, firstFree: !!plan?.firstFree, club });
+  // Room to grow: the next bigger tier, even when the field fits today.
+  const bigger = tiers.filter((t) => t.cents > (paid?.cents ?? 0) && t.cents > 0 && t !== need);
+  const used = playedRounds(data.events, data.scores);
+  const cap = LIMITS.leagueRounds + (plan?.extraRounds ?? 0);
+
+  async function go(product, tier) {
+    setBusy(`${product}:${tier}`);
+    setError('');
+    try {
+      await buy({ product, tier, leagueId: data.league.id });
+    } catch (e) {
+      setError(e.message);
+      setBusy('');
+    }
+  }
+
+  const status = club
+    ? 'Club plan: every size, every round.'
+    : kind === 'tournament' && plan?.firstFree
+      ? 'Your first tournament is free, up to 144 players.'
+      : paid
+        ? `Paid: ${sizeText(paid)}.`
+        : kind === 'tournament'
+          ? `Free: ${sizeText(TOURNAMENT_TIERS[0])}.`
+          : 'No plan yet. Leagues start at $99 a season.';
+
+  return (
+    <section className="card plan-card">
+      <h3>Plan</h3>
+      {billingTestMode() && <p className="plan-test">Test mode on this phone: Stripe test card only (4242 4242 4242 4242).</p>}
+      {!plan && <p className="hint">Plans aren’t set up in the database yet.</p>}
+      <p>
+        <strong>{status}</strong>
+      </p>
+      <p className="muted small">
+        {players} player{players === 1 ? '' : 's'}
+        {kind === 'league' && !club ? ` · ${used} of ${cap} rounds played this season` : ''}
+      </p>
+      {need && <p className="plan-over">{players} players is more than this plan covers. New players can’t be added until it’s upgraded.</p>}
+      {note && <p className="plan-note">{note}</p>}
+      {plan && !club && !(kind === 'tournament' && plan.firstFree) && (
+        <div className="plan-buy">
+          {need && (
+            <button className="btn btn-primary full" disabled={!!busy} onClick={() => go(kind, need.key)}>
+              {busy === `${kind}:${need.key}` ? 'Opening checkout…' : `${offer(paid ? 'Upgrade' : 'Get', need)} · ${money(upgradeCents(need.cents, plan.spentCents))}`}
+            </button>
+          )}
+          {bigger.map((t) => (
+              <button key={t.key} className="btn btn-ghost outline full" disabled={!!busy} onClick={() => go(kind, t.key)}>
+                {busy === `${kind}:${t.key}` ? 'Opening checkout…' : `${offer(need ? 'Or' : paid ? 'Upgrade' : 'Get', t)} · ${money(upgradeCents(t.cents, plan.spentCents))}`}
+              </button>
+            ))}
+          {kind === 'league' && paid && (
+            <div className="row2">
+              <button className="btn btn-ghost outline" disabled={!!busy} onClick={() => go('rounds', 'one')}>
+                {busy === 'rounds:one' ? 'Opening…' : '+1 round · $10'}
+              </button>
+              <button className="btn btn-ghost outline" disabled={!!busy} onClick={() => go('rounds', 'ten')}>
+                {busy === 'rounds:ten' ? 'Opening…' : '+10 rounds · $49'}
+              </button>
+            </div>
+          )}
+          <p className="hint">
+            Paid once{kind === 'league' ? ' per season (15 rounds or 12 months)' : ''} on Stripe’s secure checkout. Players never pay. Running a club? The
+            club plan in Settings covers every league and tournament you organize.
+          </p>
+        </div>
+      )}
+      {error && <p className="search-error">{error}</p>}
+    </section>
+  );
+}

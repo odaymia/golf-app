@@ -9,6 +9,7 @@ import { useLeagueComputed } from './useLeagueComputed.js';
 import { addMember, addToField, createEvent, inviteLink, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
 import { looksLikeEmail } from '../lib/account.js';
 import { addRoundProblem } from '../lib/plans.js';
+import PlanCard from './PlanCard.jsx';
 import { saveCourse } from '../lib/storage.js';
 import { courseProblems, formatIndex, parseIndex } from '../lib/roundSetup.js';
 import { Seg } from './controls.jsx';
@@ -121,6 +122,8 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
           </button>
         </div>
       )}
+
+      {isAdmin && <PlanCard data={data} reload={reload} />}
 
       <div className="tabs wide-tabs" role="tablist">
         {[
@@ -693,7 +696,7 @@ function NotPlaying({ data, me, isAdmin, reload }) {
               </span>
               {isAdmin && (
                 <span className="watcher-actions">
-                  <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => act(() => addToField(m.id))}>
+                  <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => act(() => addToField(m.id, data.league.id))}>
                     Add as player
                   </button>
                   <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => act(() => removeMember(m.id))} aria-label={`Remove ${m.name}`}>

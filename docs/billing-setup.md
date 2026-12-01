@@ -1,0 +1,126 @@
+# Organizer plans with Stripe: setup and test (TEST MODE first)
+
+Organizers pay on Stripe's own checkout page (a web link-out, not in-app
+purchase). Scribble never sees card details and never holds money for plans.
+Prices and rules: docs/pricing.md.
+
+## What's built
+- `supabase/billing.sql`:
+  - `plan_tiers` holds the prices; the server reads them from here.
+  - `purchases` is written **only** by the webhook.
+  - `billing_customers`.
+  - `league_plan()` reports what a league or tournament has paid for.
+  - Triggers refuse players or rounds past the plan. They only act once
+    `app_config.plans.on` is true, and leagues created before `since` are
+    grandfathered.
+- Edge Functions (Deno, no extra packages):
+  - `create-checkout` makes a Stripe Checkout session. Only a league's
+    organizer can buy its plan, and an upgrade pays the difference.
+  - `stripe-webhook` checks Stripe's signature and records purchases,
+    subscription changes and refunds.
+  - `billing-portal` opens Stripe's customer portal (receipts, card,
+    cancel).
+- App:
+  - A **Plan** card for organizers on the league/tournament page (phone)
+    and on Overview (desktop). It shows what's paid and the field size, and
+    has buttons to buy a size, upgrade, or add rounds.
+  - **Settings → Plan & billing**: the club plan, Manage or cancel, and
+    receipts.
+  - Adding players is checked against the plan (`checkField` in
+    leagueApi.js).
+- Products:
+  - Tournament: up to 40 players $19.99, up to 144 $49. Free up to 8, and
+    each organizer's first tournament is free.
+  - League season: up to 16 players $99, up to 60 $199, any size $349.
+  - Extra league rounds: 1 for $10, 10 for $49.
+  - Club plan: $999 a year, or $499 a year for the first 50 clubs. It's a
+    subscription covering every league and tournament the buyer organizes.
+
+## 1. Database (Supabase SQL Editor)
+Run `supabase/billing.sql`. Plans stay **off** for everyone.
+
+## 2. Stripe dashboard (switch on **Test mode**, top right)
+1. **Club prices.** Go to Product catalog → + Add product. Name it
+   "Scribble Club plan". Add a recurring yearly price of $999.00 and save.
+   Then add a second recurring yearly price of $499.00 to the same
+   product, named "Founding". Copy both price IDs (`price_...`).
+   Tournament, league and extra-round prices don't need products: the
+   checkout function sends the price from `plan_tiers`.
+2. **Customer portal.** Go to Settings → Billing → Customer portal and
+   activate it. Allow updating the payment method, viewing invoices and
+   cancelling subscriptions. For testing, set cancellation to
+   "Immediately" so you can watch the plan revert right away. Change it to
+   "At end of billing period" before going live.
+3. **Webhook.** Go to Developers → Webhooks → + Add endpoint.
+   - URL: `https://qdnrmeipmggpxynggsnl.supabase.co/functions/v1/stripe-webhook`
+   - Events: `checkout.session.completed`,
+     `checkout.session.async_payment_succeeded`,
+     `customer.subscription.updated`, `customer.subscription.deleted`,
+     `charge.refunded`.
+   - Save, then reveal the **Signing secret** (`whsec_...`).
+4. **Secret key.** Go to Developers → API keys and reveal the **Secret
+   key** (`sk_test_...`).
+
+Never paste these keys into a chat, a file or the repo. They go only into
+Supabase secrets (step 3).
+
+## 3. Supabase dashboard
+1. **Functions.** Go to Edge Functions → Deploy a new function, three
+   times, pasting each file:
+   - `create-checkout` ← supabase/functions/create-checkout/index.ts
+   - `stripe-webhook` ← supabase/functions/stripe-webhook/index.ts. Then
+     open its settings and turn **Verify JWT OFF**: Stripe can't sign in,
+     and the signature check is the lock.
+   - `billing-portal` ← supabase/functions/billing-portal/index.ts
+2. **Secrets.** Go to Edge Functions → Secrets and add:
+   - `STRIPE_SECRET_KEY` = sk_test_...
+   - `STRIPE_WEBHOOK_SECRET` = whsec_...
+   - `STRIPE_PRICE_CLUB` = the $999 price ID
+   - `STRIPE_PRICE_CLUB_FOUNDING` = the $499 price ID
+   - (optional) `APP_URL` = https://scribblegolfclub.com
+
+## 4. Test it (your phone only)
+1. Open **https://scribblegolfclub.com/app/?billing=test** once. This
+   turns on test mode on this phone: limits show and Buy buttons appear.
+   Everyone else is unaffected. `?billing=off` turns it off.
+2. **Tournament size.** Create a tournament (your second one: your first
+   is free). Add a 9th player and the app says free is up to 8. On the
+   Plan card, tap **Get up to 40 players · $19.99**.
+3. **Pay with the test card.** On Stripe's page, pay with card
+   `4242 4242 4242 4242`, any future date, any CVC and any ZIP. You come
+   back to the tournament, "Payment received" shows, and the plan reads
+   "Paid: up to 40 players". Now the 9th player can be added.
+4. **Upgrade.** Upgrade to 144. It charges the $29.01 difference.
+5. **League.** Create a league. Buy up to 16 players for $99, then buy
+   +1 round for $10. The rounds count goes to 16.
+6. **Club plan.** Go to Settings → Plan & billing → Get the club plan.
+   Pay, and the plan reads "Active (founding price)". League and
+   tournament limits are lifted.
+7. **Cancel.** Tap Manage or cancel. In Stripe's portal, cancel the plan
+   and return to the app. The club plan is gone and the limits are back
+   (instantly when the portal cancels immediately).
+8. **Refund (optional).** In Stripe, go to Payments → pick a tournament
+   payment → Refund. That plan reverts.
+
+Check what was recorded in Supabase under Table Editor → `purchases`.
+Stripe's Developers → Webhooks → your endpoint shows each delivery and our
+reply. A 400 there means the signing secret is wrong.
+
+## 5. Going live (the owner's call, after the test flow works)
+1. In Stripe **live** mode, repeat step 2: the club prices, the portal (set
+   cancellation to end of period) and the webhook. Then swap the four
+   Supabase secrets to the live values.
+2. Set `PLANS_LIVE = true` in src/lib/plans.js and push.
+3. Run in the SQL Editor:
+   `update public.app_config set value = jsonb_build_object('on', true, 'since', now()) where key = 'plans';`
+   Leagues and tournaments created before this keep working, free.
+4. Test purchases recorded in test mode have `livemode = false`. Delete
+   them if you like.
+
+## Not built yet
+- Instructor subscriptions (`PAYMENTS_LIVE` in src/lib/instructor/payments.js).
+  These need Stripe Connect (instructors get paid out), which is a separate
+  setup.
+- The Crew plan.
+- Store apps: App Store / Play rules on linking out to web checkout.
+  Check them when submitting (docs/pricing.md).

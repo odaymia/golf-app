@@ -4,6 +4,8 @@ import { DEFAULT_PRIVACY, getPrivacy, savePrivacy } from '../../lib/social.js';
 import { clearRecent } from '../../lib/searchHistory.js';
 import Profile, { BlockedAccounts, DeleteAccount, SavedPlayers } from '../Profile.jsx';
 import { Switch } from '../controls.jsx';
+import BillingSettings from './BillingSettings.jsx';
+import { plansLive } from '../../lib/plans.js';
 
 // The settings menu (☰ on your profile): sections of rows like other social
 // apps; each row opens its own page.
@@ -54,6 +56,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
       blocked: 'Blocked accounts',
       players: 'My players',
       delete: 'Delete account',
+      billing: 'Plan & billing',
     };
     return (
       <div className="screen settings">
@@ -68,7 +71,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
         {privacy?.unavailable && ['privacy', 'messages', 'comments', 'likes', 'notifications', 'handicap'].includes(page) && (
           <div className="card warn-box">These settings aren&apos;t available yet. Try again later.</div>
         )}
-        {privacy && <SettingsPage page={page} privacy={privacy} change={change} user={user} />}
+        {page === 'billing' ? <BillingSettings /> : privacy && <SettingsPage page={page} privacy={privacy} change={change} user={user} />}
       </div>
     );
   }
@@ -106,6 +109,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
       <Group title="Golf">
         <Row icon="⛳" label="Golf profile" value="Name, handicap, home course" onClick={() => setPage('golf')} />
         <Row icon="👥" label="My players" value="People you play with" onClick={() => setPage('players')} />
+        {plansLive() && <Row icon="💳" label="Plan & billing" value="Club plan, receipts" onClick={() => setPage('billing')} />}
       </Group>
 
       <Group title="Your activity">

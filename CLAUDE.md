@@ -369,6 +369,49 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
   search (round setup and social Search) and as a block on the course page
   above its recent photos.
 
+## Organizer plans with Stripe (built, test mode; not live)
+
+docs/billing-setup.md has the setup, test and go-live steps.
+- `supabase/billing.sql`:
+  - `plan_tiers` (prices), `purchases` and `billing_customers`.
+  - `purchases` is written **only** by the `stripe-webhook` Edge Function
+    with the service role; members can read their own rows and
+    commissioners their league's.
+  - `league_plan()` / `plan_for_league()` report what a league has paid
+    for: tier, money spent, extra rounds, club plan, first tournament
+    free, player count, enforced.
+  - Triggers on `league_members` and `league_events` refuse players or
+    rounds past the plan. They act only when `app_config.plans.on`, and
+    leagues created before `since` are grandfathered. Off by default.
+  - Tested in PGlite during development (scratch script, not in the repo).
+- Edge Functions (no npm imports; pure helpers exported and tested in
+  `src/lib/billing.test.js`):
+  - `create-checkout`: only the organizer can buy; the price comes from
+    `plan_tiers`; an upgrade pays the difference; the club plan uses the
+    STRIPE_PRICE_CLUB(_FOUNDING) subscription prices; returns only to our
+    site.
+  - `stripe-webhook`: verifies the signature (HMAC-SHA256, 5-minute
+    tolerance); handles checkout completed, subscription updated/deleted
+    and charge refunded. Deploy it with Verify JWT off.
+  - `billing-portal`: opens Stripe's customer portal.
+- App:
+  - `lib/billing.js` is the only billing code: loadPlan, buy, the
+    portal, myPurchases, clubPlan.
+  - `PlanCard.jsx` shows to organizers on LeagueHome and the desktop
+    Overview.
+  - Settings → Plan & billing (`BillingSettings.jsx`).
+  - Adding players is checked by `checkField` in leagueApi; `data.plan`
+    comes with `loadLeague`.
+  - Returning from Stripe: `/app/?league=ID&checkout=done|cancel`.
+    App.jsx saves the result and opens the league, and the Plan card polls
+    until the webhook's purchase shows up.
+- Test mode on one phone: `/app/?billing=test` (localStorage
+  `scribble:billing-test`; `?billing=off` turns it off) makes `plansLive()`
+  true there only. Keep `PLANS_LIVE` false until the test flow works and
+  the owner says go live.
+- Never put Stripe keys in the repo or ask for them in chat; they live in
+  Supabase function secrets.
+
 ## Pricing (not live)
 
 Plan in docs/pricing.md (organizers pay, players never do; priced by field

@@ -5,6 +5,30 @@
 
 export const PLANS_LIVE = false;
 
+// Billing test mode (this phone only): open the app once with
+// /app/?billing=test to see limits and buy with Stripe's test card while
+// PLANS_LIVE is still false for everyone else; /app/?billing=off ends it.
+// The server enforces nothing until app_config 'plans' is turned on.
+const TEST_KEY = 'scribble:billing-test';
+export function billingTestMode() {
+  try {
+    return localStorage.getItem(TEST_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+export function readBillingTestParam(search = typeof location === 'undefined' ? '' : location.search) {
+  const v = new URLSearchParams(search).get('billing');
+  try {
+    if (v === 'test') localStorage.setItem(TEST_KEY, '1');
+    if (v === 'off') localStorage.removeItem(TEST_KEY);
+  } catch {
+    // storage blocked: test mode just stays off
+  }
+  return v;
+}
+export const plansLive = () => PLANS_LIVE || billingTestMode();
+
 export const LIMITS = {
   casualPlayers: 8, // free casual rounds: two foursomes
   tournamentDays: 7, // every round within 7 days of the first
@@ -44,7 +68,7 @@ export function tierFor(kind, players) {
 // paidTier: the tier key bought (none = free; leagues have no free tier).
 // firstFree: the organizer's first tournament, free at any size up to 144.
 // club: the venue's club plan covers every size.
-export function fieldSizeProblem({ kind = 'league', players, paidTier = null, firstFree = false, club = false }, live = PLANS_LIVE) {
+export function fieldSizeProblem({ kind = 'league', players, paidTier = null, firstFree = false, club = false }, live = plansLive()) {
   if (!live || club) return null;
   const need = tierFor(kind, players);
   if (!need) return `${players} players is more than any ${kind} plan covers. A club plan covers any size.`;
@@ -63,11 +87,11 @@ const DAY = 86400000;
 const dayNum = (iso) => Math.round(Date.parse(`${iso}T12:00:00Z`) / DAY);
 
 // Most players a casual round allows (24 while plans are off).
-export const casualMaxPlayers = (fallback, live = PLANS_LIVE) => (live ? LIMITS.casualPlayers : fallback);
+export const casualMaxPlayers = (fallback, live = plansLive()) => (live ? LIMITS.casualPlayers : fallback);
 
 // Adding a round on `date` to a tournament whose rounds are on `dates`:
 // a message if it breaks the 7-day window, else null.
-export function tournamentDateProblem(dates, date, live = PLANS_LIVE) {
+export function tournamentDateProblem(dates, date, live = plansLive()) {
   if (!live || !date) return null;
   const all = [...dates.filter(Boolean), date].map(dayNum);
   const span = Math.max(...all) - Math.min(...all);
@@ -85,7 +109,7 @@ export function playedRounds(events, scores = {}) {
 
 // Adding a league round: a message if the season is used up, else null.
 // extraRounds: add-on rounds bought; createdAt: the league's ISO timestamp.
-export function leagueRoundProblem({ events, scores, createdAt, extraRounds = 0, now = Date.now() }, live = PLANS_LIVE) {
+export function leagueRoundProblem({ events, scores, createdAt, extraRounds = 0, now = Date.now() }, live = plansLive()) {
   if (!live) return null;
   if (createdAt) {
     const end = new Date(createdAt);
@@ -98,8 +122,27 @@ export function leagueRoundProblem({ events, scores, createdAt, extraRounds = 0,
 }
 
 // One check for any "add a round" screen.
-export function addRoundProblem(data, date, live = PLANS_LIVE) {
+// data.plan: what the league has paid for (league_plan(); see billing.js).
+export function addRoundProblem(data, date, live = plansLive()) {
+  if (data.plan?.club) return null;
   const kind = data.league.settings?.kind ?? 'league';
   if (kind === 'tournament') return tournamentDateProblem(data.events.map((e) => e.date), date, live);
-  return leagueRoundProblem({ events: data.events, scores: data.scores, createdAt: data.league.createdAt, extraRounds: data.league.settings?.extraRounds ?? 0 }, live);
+  return leagueRoundProblem({ events: data.events, scores: data.scores, createdAt: data.league.createdAt, extraRounds: data.plan?.extraRounds ?? 0 }, live);
 }
+
+// The next tier to offer when a field of `players` doesn't fit what's paid
+// (null = nothing to buy). Same rules as fieldSizeProblem.
+export function tierToBuy({ kind = 'league', players, paidTier = null, firstFree = false, club = false }) {
+  if (club) return null;
+  if (kind === 'tournament' && firstFree && players <= 144) return null;
+  const need = tierFor(kind, Math.max(players, 1));
+  if (!need || need.cents === 0) return null;
+  const tiers = tiersFor(kind);
+  const paid = tiers.find((t) => t.key === paidTier);
+  if (paid && (paid.maxPlayers == null || players <= paid.maxPlayers)) return null;
+  return need;
+}
+
+// Cost of a tier after what's already been paid toward a smaller one
+// (an upgrade pays the difference; same rule as create-checkout).
+export const upgradeCents = (tierCents, spentCents = 0) => Math.max(0, tierCents - Math.max(0, spentCents));

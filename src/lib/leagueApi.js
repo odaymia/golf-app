@@ -3,6 +3,7 @@
 // with no signal wait in a queue until they can be sent.
 import { supabase } from './supabase.js';
 import { formatPoints, formatWithPoints } from './league/ryder.js';
+import { fieldSizeProblem, plansLive } from './plans.js';
 
 const CACHE = 'golf-app:league:';
 const QUEUE = 'golf-app:score-queue';
@@ -139,7 +140,8 @@ export function setPlaying(leagueId, userId, plays) {
 }
 
 // Commissioner: move a spectator into the field as a player.
-export function addToField(memberId) {
+export async function addToField(memberId, leagueId = null) {
+  if (leagueId) await checkField(leagueId, 1);
   return call(supabase.from('league_members').update({ role: 'member', plays: true }).eq('id', memberId));
 }
 
@@ -204,6 +206,9 @@ export async function loadLeague(id) {
       data.scores[s.event_id] = data.scores[s.event_id] ?? {};
       data.scores[s.event_id][s.member_id] = s.gross;
     }
+    // What it has paid for (supabase/billing.sql); null before that's run.
+    const plan = await supabase.rpc('league_plan', { p_league: id });
+    data.plan = plan.error ? null : plan.data;
     // Commissioners also see who's been invited by email (others can't).
     const invites = await supabase.rpc('league_invites', { p_league: id });
     if (!invites.error) {
@@ -238,6 +243,17 @@ export async function deleteLeague(id) {
 
 // --- Members ---------------------------------------------------------------
 
+// Plan limits on field size (docs/pricing.md): only while plans are live
+// (or billing test mode on this phone). The database checks too once plans
+// are on; this gives the message before anything is sent.
+async function checkField(leagueId, adding) {
+  if (!plansLive() || adding <= 0) return;
+  const { data: plan, error } = await supabase.rpc('league_plan', { p_league: leagueId });
+  if (error || !plan) return;
+  const msg = fieldSizeProblem({ kind: plan.kind, players: plan.players + adding, paidTier: plan.paidTier, firstFree: plan.firstFree, club: plan.club });
+  if (msg) throw new Error(msg);
+}
+
 const memberRow = (m) => ({
   name: m.name.trim(),
   handicap_index: m.index,
@@ -246,7 +262,8 @@ const memberRow = (m) => ({
 });
 
 // Invite a player by email. They join the spot when they sign in with it.
-export function addMember(leagueId, m) {
+export async function addMember(leagueId, m) {
+  await checkField(leagueId, 1);
   return call(
     supabase.from('league_members').insert({ league_id: leagueId, ...memberRow(m), invite_email: m.email?.trim().toLowerCase() || null }),
   );
@@ -272,12 +289,14 @@ export async function addAccounts(leagueId, golfers, members, team = null) {
       role: 'member',
       ...(team ? { team } : {}),
     }));
+  await checkField(leagueId, rows.length);
   if (rows.length) await call(supabase.from('league_members').insert(rows));
   return rows.length;
 }
 
 // Invite many at once (roster import).
-export function addMembers(leagueId, list) {
+export async function addMembers(leagueId, list) {
+  await checkField(leagueId, list.length);
   return call(
     supabase.from('league_members').insert(
       list.map((m) => ({ league_id: leagueId, ...memberRow(m), invite_email: m.email?.trim().toLowerCase() || null })),
