@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { buy, loadPlan, takeCheckoutResult } from '../lib/billing.js';
 import { LIMITS, LEAGUE_TIERS, TOURNAMENT_TIERS, billingTestMode, playedRounds, plansLive, tierToBuy, upgradeCents } from '../lib/plans.js';
 
+// What a plan looks like before paying, kept through the trip to Stripe so
+// the card can tell when the webhook's purchase has arrived.
+const planSig = (p) => JSON.stringify([p?.paidTier ?? null, p?.spentCents ?? 0, p?.extraRounds ?? 0, !!p?.club]);
+const beforeKey = (id) => `scribble:plan-before:${id}`;
+
 const money = (cents) => `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`;
 const sizeText = (t) => (t.maxPlayers == null ? 'any size' : `up to ${t.maxPlayers} players`);
 // Button text: "Get up to 40 players", "Upgrade to 60 players", "Upgrade to any size".
@@ -24,20 +29,27 @@ export default function PlanCard({ data, reload }) {
     if (result === 'cancel') return setNote('Payment cancelled. Nothing was charged.');
     if (result !== 'done') return undefined;
     setNote('Payment received. Updating your plan…');
-    const before = JSON.stringify(data.plan ?? null);
+    let before = null;
+    try {
+      before = sessionStorage.getItem(beforeKey(data.league.id));
+      sessionStorage.removeItem(beforeKey(data.league.id));
+    } catch {
+      // no saved plan: compare with what loaded
+    }
+    before ??= planSig(data.plan);
     let tries = 0;
     let live = true;
     const tick = async () => {
       tries++;
       const p = await loadPlan(data.league.id);
       if (!live) return;
-      if (JSON.stringify(p) !== before) {
+      if (p && planSig(p) !== before) {
         setNote('Payment received. Your plan is updated. Thank you!');
         reload({ quiet: true });
       } else if (tries < 10) setTimeout(tick, 2000);
       else setNote('Payment received. It can take a minute to show here; pull to refresh or reopen the page.');
     };
-    setTimeout(tick, 1500);
+    setTimeout(tick, 300);
     return () => {
       live = false;
     };
@@ -60,6 +72,11 @@ export default function PlanCard({ data, reload }) {
   async function go(product, tier) {
     setBusy(`${product}:${tier}`);
     setError('');
+    try {
+      sessionStorage.setItem(beforeKey(data.league.id), planSig(plan));
+    } catch {
+      // fine: the note just waits for a change
+    }
     try {
       await buy({ product, tier, leagueId: data.league.id });
     } catch (e) {
