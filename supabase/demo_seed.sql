@@ -66,9 +66,9 @@ begin
   end loop;
 
   -- The reviewer's own profile.
-  insert into public.profiles (id, name, handicap_index, home_course) values (rev, 'Review Golfer', 12.4, 'Steele Canyon Golf Club')
+  insert into public.profiles (id, name, handicap_index, home_course) values (rev, 'Alex Rivera', 12.4, 'Steele Canyon Golf Club')
     on conflict (id) do update set name = excluded.name, handicap_index = excluded.handicap_index, home_course = excluded.home_course;
-  insert into public.public_profiles (id, username, display_name, home_course) values (rev, 'scribble_review', 'Review Golfer', 'Steele Canyon Golf Club')
+  insert into public.public_profiles (id, username, display_name, home_course) values (rev, 'alexrivera', 'Alex Rivera', 'Steele Canyon Golf Club')
     on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, home_course = excluded.home_course;
 
   -- Follows both ways (the reviewer sees friends when adding players).
@@ -84,7 +84,7 @@ begin
   returning id into t;
   mem := array[]::uuid[];
   insert into public.league_members (league_id, user_id, name, handicap_index, role, invite_status)
-    values (t, rev, 'Review Golfer', 12.4, 'commissioner', 'accepted') returning id into uid;
+    values (t, rev, 'Alex Rivera', 12.4, 'commissioner', 'accepted') returning id into uid;
   mem := mem || uid;
   for i in 1..7 loop
     insert into public.league_members (league_id, user_id, name, handicap_index, role, invite_status)
@@ -112,7 +112,7 @@ begin
   returning id into lg;
   mem := array[]::uuid[];
   insert into public.league_members (league_id, user_id, name, handicap_index, role, invite_status)
-    values (lg, rev, 'Review Golfer', 12.4, 'commissioner', 'accepted') returning id into uid;
+    values (lg, rev, 'Alex Rivera', 12.4, 'commissioner', 'accepted') returning id into uid;
   mem := mem || uid;
   for i in 1..7 loop
     insert into public.league_members (league_id, user_id, name, handicap_index, role, invite_status)
