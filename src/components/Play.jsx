@@ -10,7 +10,7 @@ import { stretchLabel } from './gameSummary.js';
 import { HoleBar, HoleDots, Keypad, ScoreBox } from './ScoreKeypad.jsx';
 import { useKeypad } from './useKeypad.js';
 import { myGroupIds, roundGroups } from '../lib/casualSync.js';
-import { pendingCount } from '../lib/casualRounds.js';
+import { pendingCount, QUEUE_EVENT } from '../lib/casualRounds.js';
 
 export default function Play({ round, setRound, meId, onSettle, onHome }) {
   const [tab, setTab] = useState('score');
@@ -29,6 +29,13 @@ export default function Play({ round, setRound, meId, onSettle, onHome }) {
         .map((ids, i) => ({ ids, n: i + 1 }))
         .filter((g) => !g.ids.some((id) => mine.includes(id)))
     : [];
+  // Re-read the queue after each send so the note clears once it's gone.
+  const [, setQueueTick] = useState(0);
+  useEffect(() => {
+    const on = () => setQueueTick((n) => n + 1);
+    window.addEventListener(QUEUE_EVENT, on);
+    return () => window.removeEventListener(QUEUE_EVENT, on);
+  }, []);
   const pending = round.shared ? pendingCount(round.id) : 0;
 
   const update = (fn) => setRound((r) => fn(structuredClone(r)));

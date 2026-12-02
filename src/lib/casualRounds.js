@@ -94,8 +94,14 @@ let inFlight = null;
 // Send queued rounds, then changes. No signal (or any other trouble): stop
 // and keep them. Refused by the rules (round deleted, not a player): drop
 // them so they can't block the rest.
+export const QUEUE_EVENT = 'scribble:casual-queue';
 export function flushCasual() {
-  if (!inFlight) inFlight = doFlush().finally(() => (inFlight = null));
+  if (!inFlight)
+    inFlight = doFlush().finally(() => {
+      inFlight = null;
+      // The Score tab's "N changes will send" note reads the queue on render.
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event(QUEUE_EVENT));
+    });
   return inFlight;
 }
 
