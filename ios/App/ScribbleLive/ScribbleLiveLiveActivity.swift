@@ -14,6 +14,23 @@ private let deepGreen = Color(red: 3 / 255, green: 58 / 255, blue: 26 / 255)
 private let flagGold = Color(red: 217 / 255, green: 176 / 255, blue: 74 / 255)
 private let underPar = Color(red: 1.0, green: 0.55, blue: 0.5)
 
+/// The Scribble Golf Club wordmark (Assets: ScribbleLogo, drawn as a shape
+/// so it takes the color it's given).
+struct ScribbleLogo: View {
+    var height: CGFloat
+    var color: Color = .white
+
+    var body: some View {
+        Image("ScribbleLogo")
+            .resizable()
+            .renderingMode(.template)
+            .scaledToFit()
+            .frame(height: height)
+            .foregroundStyle(color)
+            .accessibilityLabel("Scribble Golf Club")
+    }
+}
+
 /// Red for under par, like the app's scorecards.
 private func scoreColor(_ score: String) -> Color {
     score.hasPrefix("-") ? underPar : .white
@@ -28,16 +45,21 @@ struct ScribbleLiveLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Text(context.attributes.title)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
+                    ScribbleLogo(height: 20)
+                        .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     StatusPill(status: context.state.status)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    BoardRows(rows: Array(context.state.rows.prefix(3)), compact: true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(context.attributes.title.uppercased())
+                            .font(.caption2.weight(.heavy))
+                            .tracking(0.5)
+                            .foregroundStyle(flagGold)
+                            .lineLimit(1)
+                        BoardRows(rows: Array(context.state.rows.prefix(3)), compact: true)
+                    }
                 }
             } compactLeading: {
                 Text(context.state.myPos ?? "⛳")
@@ -64,7 +86,11 @@ struct LockScreenBoard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center, spacing: 10) {
+                ScribbleLogo(height: 30)
+                Rectangle()
+                    .fill(.white.opacity(0.25))
+                    .frame(width: 1, height: 26)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(attributes.title.uppercased())
                         .font(.caption.weight(.heavy))
