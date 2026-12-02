@@ -1,0 +1,46 @@
+import { describe, it, expect, vi } from 'vitest';
+import { pushText, shouldPush, alertPayload } from '../../supabase/functions/send-push/index.ts';
+
+vi.mock('./supabase.js', () => ({ supabase: {} }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false, getPlatform: () => 'web' }, registerPlugin: () => ({}) }));
+vi.mock('@capacitor/push-notifications', () => ({ PushNotifications: {} }));
+const { pushTarget } = await import('./pushNotifications.js');
+
+const n = (type, extra = {}) => ({ id: '1', user_id: 'me', actor_id: 'mike', type, body: '', created_at: 't1', read_at: null, ...extra });
+
+describe('push notification text', () => {
+  it('reads like the in-app list, with the person first', () => {
+    expect(pushText(n('like'), 'Mike Torres')).toBe('Mike Torres liked your post.');
+    expect(pushText(n('comment', { body: 'Nice drive!' }), 'Mike')).toBe('Mike commented: Nice drive!');
+    expect(pushText(n('message', { body: 'Tee time is 8:10' }), 'Mike')).toBe('Mike: Tee time is 8:10');
+    expect(pushText(n('league_invite', { body: 'Thanksgiving Cup' }), 'Mike')).toBe('Mike added you to Thanksgiving Cup. Accept it on your Golf home screen.');
+    expect(pushText(n('follow'), '')).toBe('Someone started following you.');
+    expect(pushText(n('mystery'), 'Mike')).toBe('');
+  });
+  it('pushes new notifications, and updated ones only when they came back unread', () => {
+    expect(shouldPush('INSERT', n('like'), null)).toBe(true);
+    expect(shouldPush('INSERT', n('like', { read_at: 'x' }), null)).toBe(false);
+    expect(shouldPush('UPDATE', n('message', { created_at: 't2' }), n('message'))).toBe(true); // another message in the chat
+    expect(shouldPush('UPDATE', n('message', { read_at: 'x' }), n('message'))).toBe(false); // just marked read
+    expect(shouldPush('UPDATE', n('message'), n('message'))).toBe(false); // nothing new
+    expect(shouldPush('DELETE', n('like'), null)).toBe(false);
+  });
+  it('carries the badge, the text and where to go', () => {
+    const p = alertPayload(n('message', { conversation_id: 'c1' }), 'Mike: hi', 3);
+    expect(p.aps).toEqual({ alert: { body: 'Mike: hi' }, sound: 'default', badge: 3 });
+    expect(p).toMatchObject({ kind: 'message', conversationId: 'c1', actorId: 'mike' });
+    expect(alertPayload(n('comment'), 'x'.repeat(300), 1).aps.alert.body).toHaveLength(218);
+  });
+});
+
+describe('tapping a notification', () => {
+  it('opens the chat, post, profile, requests, studio or home', () => {
+    expect(pushTarget({ kind: 'message', conversationId: 'c1' })).toEqual({ screen: 'social', start: { name: 'thread', params: { conversationId: 'c1' } } });
+    expect(pushTarget({ kind: 'like', postId: 'p1', actorId: 'a' }).start).toEqual({ name: 'post', params: { postId: 'p1' } });
+    expect(pushTarget({ kind: 'follow', actorId: 'a' }).start).toEqual({ name: 'user', params: { userId: 'a' } });
+    expect(pushTarget({ kind: 'follow_request', actorId: 'a' }).start.name).toBe('activity');
+    expect(pushTarget({ kind: 'review_request', actorId: 'a' }).start.name).toBe('studio');
+    expect(pushTarget({ kind: 'league_invite', leagueId: 'l1' })).toEqual({ screen: 'home' });
+    expect(pushTarget({})).toEqual({ screen: 'home' });
+  });
+});

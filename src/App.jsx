@@ -25,6 +25,7 @@ import { logEvent, logVisit } from './lib/usage.js';
 import { readBillingTestParam } from './lib/plans.js';
 import { saveCheckoutResult } from './lib/billing.js';
 import { watchLiveLeaderboardTokens } from './lib/liveActivity.js';
+import { onPushTap, startPush, watchPushTaps } from './lib/pushNotifications.js';
 import { useCasualLiveLeaderboard } from './components/useLiveLeaderboard.js';
 
 // Billing (docs/billing-setup.md): ?billing=test|off turns test mode on or
@@ -33,6 +34,7 @@ import { useCasualLiveLeaderboard } from './components/useLiveLeaderboard.js';
 readBillingTestParam();
 saveCheckoutResult();
 watchLiveLeaderboardTokens(); // iPhone lock-screen leaderboards: save each card's push token
+watchPushTaps(); // iPhone: a tapped notification opens its screen (handled once signed in)
 const LINKED_LEAGUE = (() => {
   const q = new URLSearchParams(location.search);
   const id = q.get('league');
@@ -129,6 +131,23 @@ export default function App() {
     setSocialStart({ name: 'post', params: { postId: linkedPost }, under: 'feed' });
     setScreen('social');
   }, [ready, linkedPost]);
+
+  // iPhone push notifications: ask once and save this phone's token, then
+  // open whatever a tapped notification points at.
+  useEffect(() => {
+    if (!ready) return undefined;
+    startPush();
+    return onPushTap((t) => {
+      if (t.screen === 'social') {
+        setSocialStart({ ...t.start, under: 'feed' });
+        setScreen('social');
+      } else if (t.screen === 'league' && t.leagueId) {
+        setLeagueStart(null);
+        setLeagueId(t.leagueId);
+        setScreen('league');
+      } else setScreen('home');
+    });
+  }, [ready]);
 
   // Back from Stripe checkout: open the league that was paid for.
   useEffect(() => {

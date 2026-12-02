@@ -96,6 +96,20 @@ npm run open:android   # Android Studio
   rejects. Secrets: APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY (whole
   .p8), optional APNS_TOPIC. Helpers tested in src/lib/pushLeaderboard.test.js.
   A card has to be started once by opening the round in the app.
+- Push notifications (docs/push-notifications.md; supabase/push_notifications.sql,
+  Edge Function `send-push`, `lib/pushNotifications.js`): the iPhone app
+  asks once after sign-in (`startPush`, @capacitor/push-notifications;
+  AppDelegate forwards the device token) and saves the phone with
+  `save_push_device()` (env from the native `environment()` method;
+  `forget_push_device()` on sign-out). A Database Webhook on
+  public.notifications (insert + update, header x-webhook-secret =
+  PUSH_WEBHOOK_SECRET; Verify JWT off) calls send-push, which pushes new
+  rows and rows that came back unread (`shouldPush`), worded like the
+  Notifications list (`pushText`), with the unread count as the badge
+  (`setAppBadge` keeps it in step in the app). Tapping opens the chat,
+  post, profile, follow requests (`activity`), Studio or Golf home
+  (`pushTarget`, tested in src/lib/sendPush.test.js). iOS only for now
+  (Android needs Firebase).
 
 ## Deploy
 
@@ -275,6 +289,8 @@ supabase/casual_rounds.sql  Shared casual rounds: casual_rounds, casual_round_pl
 supabase/live_activities.sql  live_activity_tokens (league or casual), save_live_activity_token(), save_casual_live_token(), live_board_hashes
                     (lock-screen leaderboard push)
 supabase/functions/push-leaderboard/index.ts  Edge Function: board -> each card via APNs
+supabase/push_notifications.sql  push_devices, save_push_device(), forget_push_device()
+supabase/functions/send-push/index.ts  Edge Function: notification row -> phones via APNs (webhook)
 supabase/money_tab.sql  Running tabs: tab_entries, add_to_tab(), tab_sources_added(),
                     mark_tab_paid()
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +

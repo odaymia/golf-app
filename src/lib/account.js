@@ -2,6 +2,7 @@
 // The last profile and player list are cached on the phone so setup still
 // works with no signal on the course.
 import { supabase } from './supabase.js';
+import { stopPush } from './pushNotifications.js';
 
 const CACHE_KEY = 'golf-app:account-cache';
 
@@ -93,6 +94,7 @@ export async function deleteAccount(userId) {
 }
 
 export async function signOut() {
+  await stopPush().catch(() => {}); // this phone stops getting my push notifications
   try {
     localStorage.removeItem(CACHE_KEY);
   } catch {

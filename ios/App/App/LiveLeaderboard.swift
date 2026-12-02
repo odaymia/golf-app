@@ -12,6 +12,8 @@
 import Foundation
 import Capacitor
 import ActivityKit
+import UserNotifications
+import UIKit
 
 // Must match ScribbleLive/LeaderboardAttributes.swift field for field (the
 // widget decodes what the app encodes). Change both together.
@@ -54,7 +56,32 @@ public class LiveLeaderboardPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "environment", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setBadge", returnType: CAPPluginReturnPromise),
     ]
+
+    /// Which Apple push servers this build talks to: Xcode builds use the
+    /// sandbox, TestFlight and App Store builds use production.
+    @objc func environment(_ call: CAPPluginCall) {
+        #if DEBUG
+        call.resolve(["env": "sandbox"])
+        #else
+        call.resolve(["env": "production"])
+        #endif
+    }
+
+    /// The red number on the app icon (unread notifications).
+    @objc func setBadge(_ call: CAPPluginCall) {
+        let count = max(0, call.getInt("count") ?? 0)
+        if #available(iOS 16.0, *) {
+            UNUserNotificationCenter.current().setBadgeCount(count) { _ in call.resolve() }
+        } else {
+            DispatchQueue.main.async {
+                UIApplication.shared.applicationIconBadgeNumber = count
+                call.resolve()
+            }
+        }
+    }
 
     @objc func isAvailable(_ call: CAPPluginCall) {
         if #available(iOS 16.2, *) {
