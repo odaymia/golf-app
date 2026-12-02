@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestRecap, rateCourse, myCourseRating, resolveCourseKey, courseCandidates } from '../lib/courseRatings.js';
 import { RATING_CATEGORIES, rateableKey } from '../lib/roundRecap.js';
+import { aiRecapAllowed, setAiRecapAllowed, AI_RECAP_DISCLOSURE } from '../lib/aiConsent.js';
 
-// The AI round recap card. Writes itself once when shown (if there's no saved
+// The AI round recap card. Asks once per phone before anything goes to the
+// AI (lib/aiConsent.js); once allowed it writes itself when shown (if there's no saved
 // recap), then keeps the text via onRecap so it isn't written twice. One
 // recap per round: no rewrites (each one costs), only Try again after an error.
 // opts go to requestRecap (league rounds: eventId + groupKey, shared).
@@ -54,6 +56,8 @@ function RecapBody({ facts, recap, onRecap, opts, auto }) {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const asked = useRef(false);
+  const [allowed, setAllowed] = useState(aiRecapAllowed);
+  const [declined, setDeclined] = useState(false);
 
   const write = async () => {
     setBusy(true);
@@ -68,11 +72,46 @@ function RecapBody({ facts, recap, onRecap, opts, auto }) {
   };
 
   useEffect(() => {
-    if (!auto || recap || asked.current) return;
+    if (!auto || recap || !allowed || asked.current) return;
     asked.current = true;
     write();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [allowed]);
+
+  const allow = () => {
+    setAiRecapAllowed(true);
+    setAllowed(true);
+    if (!auto) write();
+  };
+
+  if (!recap && !busy && !allowed)
+    return declined ? (
+      <div className="recap-body">
+        <div className="recap-actions">
+          <button className="btn btn-ghost outline" onClick={() => setDeclined(false)}>
+            Write a recap with AI
+          </button>
+        </div>
+      </div>
+    ) : (
+      <div className="recap-body recap-consent">
+        <p>Want a funny AI recap of this round?</p>
+        <p className="hint">
+          {AI_RECAP_DISCLOSURE}{' '}
+          <a href="https://scribblegolfclub.com/privacy/" target="_blank" rel="noreferrer">
+            Privacy policy
+          </a>
+        </p>
+        <div className="recap-actions">
+          <button className="btn btn-primary" onClick={allow}>
+            Write my recap
+          </button>
+          <button className="btn btn-ghost" onClick={() => setDeclined(true)}>
+            Not now
+          </button>
+        </div>
+      </div>
+    );
 
   const share = async () => {
     try {

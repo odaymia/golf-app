@@ -157,6 +157,11 @@ review@scribblegolfclub.com and its password), then paste:
 > and reports are reviewed within 24 hours. Account deletion: Profile → ☰
 > Settings → Delete account.
 >
+> AI round recaps: after a round the app offers a short recap written by
+> Anthropic's Claude. It asks permission first, naming Anthropic and what is
+> sent (player names, scores, game results, money totals); Settings → AI
+> round recaps withdraws it.
+>
 > Paid organizer plans are not offered in this version.
 
 ## Age rating (App Store Connect → App Information → Age Rating)

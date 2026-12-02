@@ -402,6 +402,11 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
   error), then "Rate <course>": 1-5 stars for
   Conditions, Layout, Price (5 = great value), Difficulty (5 = tough),
   Pace of play (5 = no waiting; column added later, older ratings have none).
+- Permission first (Apple 5.1.2(i), third-party AI): the recap card asks
+  once per phone ("Write my recap" / "Not now", naming Anthropic and what's
+  sent) before anything goes to the AI; `lib/aiConsent.js` (tested) keeps
+  the answer in localStorage, Settings → AI round recaps takes it back. A
+  recap someone else already wrote still shows without asking.
 - Recap: `recapFacts` (lib/roundRecap.js) sends only names, scores, results,
   best/worst holes and money as text; the `round-recap` Edge Function checks
   sign-in, calls `claim_recap()` (20/day per person), and asks Claude

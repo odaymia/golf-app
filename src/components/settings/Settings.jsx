@@ -4,6 +4,7 @@ import { DEFAULT_PRIVACY, getPrivacy, savePrivacy } from '../../lib/social.js';
 import { clearRecent } from '../../lib/searchHistory.js';
 import Profile, { BlockedAccounts, DeleteAccount, SavedPlayers } from '../Profile.jsx';
 import { Switch } from '../controls.jsx';
+import { aiRecapAllowed, setAiRecapAllowed } from '../../lib/aiConsent.js';
 import BillingSettings from './BillingSettings.jsx';
 import { plansLive } from '../../lib/plans.js';
 
@@ -14,6 +15,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
   const [privacy, setPrivacy] = useState(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [aiOk, setAiOk] = useState(aiRecapAllowed);
 
   useEffect(() => {
     getPrivacy(user.id)
@@ -109,6 +111,19 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
       <Group title="Golf">
         <Row icon="⛳" label="Golf profile" value="Name, handicap, home course" onClick={() => setPage('golf')} />
         <Row icon="👥" label="My players" value="People you play with" onClick={() => setPage('players')} />
+        <Row
+          icon="🎙️"
+          label="AI round recaps"
+          value={aiOk ? 'Allowed' : 'Ask first'}
+          onClick={() => {
+            if (aiOk) {
+              if (!confirm('Stop sending rounds to the AI for recaps? You’ll be asked again after your next round.')) return;
+              setAiRecapAllowed(false);
+              setAiOk(false);
+              setNote('AI round recaps will ask first.');
+            } else setNote('After your next round, the recap card asks before anything is sent to the AI.');
+          }}
+        />
         {plansLive() && <Row icon="💳" label="Plan & billing" value="Club plan, receipts" onClick={() => setPage('billing')} />}
       </Group>
 

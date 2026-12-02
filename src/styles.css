@@ -3916,6 +3916,8 @@ tbody.expanded .lb2-row td { background: #eef3ea; border-bottom: none; }
 .recap-busy { color: var(--muted); font-style: italic; margin: 0 0 10px; animation: recap-pulse 1.4s ease-in-out infinite; }
 @keyframes recap-pulse { 50% { opacity: 0.45; } }
 .recap-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.recap-consent p { margin: 0 0 8px; }
+.recap-consent .hint { font-size: 13.5px; line-height: 1.45; margin-bottom: 12px; }
 .group-recap { margin-top: 12px; text-align: left; }
 .rate-card h3 { margin: 0 0 4px; }
 .rate-rows { list-style: none; padding: 0; margin: 12px 0 14px; display: flex; flex-direction: column; gap: 10px; }
