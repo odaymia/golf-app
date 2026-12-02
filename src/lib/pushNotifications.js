@@ -2,11 +2,11 @@
 // Edge Function send-push). The only code that registers for pushes or
 // handles a tapped notification. Website and Android: does nothing.
 // pushTarget is pure and tested.
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { supabase } from './supabase.js';
 
-const Native = registerPlugin('LiveLeaderboard'); // also has environment() + setBadge()
+import { nativeLive as Native } from './liveActivity.js'; // the LiveLeaderboard plugin also has environment() + setBadge()
 export const pushSupported = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
 
 const TOKEN_KEY = 'scribble:push-token';
@@ -26,7 +26,9 @@ export async function startPush() {
       } catch {
         // fine
       }
-      await supabase.rpc('save_push_device', { p_token: value, p_platform: 'ios', p_env: env });
+      const { error } = await supabase.rpc('save_push_device', { p_token: value, p_platform: 'ios', p_env: env });
+      if (error) console.warn('Push: saving this phone failed:', error.message);
+      else console.info('Push: this phone is saved for notifications');
     });
     PushNotifications.addListener('registrationError', (e) => console.warn('Push registration', e?.error ?? e));
     let perm = await PushNotifications.checkPermissions();

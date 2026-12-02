@@ -11,6 +11,7 @@ import { matchSummary } from './games/match.js';
 import { formatMoney } from './games/money.js';
 
 const Live = registerPlugin('LiveLeaderboard');
+export const nativeLive = Live; // shared with pushNotifications.js (a plugin registers once)
 
 export const liveLeaderboardSupported = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
 
