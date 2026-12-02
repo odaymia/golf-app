@@ -139,13 +139,19 @@ async function handler(req: Request) {
     }
 
     const tokens = await db(`live_activity_tokens?${tokenFilter}&select=token,member_id,player_key,env`);
-    if (!tokens?.length) return json({ sent: 0 });
+    if (!tokens?.length) {
+      console.log(`[push-leaderboard] ${cardKey}: no cards to update`);
+      return json({ sent: 0, cards: 0 });
+    }
 
     const board = rows.slice(0, 200);
     const final = status === 'Final';
     const hash = await boardHash({ board, final });
     const [lastPush] = await db(`live_board_hashes?key=eq.${encodeURIComponent(cardKey)}&select=board_hash`);
-    if (lastPush?.board_hash === hash) return json({ sent: 0, unchanged: true });
+    if (lastPush?.board_hash === hash) {
+      console.log(`[push-leaderboard] ${cardKey}: board unchanged, skipped`);
+      return json({ sent: 0, unchanged: true });
+    }
     await db('live_board_hashes?on_conflict=key', {
       method: 'POST',
       body: JSON.stringify({ key: cardKey, board_hash: hash, sent_at: new Date().toISOString() }),
@@ -155,6 +161,7 @@ async function handler(req: Request) {
     const auth = await jwt();
     const topic = `${env('APNS_TOPIC') || 'com.scribblegolfclub.app'}.push-type.liveactivity`;
     const gone: string[] = [];
+    const failures: string[] = [];
     let sent = 0;
     await Promise.all(
       tokens.map(async (t: { token: string; member_id: string | null; player_key: string | null; env: string }) => {
@@ -169,16 +176,25 @@ async function handler(req: Request) {
             'content-type': 'application/json',
           },
           body: JSON.stringify(apnsPayload(cardState(board, t.member_id ?? t.player_key, final ? 'Final' : 'Live'), final)),
-        }).catch(() => null);
+        }).catch((e) => {
+          failures.push(`${t.env} fetch failed: ${(e as Error).message}`);
+          return null;
+        });
         if (res?.ok) sent++;
-        else if (res && (res.status === 410 || res.status === 400)) gone.push(t.token); // card ended or bad token
-        await res?.body?.cancel?.();
+        else if (res) {
+          // Apple says why, e.g. {"reason":"BadDeviceToken"} / "InvalidProviderToken" / "TopicDisallowed".
+          const why = await res.text().catch(() => '');
+          failures.push(`${t.env} ${res.status} ${why}`);
+          if (res.status === 410 || (res.status === 400 && /BadDeviceToken|DeviceTokenNotForTopic/.test(why))) gone.push(t.token);
+        }
+        if (res?.ok) await res.body?.cancel?.();
       }),
     );
     if (gone.length) {
       await db(`live_activity_tokens?token=in.(${gone.map((t) => `"${t}"`).join(',')})`, { method: 'DELETE' }).catch(() => {});
     }
-    return json({ sent, removed: gone.length });
+    console.log(`[push-leaderboard] ${cardKey}: ${tokens.length} card(s), sent ${sent}${failures.length ? `, failed: ${failures.join(' | ')}` : ''}`);
+    return json({ sent, removed: gone.length, failures });
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
   }
