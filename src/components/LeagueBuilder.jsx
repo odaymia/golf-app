@@ -14,6 +14,7 @@ import {
   UNITS,
 } from '../lib/league/format.js';
 import { NumberField, OptionCards, Seg, Toggle } from './controls.jsx';
+import ConfirmDialog from './ConfirmDialog.jsx';
 import StablefordScoring from './StablefordScoring.jsx';
 import { PayoutsEditor } from './Payouts.jsx';
 import { normalizePayouts } from '../lib/league/payouts.js';
@@ -33,6 +34,7 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', onSave
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState(true); // creating: am I in the field?
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const set = (patch) => setS((prev) => normalizeSettings({ ...prev, ...patch }));
   // Payouts (step 3) only for formats with a finishing order, not match play.
@@ -300,22 +302,33 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', onSave
           <button
             className="btn btn-ghost full danger"
             disabled={busy}
-            onClick={async () => {
-              const typed = prompt(`To delete "${league.name}" for everyone, type DELETE`);
-              if (typed?.trim().toUpperCase() !== 'DELETE') return;
-              setBusy(true);
-              setError('');
-              try {
-                await onDelete();
-              } catch (e) {
-                setError(e.message);
-                setBusy(false);
-              }
-            }}
+            onClick={() => setConfirmDelete(true)}
           >
             Delete this {noun}
           </button>
         </section>
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Delete ${league.name}?`}
+          message={`Are you sure? Once it's deleted, everything in this ${noun} is gone for everyone: players, rounds, scores and standings. This can't be undone.`}
+          yes="Yes, delete"
+          no="No, do not delete"
+          danger
+          busy={busy}
+          onNo={() => setConfirmDelete(false)}
+          onYes={async () => {
+            setBusy(true);
+            setError('');
+            try {
+              await onDelete();
+            } catch (e) {
+              setError(e.message);
+              setBusy(false);
+              setConfirmDelete(false);
+            }
+          }}
+        />
       )}
     </div>
   );
