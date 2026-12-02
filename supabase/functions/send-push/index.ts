@@ -129,19 +129,31 @@ async function handler(req: Request) {
   if (req.method !== 'POST') return new Response('POST only', { status: 405 });
   const secret = env('PUSH_WEBHOOK_SECRET');
   if (!secret || req.headers.get('x-webhook-secret') !== secret) return json({ error: 'Not allowed' }, 401);
-  if (!env('APNS_PRIVATE_KEY')) return json({ skipped: 'push not set up' });
+  if (!env('APNS_PRIVATE_KEY')) {
+    console.log('[send-push] APNS_PRIVATE_KEY secret is missing');
+    return json({ skipped: 'push not set up' });
+  }
 
   const { type, record, old_record } = await req.json();
   const n = record as Note;
-  if (!shouldPush(type, n, old_record)) return json({ skipped: true });
+  if (!shouldPush(type, n, old_record)) {
+    console.log(`[send-push] ${type} ${n?.type}: nothing new to push, skipped`);
+    return json({ skipped: true });
+  }
 
   const devices = await (await db(`push_devices?user_id=eq.${n.user_id}&platform=eq.ios&select=token,env`)).json();
-  if (!devices?.length) return json({ sent: 0, devices: 0 });
+  if (!devices?.length) {
+    console.log(`[send-push] ${n.type}: no phones saved for this person (they haven't allowed notifications in the iPhone app)`);
+    return json({ sent: 0, devices: 0 });
+  }
 
   const [profile] = await (await db(`public_profiles?id=eq.${n.actor_id}&select=display_name,username`)).json();
   const actor = profile?.display_name || (profile?.username ? `@${profile.username}` : '');
   const text = pushText(n, actor);
-  if (!text) return json({ skipped: 'unknown type' });
+  if (!text) {
+    console.log(`[send-push] ${n.type}: unknown type, skipped`);
+    return json({ skipped: 'unknown type' });
+  }
 
   // Badge: everything still unread for them.
   const unread = await db(`notifications?user_id=eq.${n.user_id}&read_at=is.null&select=id`, {
