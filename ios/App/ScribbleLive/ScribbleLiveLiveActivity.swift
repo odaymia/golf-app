@@ -1,0 +1,136 @@
+//
+//  ScribbleLiveLiveActivity.swift
+//  The live leaderboard on the lock screen and in the Dynamic Island while a
+//  league or tournament round is being played. The app sends the rows
+//  (LeaderboardAttributes.ContentState); this file only draws them.
+//
+
+import ActivityKit
+import WidgetKit
+import SwiftUI
+
+private let scribbleGreen = Color(red: 6 / 255, green: 80 / 255, blue: 37 / 255)
+private let deepGreen = Color(red: 3 / 255, green: 58 / 255, blue: 26 / 255)
+private let flagGold = Color(red: 217 / 255, green: 176 / 255, blue: 74 / 255)
+private let underPar = Color(red: 1.0, green: 0.55, blue: 0.5)
+
+/// Red for under par, like the app's scorecards.
+private func scoreColor(_ score: String) -> Color {
+    score.hasPrefix("-") ? underPar : .white
+}
+
+struct ScribbleLiveLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: LeaderboardAttributes.self) { context in
+            LockScreenBoard(attributes: context.attributes, state: context.state)
+                .activityBackgroundTint(scribbleGreen)
+                .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Text(context.attributes.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    StatusPill(status: context.state.status)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    BoardRows(rows: Array(context.state.rows.prefix(3)), compact: true)
+                }
+            } compactLeading: {
+                Text(context.state.myPos ?? "⛳")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(flagGold)
+            } compactTrailing: {
+                Text(context.state.myScore ?? context.state.status)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(scoreColor(context.state.myScore ?? ""))
+            } minimal: {
+                Text(context.state.myPos ?? "⛳")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(flagGold)
+            }
+            .keylineTint(flagGold)
+        }
+    }
+}
+
+/// The lock-screen card: title, round, LIVE, then the board.
+struct LockScreenBoard: View {
+    let attributes: LeaderboardAttributes
+    let state: LeaderboardAttributes.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(attributes.title.uppercased())
+                        .font(.caption.weight(.heavy))
+                        .tracking(0.6)
+                        .foregroundStyle(flagGold)
+                        .lineLimit(1)
+                    Text(attributes.subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                StatusPill(status: state.status)
+            }
+            BoardRows(rows: state.rows, compact: false)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+    }
+}
+
+struct StatusPill: View {
+    let status: String
+
+    var body: some View {
+        let live = status == "Live"
+        HStack(spacing: 4) {
+            if live {
+                Circle().fill(underPar).frame(width: 6, height: 6)
+            }
+            Text(status.uppercased())
+                .font(.caption2.weight(.heavy))
+                .tracking(0.5)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(live ? deepGreen : Color.white.opacity(0.15), in: Capsule())
+        .foregroundStyle(.white)
+    }
+}
+
+/// Position | name | score | thru, one line each; your row in gold.
+struct BoardRows: View {
+    let rows: [LeaderboardAttributes.Row]
+    let compact: Bool
+
+    var body: some View {
+        VStack(spacing: compact ? 3 : 5) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 8) {
+                    Text(row.pos)
+                        .frame(width: 30, alignment: .leading)
+                        .foregroundStyle(row.me ? flagGold : .white.opacity(0.7))
+                    Text(row.me ? "\(row.name) (you)" : row.name)
+                        .lineLimit(1)
+                        .foregroundStyle(row.me ? flagGold : .white)
+                    Spacer(minLength: 4)
+                    Text(row.score)
+                        .monospacedDigit()
+                        .foregroundStyle(row.me ? flagGold : scoreColor(row.score))
+                    Text(row.thru.isEmpty ? "–" : (row.thru == "F" ? "F" : "Thru \(row.thru)"))
+                        .frame(width: compact ? 52 : 58, alignment: .trailing)
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+                .font((compact ? Font.caption : Font.subheadline).weight(row.me ? .bold : .medium))
+            }
+        }
+    }
+}

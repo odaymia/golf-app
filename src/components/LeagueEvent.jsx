@@ -6,6 +6,7 @@ import { formatIndex } from '../lib/roundSetup.js';
 import MatchCard from './MatchCard.jsx';
 import ScoreTable, { MatchDetail } from './ScoreTable.jsx';
 import { useLiveRefresh } from './useLiveRefresh.js';
+import { useLiveLeaderboard } from './useLiveLeaderboard.js';
 import { useLeagueComputed } from './useLeagueComputed.js';
 import { Seg } from './controls.jsx';
 import { canScore, groupOf } from '../lib/league/groups.js';
@@ -42,6 +43,7 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
   };
   const [chat, setChat] = useState(false);
   const chatUnread = useChatUnread(data.league?.id, me?.userId, chat);
+  useLiveLeaderboard(data, event, computed, me); // iPhone lock-screen board
   if (!event) return null;
   const result = computed.results[event.id];
   const { settings } = computed;

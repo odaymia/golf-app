@@ -57,6 +57,24 @@ npm run open:android   # Android Studio
   (don't let it write public/manifest.webmanifest: the PWA plugin owns that).
 - Store listing, review notes, privacy answers and the submit checklist:
   docs/app-store.md.
+- Apple Developer Program: individual membership (team 3ZB5783FXR), to be
+  moved to the LLC once it has a D-U-N-S number; don't submit to the App
+  Store before that switch. Push Notifications + Background Modes (remote
+  notifications) are on the App target (App.entitlements).
+- Live leaderboard on the lock screen / Dynamic Island (Live Activity, iOS
+  16.2+): widget extension `ios/App/ScribbleLive/` (ScribbleLiveExtension,
+  a synchronized folder: files there are built automatically) draws it
+  (`ScribbleLiveLiveActivity.swift`); `LeaderboardAttributes` is defined
+  in `ScribbleLive/LeaderboardAttributes.swift` AND copied in
+  `App/LiveLeaderboard.swift` (change both). `App/LiveLeaderboard.swift`
+  is the Capacitor plugin `LiveLeaderboard` (start/update/end, emits
+  `pushToken`), registered by `MainViewController` (Main.storyboard's
+  view controller). JS: `lib/liveActivity.js` (`lockScreenBoard` tested:
+  top 4 with ties, you swapped in last; does nothing off iPhone) and
+  `useLiveLeaderboard` in LeagueEvent (stroke/Stableford rounds you play
+  in; Final shows the final board 30 min). Updates only while the app is
+  open until server push is built. Simulator demo: launch with
+  `-demoLiveLeaderboard` (DEBUG builds).
 
 ## Deploy
 
