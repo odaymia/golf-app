@@ -61,8 +61,9 @@ npm run upload:ios     # release build -> App Store Connect / TestFlight (build 
 - Owner: Scribble Golf LLC (approved Dec 2, 2026; named on the website
   footers, privacy policy, terms and the App Store copyright).
 - Apple Developer Program: individual membership (team 3ZB5783FXR), to be
-  moved to Scribble Golf LLC once it has a D-U-N-S number; don't submit to
-  the App Store before the user decides on that switch. Push Notifications + Background Modes (remote
+  moved to Scribble Golf LLC once it has a D-U-N-S number (requested free
+  via Apple's D-U-N-S lookup, not D&B's paid rush). Decided Dec 2, 2026:
+  submit 1.0 now under the personal name; switch the seller later. Push Notifications + Background Modes (remote
   notifications) are on the App target (App.entitlements).
 - Live leaderboard on the lock screen / Dynamic Island (Live Activity, iOS
   16.2+): widget extension `ios/App/ScribbleLive/` (ScribbleLiveExtension,
