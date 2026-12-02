@@ -31,6 +31,11 @@ struct ScribbleLogo: View {
     }
 }
 
+/// Money: gold when up, soft red when down.
+private func moneyColor(_ money: String) -> Color {
+    money.hasPrefix("+") ? flagGold.opacity(0.9) : money.hasPrefix("-") ? underPar : .white.opacity(0.8)
+}
+
 /// Red for under par, like the app's scorecards.
 private func scoreColor(_ score: String) -> Color {
     score.hasPrefix("-") ? underPar : .white
@@ -137,6 +142,9 @@ struct BoardRows: View {
     let rows: [LeaderboardAttributes.Row]
     let compact: Bool
 
+    /// Casual rounds add a money column; the thru column then drops "Thru".
+    private var hasExtra: Bool { rows.contains { $0.extra != nil } }
+
     var body: some View {
         VStack(spacing: compact ? 3 : 5) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -151,9 +159,15 @@ struct BoardRows: View {
                     Text(row.score)
                         .monospacedDigit()
                         .foregroundStyle(row.me ? flagGold : scoreColor(row.score))
-                    Text(row.thru.isEmpty ? "–" : (row.thru == "F" ? "F" : "Thru \(row.thru)"))
-                        .frame(width: compact ? 52 : 58, alignment: .trailing)
+                    Text(row.thru.isEmpty ? "–" : (row.thru == "F" ? "F" : (hasExtra ? row.thru : "Thru \(row.thru)")))
+                        .frame(width: hasExtra ? 26 : (compact ? 52 : 58), alignment: .trailing)
                         .foregroundStyle(.white.opacity(0.7))
+                    if hasExtra {
+                        Text(row.extra ?? "")
+                            .monospacedDigit()
+                            .frame(width: compact ? 50 : 56, alignment: .trailing)
+                            .foregroundStyle(row.me ? flagGold : moneyColor(row.extra ?? ""))
+                    }
                 }
                 .font((compact ? Font.caption : Font.subheadline).weight(row.me ? .bold : .medium))
             }

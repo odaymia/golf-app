@@ -1,9 +1,14 @@
 // The lock-screen live leaderboard (iPhone Live Activity; native code in
 // ios/App/App/LiveLeaderboard.swift, design in ios/App/ScribbleLive/).
-// Only the iPhone app has it: on the website and Android every call does
-// nothing. lockScreenBoard is pure and tested.
+// Every kind of round has one: stroke / Stableford boards, match play,
+// Ryder Cup (team points + matches) and casual rounds (score + money).
+// Only the iPhone app draws it: on the website and Android the sync calls
+// do nothing, but any device that enters scores still pushes the board to
+// everyone's phones (pushLeaderboard). The row builders are pure and tested.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from './supabase.js';
+import { matchSummary } from './games/match.js';
+import { formatMoney } from './games/money.js';
 
 const Live = registerPlugin('LiveLeaderboard');
 
@@ -17,9 +22,26 @@ export const shortName = (name = '') => {
   if (parts.length < 2 || name.includes('&')) return name.trim().slice(0, 18);
   return `${parts[0]} ${parts.at(-1)[0].toUpperCase()}.`;
 };
+const firstNames = (name = '') =>
+  name
+    .split('&')
+    .map((n) => n.trim().split(/\s+/)[0])
+    .join('/');
 
-// Every started row of a round's board, formatted for the lock screen, with
-// the member ids on each row (the server picks each phone's own row).
+// Positions with ties ("T3") from a sorted list and a "same place" test.
+const withPositions = (list, same) => {
+  let pos = 0;
+  return list.map((x, i) => {
+    if (i === 0 || !same(list[i - 1], x)) pos = i + 1;
+    const tied = (i > 0 && same(list[i - 1], x)) || (i < list.length - 1 && same(list[i + 1], x));
+    return { x, pos: tied ? `T${pos}` : String(pos) };
+  });
+};
+
+// Rows: { pos, name, score, thru, ids, kind?, extra? }. ids are the player
+// ids on the row (the server and cardFromRows find "your" row with them).
+
+// Stroke play / Stableford: computeEvent's result.board.
 export function boardRows(board, { stableford = false } = {}) {
   const started = (board ?? []).filter((e) => e.thru > 0 || e.complete);
   return started.map((e, i) => ({
@@ -31,31 +53,113 @@ export function boardRows(board, { stableford = false } = {}) {
   }));
 }
 
-// A round's board (computeEvent's result.board) -> what the lock screen
-// shows: the top `limit` rows, with your row swapped in last if you're
-// further down. meIds: your member id(s); a team row counts if you're on it.
-// Returns null when nobody has a score yet.
-export function lockScreenBoard(board, meIds, { stableford = false, limit = 4 } = {}) {
+// "6.5" -> "6½"
+const points = (n) => `${Math.floor(n)}${n % 1 ? '½' : ''}`.replace(/^0½$/, '½');
+
+// Match play (and Ryder Cup): one row per match, "Mike v Dave · Mike 2UP".
+// Ryder Cup adds each side's points this round on top.
+export function matchRows(result, { ryder = false, sides = [], members = [] } = {}) {
+  const rows = [];
+  if (ryder) {
+    const names = sides.length ? sides : Object.keys(result?.cup ?? {});
+    for (const side of names) {
+      rows.push({
+        pos: '',
+        name: side,
+        score: points(result?.cup?.[side] ?? 0),
+        thru: '',
+        ids: members.filter((m) => m.team === side).map((m) => m.id),
+        kind: 'team',
+      });
+    }
+  }
+  for (const m of result?.matches ?? []) {
+    const s = matchSummary(m.status);
+    const lead = s.leader == null ? null : firstNames(m.names[s.leader]).split('/')[0];
+    const n = Math.abs(m.status.up);
+    const score =
+      s.leader == null
+        ? m.status.complete
+          ? 'Halved'
+          : 'AS'
+        : m.status.closedOut && m.status.remaining > 0
+          ? `${lead} ${n}&${m.status.remaining}`
+          : `${lead} ${n}UP`;
+    rows.push({
+      pos: '',
+      name: `${firstNames(m.names[0])} v ${firstNames(m.names[1])}`,
+      score,
+      thru: m.status.played === 0 ? '' : m.status.complete || m.status.closedOut ? 'F' : String(m.status.played),
+      ids: m.sides.flat(),
+      kind: 'match',
+    });
+  }
+  return rows;
+}
+
+// Any league / tournament round.
+export function eventRows(result, settings, members) {
+  if (!result) return [];
+  if (settings.scoring === 'match') return matchRows(result, { ryder: settings.unit === 'ryder', sides: settings.sides, members });
+  return boardRows(result.board, { stableford: settings.scoring === 'stableford' });
+}
+
+// Casual round: each player's score to par (gross) and money so far.
+// computed: computeRound(round).
+export function casualRows(round, computed) {
+  const holes = round?.course?.holes ?? [];
+  const money = (computed?.games?.length ?? 0) > 0;
+  const players = (round?.players ?? [])
+    .map((p) => {
+      const card = round.scores?.[p.id] ?? [];
+      let thru = 0;
+      let diff = 0;
+      holes.forEach((h, i) => {
+        if (card[i] == null) return;
+        thru++;
+        diff += card[i] - h.par;
+      });
+      return { p, thru, diff };
+    })
+    .filter((x) => x.thru > 0)
+    .sort((a, b) => a.diff - b.diff || b.thru - a.thru);
+  return withPositions(players, (a, b) => a.diff === b.diff).map(({ x, pos }) => ({
+    pos,
+    name: shortName(x.p.name),
+    score: toPar(x.diff),
+    thru: x.thru === holes.length ? 'F' : String(x.thru),
+    ids: [x.p.id],
+    ...(money ? { extra: formatMoney(computed.totals?.[x.p.id] ?? 0, { signed: true }) } : {}),
+  }));
+}
+
+// What one phone shows: the top `limit` rows, with your row swapped in last
+// when you're further down (your match, not your team, in a Ryder Cup).
+// Same rule as cardState in supabase/functions/push-leaderboard.
+export function cardFromRows(rows, meIds, limit = 4) {
+  if (!rows?.length) return null;
   const mine = new Set(meIds ?? []);
-  const rows = boardRows(board, { stableford }).map(({ ids, ...r }) => ({ ...r, me: ids.some((id) => mine.has(id)) }));
-  if (!rows.length) return null;
-  const meRow = rows.find((r) => r.me) ?? null;
-  let top = rows.slice(0, limit);
-  if (meRow && !top.includes(meRow)) top = [...rows.slice(0, limit - 1), meRow];
+  const list = rows.map(({ ids, kind, ...r }) => ({ r: { ...r, me: (ids ?? []).some((id) => mine.has(id)) }, kind }));
+  const meRow = list.find((x) => x.r.me && x.kind !== 'team') ?? list.find((x) => x.r.me) ?? null;
+  let top = list.slice(0, limit);
+  if (meRow && !top.includes(meRow)) top = [...list.slice(0, limit - 1), meRow];
   return {
-    rows: top,
-    myPos: meRow?.pos ?? null,
-    myScore: meRow?.score ?? null,
-    myThru: meRow?.thru ?? null,
+    rows: top.map((x) => x.r),
+    myPos: meRow ? meRow.r.pos || '⛳' : null,
+    myScore: meRow?.r.score ?? null,
+    myThru: meRow?.r.thru ?? null,
   };
 }
 
-// What was last sent per round, so unchanged boards aren't sent again.
-const last = new Map();
-const tokenListeners = new Set();
+// Kept for the first version's callers/tests: a stroke/Stableford board.
+export const lockScreenBoard = (board, meIds, { stableford = false, limit = 4 } = {}) =>
+  cardFromRows(boardRows(board, { stableford }), meIds, limit);
 
-// Start or update the card for a round (key = event id). status: 'Live' or
-// 'Final' (Final ends it, leaving the final board up for 30 minutes).
+// What was last sent per card, so unchanged boards aren't sent again.
+const last = new Map();
+
+// Start or update a card. key: the league round's id, or "c:<roundId>" for
+// a casual round. status 'Final' ends it (the final board stays 30 min).
 export async function syncLiveLeaderboard({ key, title, subtitle, board, status = 'Live' }) {
   if (!liveLeaderboardSupported() || !board) return;
   const payload = { key, title, subtitle, status, ...board };
@@ -78,15 +182,11 @@ export async function endLiveLeaderboard(key) {
 }
 
 // The card's push token (so the server can move it while the app is
-// closed). fn({ key, token }); returns an unsubscribe function.
+// closed). fn({ key, token, env }); returns an unsubscribe function.
 export function onLiveLeaderboardToken(fn) {
   if (!liveLeaderboardSupported()) return () => {};
-  tokenListeners.add(fn);
   const handle = Live.addListener('pushToken', fn);
-  return () => {
-    tokenListeners.delete(fn);
-    Promise.resolve(handle).then((h) => h?.remove?.());
-  };
+  return () => Promise.resolve(handle).then((h) => h?.remove?.());
 }
 
 // Save each card's push token (once, at app start) so the server can send
@@ -96,28 +196,37 @@ export function watchLiveLeaderboardTokens() {
   if (tokensWatched || !liveLeaderboardSupported()) return;
   tokensWatched = true;
   onLiveLeaderboardToken(({ key, token, env }) => {
-    supabase.rpc('save_live_activity_token', { p_event: key, p_token: token, p_env: env ?? 'production' }).then(() => {});
+    const p_env = env ?? 'production';
+    const call = String(key).startsWith('c:')
+      ? supabase.rpc('save_casual_live_token', { p_round: key.slice(2), p_token: token, p_env })
+      : supabase.rpc('save_live_activity_token', { p_event: key, p_token: token, p_env });
+    call.then(() => {});
   });
 }
 
-// Tell everyone's lock screens the round's board changed (the
-// push-leaderboard Edge Function). Called by any phone or browser after it
-// sends scores, so cards move even while their owners' apps are closed. At
-// most one call per round every 10 s; the latest board always goes out.
+// Tell everyone's lock screens the round changed (the push-leaderboard
+// Edge Function), so cards move even while their owners' apps are closed.
+// target: { eventId } or { roundId } (casual). At most one call per round
+// every 10 s; the latest rows always go out, and identical rows don't.
 const PUSH_GAP_MS = 10000;
-const pushes = new Map(); // eventId -> { at, timer, next }
-export function pushLeaderboard({ eventId, board, stableford = false, status = 'Live' }) {
-  const rows = boardRows(board, { stableford });
-  if (!eventId || !rows.length) return;
-  const p = pushes.get(eventId) ?? { at: 0, timer: null, next: null };
-  pushes.set(eventId, p);
-  p.next = { eventId, rows, status };
+const pushes = new Map(); // key -> { at, timer, next, sent }
+export function pushLeaderboard({ eventId, roundId, rows, status = 'Live' }) {
+  const key = eventId ? `e:${eventId}` : roundId ? `c:${roundId}` : null;
+  if (!key || !rows?.length) return;
+  const p = pushes.get(key) ?? { at: 0, timer: null, next: null, sent: null };
+  pushes.set(key, p);
+  const body = { ...(eventId ? { eventId } : { roundId }), rows: rows.slice(0, 200), status };
+  const sig = JSON.stringify(body);
+  if (sig === p.sent && !p.timer) return;
+  p.next = { body, sig };
   const send = () => {
     p.timer = null;
     p.at = Date.now();
-    const body = p.next;
+    const { body: b, sig: s } = p.next;
     p.next = null;
-    supabase.functions.invoke('push-leaderboard', { body }).catch(() => {});
+    if (s === p.sent) return;
+    p.sent = s;
+    supabase.functions.invoke('push-leaderboard', { body: b }).catch(() => {});
   };
   if (p.timer) return;
   const wait = PUSH_GAP_MS - (Date.now() - p.at);

@@ -16,7 +16,8 @@ struct LeaderboardAttributes: ActivityAttributes {
         var name: String     // "Mike T."
         var score: String    // "-3", "E", "+2", "36 pts", "6½"
         var thru: String     // "12", "F", "" (not started)
-        var me: Bool         // highlight: this is you (or your team)
+        var me: Bool         // highlight: this is you (or your team / match)
+        var extra: String?   // casual rounds: money so far ("+$14"); nil = no column
     }
 
     struct ContentState: Codable, Hashable {

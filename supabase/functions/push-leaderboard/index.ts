@@ -1,6 +1,7 @@
-// Moves every lock-screen live leaderboard for a league/tournament round
-// (iPhone Live Activities) when scores change, even with the app closed.
-// The phone that just entered scores calls this with the round's board
+// Moves every lock-screen live leaderboard for a round (iPhone Live
+// Activities) when scores change, even with the app closed: league and
+// tournament rounds ({ eventId }) and shared casual rounds ({ roundId }).
+// The device that just entered scores calls this with the round's rows
 // (src/lib/liveActivity.js pushLeaderboard); this sends each card in the
 // round its own view (top 4 + that player's row) through Apple's push
 // service (APNs).
@@ -12,7 +13,8 @@
 //   APNS_TEAM_ID      your Apple Team ID (10 characters)
 //   APNS_PRIVATE_KEY  the whole AuthKey_XXXX.p8 file, BEGIN/END lines included
 //   APNS_TOPIC        optional, default com.scribblegolfclub.app
-// Needs supabase/live_activities.sql. No npm packages: plain fetch + Web Crypto.
+// Needs supabase/live_activities.sql (and casual_rounds.sql). No npm
+// packages: plain fetch + Web Crypto.
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -23,26 +25,31 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const env = (k: string) => (globalThis as any).Deno?.env.get(k) ?? '';
 
-type Row = { pos: string; name: string; score: string; thru: string; ids?: string[] };
-type CardRow = { pos: string; name: string; score: string; thru: string; me: boolean };
+type Row = { pos: string; name: string; score: string; thru: string; ids?: string[]; kind?: string; extra?: string };
+type CardRow = { pos: string; name: string; score: string; thru: string; me: boolean; extra?: string };
 
 // --- Pure helpers (tested in src/lib/pushLeaderboard.test.js) -------------
 
 // One player's card: the top `limit` rows, with their own row swapped in
 // last when they're further down (same rule as lockScreenBoard in the app).
 export function cardState(rows: Row[], memberId: string | null, status: string, limit = 4) {
-  const list: CardRow[] = rows.map((r) => ({
-    pos: String(r.pos ?? ''),
-    name: String(r.name ?? '').slice(0, 24),
-    score: String(r.score ?? ''),
-    thru: String(r.thru ?? ''),
-    me: !!memberId && (r.ids ?? []).includes(memberId),
-  }));
-  const mine = list.find((r) => r.me);
+  const list = rows.map((r) => {
+    const row: CardRow = {
+      pos: String(r.pos ?? ''),
+      name: String(r.name ?? '').slice(0, 24),
+      score: String(r.score ?? ''),
+      thru: String(r.thru ?? ''),
+      me: !!memberId && (r.ids ?? []).includes(memberId),
+    };
+    if (r.extra != null) row.extra = String(r.extra);
+    return { row, kind: r.kind };
+  });
+  // Your match beats your team (Ryder Cup), so the card shows your match.
+  const mine = list.find((x) => x.row.me && x.kind !== 'team') ?? list.find((x) => x.row.me);
   let top = list.slice(0, limit);
   if (mine && !top.includes(mine)) top = [...list.slice(0, limit - 1), mine];
-  const state: Record<string, unknown> = { rows: top, status };
-  if (mine) Object.assign(state, { myPos: mine.pos, myScore: mine.score, myThru: mine.thru });
+  const state: Record<string, unknown> = { rows: top.map((x) => x.row), status };
+  if (mine) Object.assign(state, { myPos: mine.row.pos || '⛳', myScore: mine.row.score, myThru: mine.row.thru });
   return state;
 }
 
@@ -111,25 +118,37 @@ async function handler(req: Request) {
     if (!ures.ok) return json({ error: 'Sign in first.' }, 401);
     const user = await ures.json();
 
-    const { eventId, rows, status } = await req.json();
-    if (!eventId || !Array.isArray(rows)) return json({ error: 'eventId and rows are needed' }, 400);
-    const [ev] = await db(`league_events?id=eq.${encodeURIComponent(eventId)}&select=id,league_id`);
-    if (!ev) return json({ error: 'Round not found' }, 404);
-    // Only people playing in (or running) the league can move its boards.
-    const [member] = await db(`league_members?league_id=eq.${ev.league_id}&user_id=eq.${user.id}&role=neq.viewer&select=id`);
-    if (!member) return json({ error: 'Not in this league' }, 403);
+    const { eventId, roundId, rows, status } = await req.json();
+    if ((!eventId && !roundId) || !Array.isArray(rows)) return json({ error: 'eventId or roundId, and rows, are needed' }, 400);
+    let tokenFilter: string;
+    let cardKey: string;
+    if (eventId) {
+      const [ev] = await db(`league_events?id=eq.${encodeURIComponent(eventId)}&select=id,league_id`);
+      if (!ev) return json({ error: 'Round not found' }, 404);
+      // Only people playing in (or running) the league can move its boards.
+      const [member] = await db(`league_members?league_id=eq.${ev.league_id}&user_id=eq.${user.id}&role=neq.viewer&select=id`);
+      if (!member) return json({ error: 'Not in this league' }, 403);
+      tokenFilter = `event_id=eq.${encodeURIComponent(eventId)}`;
+      cardKey = `e:${eventId}`;
+    } else {
+      // Casual: only the round's own players.
+      const [player] = await db(`casual_round_players?round_id=eq.${encodeURIComponent(roundId)}&user_id=eq.${user.id}&select=player_id`);
+      if (!player) return json({ error: 'Not in this round' }, 403);
+      tokenFilter = `round_id=eq.${encodeURIComponent(roundId)}`;
+      cardKey = `c:${roundId}`;
+    }
 
-    const tokens = await db(`live_activity_tokens?event_id=eq.${encodeURIComponent(eventId)}&select=token,member_id,env`);
+    const tokens = await db(`live_activity_tokens?${tokenFilter}&select=token,member_id,player_key,env`);
     if (!tokens?.length) return json({ sent: 0 });
 
     const board = rows.slice(0, 200);
     const final = status === 'Final';
     const hash = await boardHash({ board, final });
-    const [lastPush] = await db(`live_board_pushes?event_id=eq.${encodeURIComponent(eventId)}&select=board_hash`);
+    const [lastPush] = await db(`live_board_hashes?key=eq.${encodeURIComponent(cardKey)}&select=board_hash`);
     if (lastPush?.board_hash === hash) return json({ sent: 0, unchanged: true });
-    await db('live_board_pushes?on_conflict=event_id', {
+    await db('live_board_hashes?on_conflict=key', {
       method: 'POST',
-      body: JSON.stringify({ event_id: eventId, board_hash: hash, sent_at: new Date().toISOString() }),
+      body: JSON.stringify({ key: cardKey, board_hash: hash, sent_at: new Date().toISOString() }),
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
     });
 
@@ -138,7 +157,7 @@ async function handler(req: Request) {
     const gone: string[] = [];
     let sent = 0;
     await Promise.all(
-      tokens.map(async (t: { token: string; member_id: string | null; env: string }) => {
+      tokens.map(async (t: { token: string; member_id: string | null; player_key: string | null; env: string }) => {
         const host = t.env === 'sandbox' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
         const res = await fetch(`https://${host}/3/device/${t.token}`, {
           method: 'POST',
@@ -149,7 +168,7 @@ async function handler(req: Request) {
             'apns-priority': '10',
             'content-type': 'application/json',
           },
-          body: JSON.stringify(apnsPayload(cardState(board, t.member_id, final ? 'Final' : 'Live'), final)),
+          body: JSON.stringify(apnsPayload(cardState(board, t.member_id ?? t.player_key, final ? 'Final' : 'Live'), final)),
         }).catch(() => null);
         if (res?.ok) sent++;
         else if (res && (res.status === 410 || res.status === 400)) gone.push(t.token); // card ended or bad token

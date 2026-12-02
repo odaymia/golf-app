@@ -25,6 +25,7 @@ import { logEvent, logVisit } from './lib/usage.js';
 import { readBillingTestParam } from './lib/plans.js';
 import { saveCheckoutResult } from './lib/billing.js';
 import { watchLiveLeaderboardTokens } from './lib/liveActivity.js';
+import { useCasualLiveLeaderboard } from './components/useLiveLeaderboard.js';
 
 // Billing (docs/billing-setup.md): ?billing=test|off turns test mode on or
 // off on this phone; back from Stripe: ?checkout=done|cancel&league=ID
@@ -136,6 +137,9 @@ export default function App() {
     setLeagueId(LINKED_LEAGUE);
     setScreen('league');
   }, [ready]);
+
+  // iPhone app: the open casual round's lock-screen leaderboard (score + money).
+  useCasualLiveLeaderboard(round, userId);
 
   // Every change to the round is written to the device right away, and a
   // shared round queues what changed for the other phones.

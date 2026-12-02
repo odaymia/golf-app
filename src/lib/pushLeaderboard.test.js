@@ -22,6 +22,24 @@ describe('push-leaderboard cards', () => {
     // the Swift side decodes exactly these keys (no ids)
     expect(Object.keys(leader.rows[0]).sort()).toEqual(['me', 'name', 'pos', 'score', 'thru']);
   });
+  it('keeps the money column; your match beats your team (Ryder Cup)', () => {
+    const casual = cardState([{ pos: '1', name: 'A', score: 'E', thru: '3', ids: ['p1'], extra: '+$5' }], 'p1', 'Live');
+    expect(casual.rows[0]).toEqual({ pos: '1', name: 'A', score: 'E', thru: '3', me: true, extra: '+$5' });
+    const ryder = cardState(
+      [
+        { pos: '', name: 'USA', score: '2', thru: '', ids: ['me', 'x'], kind: 'team' },
+        { pos: '', name: 'Europe', score: '1', thru: '', ids: ['y'], kind: 'team' },
+        { pos: '', name: 'A v B', score: 'AS', thru: '4', ids: ['x', 'y'], kind: 'match' },
+        { pos: '', name: 'C v D', score: 'AS', thru: '4', ids: ['c', 'd'], kind: 'match' },
+        { pos: '', name: 'Me v E', score: 'Me 1UP', thru: '4', ids: ['me', 'e'], kind: 'match' },
+      ],
+      'me',
+      'Live',
+    );
+    expect(ryder.rows.map((r) => r.name)).toEqual(['USA', 'Europe', 'A v B', 'Me v E']);
+    expect([ryder.myPos, ryder.myScore]).toEqual(['⛳', 'Me 1UP']);
+    expect('kind' in ryder.rows[0]).toBe(false);
+  });
   it('a watcher not on the board just sees the top 4', () => {
     const s = cardState(rows, null, 'Live');
     expect(s.rows).toHaveLength(4);

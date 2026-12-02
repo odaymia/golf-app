@@ -22,6 +22,7 @@ struct LeaderboardAttributes: ActivityAttributes {
         var score: String
         var thru: String
         var me: Bool
+        var extra: String?
     }
 
     struct ContentState: Codable, Hashable {
@@ -146,7 +147,8 @@ public class LiveLeaderboardPlugin: CAPPlugin, CAPBridgedPlugin {
                 name: o["name"] as? String ?? "",
                 score: o["score"] as? String ?? "",
                 thru: o["thru"] as? String ?? "",
-                me: o["me"] as? Bool ?? false
+                me: o["me"] as? Bool ?? false,
+                extra: o["extra"] as? String
             )
         }
         return LeaderboardAttributes.ContentState(
@@ -183,8 +185,21 @@ public class LiveLeaderboardPlugin: CAPPlugin, CAPBridgedPlugin {
 /// argument -demoLiveLeaderboard and a sample board appears.
 enum LiveLeaderboardDemo {
     static func startIfAsked() {
-        guard ProcessInfo.processInfo.arguments.contains("-demoLiveLeaderboard") else { return }
+        let args = ProcessInfo.processInfo.arguments
         guard #available(iOS 16.2, *) else { return }
+        if args.contains("-demoCasualLeaderboard") {
+            let rows = [
+                LeaderboardAttributes.Row(pos: "1", name: "Mike T.", score: "-1", thru: "7", me: false, extra: "+$14"),
+                LeaderboardAttributes.Row(pos: "T2", name: "Omar D.", score: "E", thru: "7", me: true, extra: "+$6"),
+                LeaderboardAttributes.Row(pos: "T2", name: "Sam O.", score: "E", thru: "7", me: false, extra: "-$12"),
+                LeaderboardAttributes.Row(pos: "4", name: "Dave K.", score: "+2", thru: "7", me: false, extra: "-$8"),
+            ]
+            let state = LeaderboardAttributes.ContentState(rows: rows, status: "Live", myPos: "T2", myScore: "E", myThru: "7")
+            let attributes = LeaderboardAttributes(key: "c:demo", title: "Steele Canyon", subtitle: "Casual round")
+            _ = try? Activity.request(attributes: attributes, content: ActivityContent(state: state, staleDate: nil), pushType: nil)
+            return
+        }
+        guard args.contains("-demoLiveLeaderboard") else { return }
         let rows = [
             LeaderboardAttributes.Row(pos: "1", name: "Mike T.", score: "-3", thru: "12", me: false),
             LeaderboardAttributes.Row(pos: "2", name: "Dave K.", score: "-1", thru: "11", me: false),

@@ -7,7 +7,7 @@ import MatchCard from './MatchCard.jsx';
 import ScoreTable, { MatchDetail } from './ScoreTable.jsx';
 import { useLiveRefresh } from './useLiveRefresh.js';
 import { useLiveLeaderboard } from './useLiveLeaderboard.js';
-import { pushLeaderboard } from '../lib/liveActivity.js';
+import { eventRows, pushLeaderboard } from '../lib/liveActivity.js';
 import { useLeagueComputed } from './useLeagueComputed.js';
 import { Seg } from './controls.jsx';
 import { canScore, groupOf } from '../lib/league/groups.js';
@@ -325,11 +325,10 @@ function ScoreEntry({ data, event, me, result, indexes, settings, reload }) {
       setStatus(allSent ? 'Saved' : 'Saved on this phone. Will send when you have signal.');
       reload({ quiet: true });
       // Move everyone's lock-screen leaderboards (iPhone app; works from any device).
-      if (allSent && liveRef.current && settings.scoring !== 'match') {
+      if (allSent && liveRef.current) {
         pushLeaderboard({
           eventId: event.id,
-          board: liveRef.current.board,
-          stableford: settings.scoring === 'stableford',
+          rows: eventRows(liveRef.current, settings, data.members),
           status: event.status === 'final' ? 'Final' : 'Live',
         });
       }

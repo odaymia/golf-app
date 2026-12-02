@@ -40,16 +40,46 @@ begin
   insert into live_activity_tokens (token, user_id, event_id, member_id, env)
   values (p_token, auth.uid(), p_event, mem, case when p_env = 'sandbox' then 'sandbox' else 'production' end)
   on conflict (token) do update
-    set user_id = excluded.user_id, event_id = excluded.event_id, member_id = excluded.member_id, env = excluded.env;
+    set user_id = excluded.user_id, event_id = excluded.event_id, member_id = excluded.member_id,
+        round_id = null, player_key = null, env = excluded.env;
 end $$;
 revoke all on function public.save_live_activity_token(uuid, text, text) from public, anon;
 grant execute on function public.save_live_activity_token(uuid, text, text) to authenticated;
 
--- Last board sent per round, so the function skips repeats.
-create table if not exists public.live_board_pushes (
-  event_id uuid primary key references public.league_events (id) on delete cascade,
+-- Casual rounds too (supabase/casual_rounds.sql): a card belongs to a
+-- league round (event_id) or a casual round (round_id), never both.
+alter table public.live_activity_tokens alter column event_id drop not null;
+alter table public.live_activity_tokens add column if not exists round_id text references public.casual_rounds (id) on delete cascade;
+alter table public.live_activity_tokens add column if not exists player_key text; -- casual: your player id in the round
+create index if not exists live_activity_tokens_round_idx on public.live_activity_tokens (round_id);
+alter table public.live_activity_tokens drop constraint if exists live_activity_tokens_one_round;
+alter table public.live_activity_tokens add constraint live_activity_tokens_one_round
+  check ((event_id is null) <> (round_id is null));
+
+create or replace function public.save_casual_live_token(p_round text, p_token text, p_env text default 'production')
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  pid text;
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  select player_id into pid from casual_round_players where round_id = p_round and user_id = auth.uid() limit 1;
+  if pid is null then raise exception 'Not in this round'; end if;
+  insert into live_activity_tokens (token, user_id, event_id, round_id, player_key, env)
+  values (p_token, auth.uid(), null, p_round, pid, case when p_env = 'sandbox' then 'sandbox' else 'production' end)
+  on conflict (token) do update
+    set user_id = excluded.user_id, event_id = null, member_id = null, round_id = excluded.round_id,
+        player_key = excluded.player_key, env = excluded.env;
+end $$;
+revoke all on function public.save_casual_live_token(text, text, text) from public, anon;
+grant execute on function public.save_casual_live_token(text, text, text) to authenticated;
+
+-- Last board sent per card ('e:<league round>' / 'c:<casual round>'), so
+-- the function skips repeats. Only the service role touches it.
+drop table if exists public.live_board_pushes;
+create table if not exists public.live_board_hashes (
+  key text primary key,
   board_hash text,
   sent_at timestamptz not null default now()
 );
-alter table public.live_board_pushes enable row level security;
--- No policies: only the service role touches it.
+alter table public.live_board_hashes enable row level security;
