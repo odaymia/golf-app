@@ -27,10 +27,11 @@ App ID (bundle identifier / package name): **com.scribblegolfclub.app**
       `post_reports`). The terms promise it and Apple expects it. Delete
       offending posts there, and remove abusive users under Authentication.
 - [ ] **Demo account for reviewers:** Supabase → Authentication → Users → Add
-      user → email `review@scribblegolfclub.com`, a password, tick "Auto confirm".
-      Sign in once with it in the app (Sign in → "Sign in with a password
-      instead"), set up a profile, and create a small league so reviewers see
-      real content.
+      user → Create new user: `review@scribblegolfclub.com`, a password you
+      choose, tick "Auto Confirm User". Then run `supabase/demo_seed.sql` in
+      the SQL Editor: 7 demo golfers (no passwords), a live tournament, a
+      Stableford league with standings, and follows. Put the email and
+      password in App Store Connect → App Review Information.
 
 ## Apple (iPhone)
 
@@ -64,97 +65,139 @@ App ID (bundle identifier / package name): **com.scribblegolfclub.app**
 
 ---
 
-## Listing text
+## Listing text (paste into App Store Connect → the 1.0 version page)
 
 **Name:** Scribble Golf Club
-**Subtitle (iOS, 30 max):** Golf games, leagues, settle-up
+**Subtitle (30 max):** Golf games & live leaderboards
 **Category:** Sports (secondary: Social Networking)
 
-**Promotional text (iOS, 170 max):**
-Score your round on one phone. Nassau, skins, Wolf, Vegas and Stableford run
-themselves, and settle-up shows exactly who owes who.
+**Promotional text (170 max):**
+Live leaderboards on your lock screen, side games that settle themselves, and
+leagues and tournaments anyone can run. Golf with your crew, minus the math.
 
 **Description:**
 
 Golf with your crew, minus the math.
 
-Scribble Golf Club keeps score for your foursome, runs your league or
-tournament, and settles up to the penny. Share photos from the course with the
-golfers you play with.
+Scribble Golf Club keeps score for your group, runs your league or tournament,
+puts the live leaderboard on your lock screen, and settles up to the penny.
 
-THE GAMES
+KEEP SCORE TOGETHER
+• Everyone in the round scores on their own phone; each foursome keeps its own card
+• Big buttons, works with no signal, catches up when you're back in range
+• Thousands of courses with tees, ratings and slopes
+• Handicap strokes worked out from each player's index
+
+SIDE GAMES THAT RUN THEMSELVES
 • Nassau with manual and automatic presses
 • Skins with carryovers and validation
 • Wolf: partner, lone wolf or blind wolf
 • Vegas with the birdie flip
 • Stableford: standard, modified or your own points, solo or 2 vs 2
-• Match play and stroke play, net or gross
-Handicap strokes are worked out for you from each player's index and the
-course's rating and slope.
+• Match play and stroke play, net or gross, or pay out by place
+• Play against anyone in the round, not just your foursome
 
 SETTLE UP
-Every game nets out into the fewest payments possible. Scribble never holds
-or moves money; pay each other however you like.
+Every game nets out into the fewest payments possible. Keep a running tab with
+the friends you play every week. Scribble never holds or moves money; pay each
+other however you like.
+
+LIVE ON YOUR LOCK SCREEN
+The leaderboard for your round stays on your lock screen and in the Dynamic
+Island and updates as every group scores: stroke play, Stableford, match play,
+Ryder Cup points, or your casual round with everyone's money so far.
 
 LEAGUES AND TOURNAMENTS
 • Single players, teams, or a Ryder Cup between two sides
-• Four-ball, combined score, scramble, foursomes and singles
-• Season points with majors worth more, win/loss records, live leaderboards
+• Four-ball, combined score, scramble, foursomes, singles and split rounds
+• Season points with majors worth more, win/loss records, payouts by place
+• Pairings, tee times and shotgun starts
 • Live match play: 3 UP, dormie, 4 & 3, with full scorecards
-• Invite players with a code; commissioners set groups and rounds
+• A chat room for every league and tournament
+• Invite players with a code or a link
 
 THE FEED
-Post photos and videos from your rounds, follow golfers, and tap a course to
-see how it looks right now.
+Post photos and videos from your rounds, follow golfers, message friends, and
+tap a course to see how it looks right now.
 
-Built for the course: big buttons, works with no signal, thousands of courses
-to search.
+Notifications for likes, comments, messages, invites and rounds you're in.
 
-**Keywords (iOS, 100 max):**
-golf,scorecard,nassau,skins,wolf,vegas,stableford,league,tournament,ryder cup,handicap,match play
+**Keywords (100 max):**
+golf,scorecard,nassau,skins,wolf,vegas,stableford,league,tournament,ryder cup,handicap,live score
 
 **Support URL:** https://scribblegolfclub.com
 **Marketing URL:** https://scribblegolfclub.com
 **Privacy policy URL:** https://scribblegolfclub.com/privacy/
+**Copyright:** 2026 Omar Daymia (change to the LLC's name after the switch)
 
-## Review notes (paste into App Store Connect / Play Console)
+## Review notes (App Review Information → Notes)
 
-> Demo account: review@scribblegolfclub.com / (your password). On the sign-in
-> screen tap "Sign in with a password instead".
+Sign-in: fill in the demo account under "Sign-in required" (username
+review@scribblegolfclub.com and its password), then paste:
+
+> On the sign-in screen tap "Sign in with a password instead" and use the demo
+> account above. It already has a tournament with a live leaderboard, a league,
+> and golf friends to add to a round.
 >
-> Scribble keeps score of golf rounds and friendly side games between players
-> and shows who owes whom at the end. The app never collects, holds or
-> transfers money, takes no fees, and has no payments for these games; players
-> settle among themselves outside the app.
+> What the app does: keeps score of golf rounds, runs leagues and tournaments,
+> and works out the result of friendly side games between players so they can
+> settle up among themselves. The app never collects, holds or transfers money
+> for these games and takes no fee; there is no wagering with the app or with
+> us.
 >
-> User content: members can post photos/videos and comments. Every post has
-> Report and Block in its ⋯ menu, profiles have Block, blocked users are
-> hidden both ways, and reports are reviewed within 24 hours. Users can delete
-> their account in Profile → Settings → Delete account.
+> Live Activities: opening a round's Enter scores (or a casual round's Score
+> tab) shows the live leaderboard on the lock screen.
+>
+> Notifications: the app asks for permission after sign-in; they're for likes,
+> comments, follows, messages and league invites.
+>
+> User content: members can post photos/videos, comments and chat messages.
+> Every post has Report and Block in its ⋯ menu, chat messages have
+> Report/Block/Delete, profiles have Block, blocked users are hidden both ways,
+> and reports are reviewed within 24 hours. Account deletion: Profile → ☰
+> Settings → Delete account.
+>
+> Paid organizer plans are not offered in this version.
 
-## Age rating
+## Age rating (App Store Connect → App Information → Age Rating)
 
-Answer the questionnaires honestly. Likely answers:
-- **Gambling / simulated gambling:** the app tracks wagers between friends but
-  has no real-money gambling. Apple: "Simulated Gambling: Infrequent/Mild" or
-  as the questionnaire describes; this usually means **17+**. Google: no real
-  gambling; mark simulated gambling if asked.
-- **User-generated content:** yes (with reporting and blocking).
+Apple's questionnaire, answered for what the app does:
+- **Gambling / simulated gambling:** the app has no real-money gambling and
+  no casino-style games. It records the results of friendly side games
+  between golfers who settle up themselves. Answer **None** for simulated
+  gambling and **No** for real-money gambling, and say so in the review
+  notes (above). If Apple disagrees, they ask you to change the answer.
+- **User-generated content / messaging:** **Yes**. There's reporting,
+  blocking, and review within 24 hours.
+- Everything else (violence, sexual content, profanity, drugs, horror,
+  medical): **None**.
+- Expect **13+** with user-generated content and messaging. Apple may set it
+  higher if it treats the side games as gambling.
 
-## Privacy answers (Apple "App Privacy" / Google "Data safety")
+## Privacy answers (App Store Connect → App Privacy)
 
-Data collected, linked to the user, used for **app functionality** only, not
-for tracking, not sold:
-- Contact info: **email address**
-- User content: **photos or videos**, **other user content** (posts, comments,
-  scores)
-- Identifiers: **user ID**
-- Other: **name**, handicap index, home course (profile info)
+"Do you or your third-party partners collect data?" **Yes.** Nothing is
+used for tracking (no ads, no data brokers). For each type below: linked to
+the user's identity, **not** used for tracking.
 
-Not collected: precise or coarse location, contacts, browsing history,
-purchases, financial info, diagnostics/analytics.
-Data is encrypted in transit (HTTPS). Users can request deletion (in-app
-Delete account).
+| Data type | Collected for |
+|---|---|
+| Contact Info → **Email Address** | App Functionality (sign-in) |
+| Contact Info → **Name** | App Functionality |
+| User Content → **Photos or Videos** | App Functionality |
+| User Content → **Emails or Text Messages** (direct messages, league chat) | App Functionality |
+| User Content → **Other User Content** (posts, comments, scores, course ratings) | App Functionality |
+| Identifiers → **User ID** | App Functionality |
+| Usage Data → **Product Interaction** (days the app was opened, rounds started) | Analytics |
+| Other Data → handicap index, home course, GHIN number (self-reported) | App Functionality |
+
+Not collected: location, contacts, health, financial info, browsing or search
+history, diagnostics, device ID, purchases. When paid plans go live, add
+**Purchases → Purchase History** (App Functionality). Payments are on Stripe's
+page; the app never sees card details.
+
+Data is encrypted in transit. Members can delete their account and data in
+the app.
 
 ## Screenshots
 
