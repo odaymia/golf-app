@@ -128,7 +128,7 @@ golf,scorecard,nassau,skins,wolf,vegas,stableford,league,tournament,ryder cup,ha
 **Support URL:** https://scribblegolfclub.com/support/
 **Marketing URL:** https://scribblegolfclub.com
 **Privacy policy URL:** https://scribblegolfclub.com/privacy/
-**Copyright:** 2026 Omar Daymia (change to the LLC's name after the switch)
+**Copyright:** 2026 Scribble Golf LLC
 
 ## Review notes (App Review Information → Notes)
 
