@@ -23,7 +23,7 @@ const cors = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
-const env = (k: string) => (globalThis as any).Deno?.env.get(k) ?? '';
+const env = (k: string) => ((globalThis as any).Deno?.env.get(k) ?? '').trim();
 
 type Row = { pos: string; name: string; score: string; thru: string; ids?: string[]; kind?: string; extra?: string };
 type CardRow = { pos: string; name: string; score: string; thru: string; me: boolean; extra?: string };
@@ -194,6 +194,10 @@ async function handler(req: Request) {
       await db(`live_activity_tokens?token=in.(${gone.map((t) => `"${t}"`).join(',')})`, { method: 'DELETE' }).catch(() => {});
     }
     console.log(`[push-leaderboard] ${cardKey}: ${tokens.length} card(s), sent ${sent}${failures.length ? `, failed: ${failures.join(' | ')}` : ''}`);
+    // Key ID and Team ID aren't secret; logging them helps match Apple's records on a 403.
+    if (failures.some((f) => f.includes('403'))) {
+      console.log(`[push-leaderboard] using APNS_KEY_ID="${env('APNS_KEY_ID')}" APNS_TEAM_ID="${env('APNS_TEAM_ID')}" topic="${topic}"`);
+    }
     return json({ sent, removed: gone.length, failures });
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
