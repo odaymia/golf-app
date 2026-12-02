@@ -69,20 +69,28 @@ npm run open:android   # Android Studio
   `App/LiveLeaderboard.swift` (change both). `App/LiveLeaderboard.swift`
   is the Capacitor plugin `LiveLeaderboard` (start/update/end, emits
   `pushToken`), registered by `MainViewController` (Main.storyboard's
-  view controller). JS: `lib/liveActivity.js` (`lockScreenBoard` tested:
-  top 4 with ties, you swapped in last; does nothing off iPhone) and
-  `useLiveLeaderboard` in LeagueEvent (stroke/Stableford rounds you play
-  in; Final shows the final board 30 min). Simulator demo: launch with
-  `-demoLiveLeaderboard` (DEBUG builds).
+  view controller). JS: `lib/liveActivity.js` builds rows for every
+  round type (tested; does nothing off iPhone): `boardRows`
+  (stroke/Stableford), `matchRows` (one row per match, "Mike 2UP"; Ryder
+  Cup adds both sides' points on top), `casualRows` (score to par + money
+  so far in the optional `extra` column, in both Swift copies),
+  `cardFromRows` (top 4 with ties, your row swapped in last; your match,
+  not your team, in a Ryder Cup). `useLiveLeaderboard` in LeagueEvent
+  (rounds you play in, every format) and `useCasualLiveLeaderboard` in App
+  (the open casual round, card key `c:<roundId>`). Final shows the final
+  board 30 min. Simulator demos (DEBUG): launch with
+  `-demoLiveLeaderboard` or `-demoCasualLeaderboard`.
 - Live leaderboard push (moves cards while the app is closed;
   supabase/live_activities.sql, Edge Function `push-leaderboard`): each
-  card's push token is saved via `save_live_activity_token()` (token,
-  round, your member id, env sandbox for Xcode builds / production for
-  TestFlight+App Store; `watchLiveLeaderboardTokens` at app start). Any
-  device that sends scores calls `pushLeaderboard` (lib/liveActivity.js;
-  at most once per round per 10 s, latest board wins) with every started
-  row + member ids; the function checks the caller plays in the league,
-  skips an unchanged board (`live_board_pushes` hash), and sends each
+  card's push token is saved via `save_live_activity_token()` (league
+  round + member id) or `save_casual_live_token()` (casual round + your
+  player id), env sandbox for Xcode builds / production for
+  TestFlight+App Store (`watchLiveLeaderboardTokens` at app start). Any
+  device that sends scores calls `pushLeaderboard({eventId|roundId,
+  rows})` (lib/liveActivity.js; at most once per round per 10 s, latest
+  rows win, identical rows not resent; shared casual rounds push when the
+  open round changes); the function checks the caller plays in the
+  league or casual round, skips an unchanged board (`live_board_hashes`), and sends each
   token its own card (`cardState`: top 4 + that player's row) to APNs
   (ES256 JWT from the .p8 key, Web Crypto, no npm), deleting tokens Apple
   rejects. Secrets: APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY (whole
@@ -264,7 +272,7 @@ supabase/course_backup.sql  course_backup (every picked course, full detail) + s
 supabase/casual_rounds.sql  Shared casual rounds: casual_rounds, casual_round_players
                     (foursome per player), casual_entries, create_casual_round(),
                     put_casual_entries(), hide_casual_round()
-supabase/live_activities.sql  live_activity_tokens, save_live_activity_token(), live_board_pushes
+supabase/live_activities.sql  live_activity_tokens (league or casual), save_live_activity_token(), save_casual_live_token(), live_board_hashes
                     (lock-screen leaderboard push)
 supabase/functions/push-leaderboard/index.ts  Edge Function: board -> each card via APNs
 supabase/money_tab.sql  Running tabs: tab_entries, add_to_tab(), tab_sources_added(),
