@@ -975,7 +975,8 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   `delete_my_account()` removes the auth user and cascades; league spots stay
   as name-only players. Required by both stores.
 - Reports land in `post_reports`; the terms promise review within 24 hours.
-- Website also has /privacy/ and /terms/ (static pages, linked from sign-in,
+- Website also has /support/ (contact + common questions; the App Store
+  Support URL), /privacy/ and /terms/ (static pages, linked from sign-in,
   Settings and the footer).
 
 ## Instructors

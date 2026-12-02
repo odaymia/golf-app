@@ -125,7 +125,7 @@ Notifications for likes, comments, messages, invites and rounds you're in.
 **Keywords (100 max):**
 golf,scorecard,nassau,skins,wolf,vegas,stableford,league,tournament,ryder cup,handicap,live score
 
-**Support URL:** https://scribblegolfclub.com
+**Support URL:** https://scribblegolfclub.com/support/
 **Marketing URL:** https://scribblegolfclub.com
 **Privacy policy URL:** https://scribblegolfclub.com/privacy/
 **Copyright:** 2026 Omar Daymia (change to the LLC's name after the switch)
