@@ -85,6 +85,17 @@ Supabase secrets (step 3).
    - (optional) `APP_URL` = https://scribblegolfclub.com
 
 ## 4. Test it (your phone only)
+First, make the server enforce limits on leagues and tournaments **you**
+create, so nothing can slip past while testing. Run this in the SQL
+Editor with your own email; everyone else is unaffected:
+```sql
+update public.app_config
+set value = value || jsonb_build_object('testers', coalesce(value -> 'testers', '[]'::jsonb)
+  || jsonb_build_array((select id::text from auth.users where email = 'you@example.com')))
+where key = 'plans';
+```
+(`update public.app_config set value = value - 'testers' where key = 'plans';` stops it.)
+
 1. Open **https://scribblegolfclub.com/app/?billing=test** once. This
    turns on test mode on this phone: limits show and Buy buttons appear.
    Everyone else is unaffected. `?billing=off` turns it off.

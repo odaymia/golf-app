@@ -137,8 +137,11 @@ begin
   where league_id = p_league and plays is not false and role <> 'viewer';
 
   select value into cfg from app_config where key = 'plans';
-  enforced := coalesce((cfg ->> 'on')::boolean, false)
-    and (cfg ->> 'since' is null or lg.created_at >= (cfg ->> 'since')::timestamptz);
+  -- On for everyone (after `since`), or only for testers' own leagues
+  -- (app_config plans.testers: user ids) while plans are still off.
+  enforced := (coalesce((cfg ->> 'on')::boolean, false)
+      and (cfg ->> 'since' is null or lg.created_at >= (cfg ->> 'since')::timestamptz))
+    or coalesce(cfg -> 'testers' ? lg.created_by::text, false);
 
   return jsonb_build_object(
     'kind', v_kind,
@@ -262,5 +265,13 @@ create trigger league_events_round_limit
   before insert on public.league_events
   for each row execute function public.check_round_limit();
 
+-- Testing before going live: enforce limits only on leagues/tournaments YOU
+-- create (put your email in; run again with another email to add a tester):
+--   update public.app_config
+--   set value = value || jsonb_build_object('testers', coalesce(value -> 'testers', '[]'::jsonb)
+--     || jsonb_build_array((select id::text from auth.users where email = 'you@example.com')))
+--   where key = 'plans';
+-- Stop: update public.app_config set value = value - 'testers' where key = 'plans';
+--
 -- Going live later (the owner's step, after the test flow works):
 --   update public.app_config set value = jsonb_build_object('on', true, 'since', now()) where key = 'plans';
