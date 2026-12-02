@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "build:native": "vite build --mode native && node scripts/native-index.mjs && cap sync",
     "open:ios": "cap open ios",
-    "open:android": "cap open android"
+    "open:android": "cap open android",
+    "upload:ios": "sh scripts/upload-ios.sh"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

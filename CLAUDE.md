@@ -41,6 +41,7 @@ npm run preview    # serve dist/
 npm run build:native   # app only -> dist-native/, then `cap sync` into ios/ + android/
 npm run open:ios       # Xcode (needs Xcode installed)
 npm run open:android   # Android Studio
+npm run upload:ios     # release build -> App Store Connect / TestFlight (build number = date+time)
 ```
 
 ## Store apps (Capacitor)
