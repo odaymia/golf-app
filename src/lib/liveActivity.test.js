@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 
+const invoke = vi.fn(() => Promise.resolve({}));
+vi.mock('./supabase.js', () => ({ supabase: { functions: { invoke: (...a) => invoke(...a) }, rpc: () => Promise.resolve({}) } }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false, getPlatform: () => 'web' }, registerPlugin: () => ({}) }));
-const { lockScreenBoard, shortName, syncLiveLeaderboard } = await import('./liveActivity.js');
+const { lockScreenBoard, shortName, syncLiveLeaderboard, pushLeaderboard } = await import('./liveActivity.js');
 
 const e = (key, name, position, toPar, thru, extra = {}) => ({ key, ids: [key], name, position, toPar, value: 30 - toPar, thru, complete: thru === 18, ...extra });
 
@@ -46,5 +48,25 @@ describe('lock-screen leaderboard', () => {
   });
   it('does nothing outside the iPhone app', async () => {
     await expect(syncLiveLeaderboard({ key: 'e1', board: { rows: [] } })).resolves.toBeUndefined();
+  });
+});
+
+describe('pushing the board to other phones', () => {
+  it('sends at most once per round every 10 s, always the latest board', () => {
+    vi.useFakeTimers();
+    const b = (toPar) => [e('a', 'Mike Torres', 1, toPar, 5)];
+    pushLeaderboard({ eventId: 'r1', board: b(-1) });
+    pushLeaderboard({ eventId: 'r1', board: b(-2) });
+    pushLeaderboard({ eventId: 'r1', board: b(-3) });
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke.mock.calls[0][1].body.rows[0].score).toBe('-1');
+    vi.advanceTimersByTime(10000);
+    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(invoke.mock.calls[1][1].body.rows[0]).toMatchObject({ score: '-3', ids: ['a'] });
+    pushLeaderboard({ eventId: 'r2', board: b(0) }); // another round isn't held up
+    expect(invoke).toHaveBeenCalledTimes(3);
+    pushLeaderboard({ eventId: 'r3', board: [e('z', 'Z', 1, 0, 0)] }); // nobody started: nothing sent
+    expect(invoke).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
   });
 });

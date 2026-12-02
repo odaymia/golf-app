@@ -165,7 +165,14 @@ public class LiveLeaderboardPlugin: CAPPlugin, CAPBridgedPlugin {
         Task { [weak self] in
             for await data in activity.pushTokenUpdates {
                 let token = data.map { String(format: "%02x", $0) }.joined()
-                self?.notifyListeners("pushToken", data: ["key": key, "token": token])
+                // Builds run from Xcode use Apple's sandbox push servers;
+                // TestFlight and App Store builds use production.
+                #if DEBUG
+                let env = "sandbox"
+                #else
+                let env = "production"
+                #endif
+                self?.notifyListeners("pushToken", data: ["key": key, "token": token, "env": env])
             }
         }
     }

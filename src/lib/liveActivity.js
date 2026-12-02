@@ -3,6 +3,7 @@
 // Only the iPhone app has it: on the website and Android every call does
 // nothing. lockScreenBoard is pure and tested.
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { supabase } from './supabase.js';
 
 const Live = registerPlugin('LiveLeaderboard');
 
@@ -17,21 +18,27 @@ export const shortName = (name = '') => {
   return `${parts[0]} ${parts.at(-1)[0].toUpperCase()}.`;
 };
 
+// Every started row of a round's board, formatted for the lock screen, with
+// the member ids on each row (the server picks each phone's own row).
+export function boardRows(board, { stableford = false } = {}) {
+  const started = (board ?? []).filter((e) => e.thru > 0 || e.complete);
+  return started.map((e, i) => ({
+    pos: started.some((o, j) => j !== i && o.position === e.position) ? `T${e.position}` : String(e.position),
+    name: shortName(e.name),
+    score: stableford ? `${e.value ?? 0} pts` : toPar(e.toPar),
+    thru: e.complete ? 'F' : String(e.thru ?? ''),
+    ids: e.ids ?? [e.key],
+  }));
+}
+
 // A round's board (computeEvent's result.board) -> what the lock screen
 // shows: the top `limit` rows, with your row swapped in last if you're
 // further down. meIds: your member id(s); a team row counts if you're on it.
 // Returns null when nobody has a score yet.
 export function lockScreenBoard(board, meIds, { stableford = false, limit = 4 } = {}) {
-  const started = (board ?? []).filter((e) => e.thru > 0 || e.complete);
-  if (!started.length) return null;
   const mine = new Set(meIds ?? []);
-  const rows = started.map((e, i) => ({
-    pos: started.some((o, j) => j !== i && o.position === e.position) ? `T${e.position}` : String(e.position),
-    name: shortName(e.name),
-    score: stableford ? `${e.value ?? 0} pts` : toPar(e.toPar),
-    thru: e.complete ? 'F' : String(e.thru ?? ''),
-    me: (e.ids ?? [e.key]).some((id) => mine.has(id)),
-  }));
+  const rows = boardRows(board, { stableford }).map(({ ids, ...r }) => ({ ...r, me: ids.some((id) => mine.has(id)) }));
+  if (!rows.length) return null;
   const meRow = rows.find((r) => r.me) ?? null;
   let top = rows.slice(0, limit);
   if (meRow && !top.includes(meRow)) top = [...rows.slice(0, limit - 1), meRow];
@@ -80,4 +87,40 @@ export function onLiveLeaderboardToken(fn) {
     tokenListeners.delete(fn);
     Promise.resolve(handle).then((h) => h?.remove?.());
   };
+}
+
+// Save each card's push token (once, at app start) so the server can send
+// it board updates (supabase/live_activities.sql).
+let tokensWatched = false;
+export function watchLiveLeaderboardTokens() {
+  if (tokensWatched || !liveLeaderboardSupported()) return;
+  tokensWatched = true;
+  onLiveLeaderboardToken(({ key, token, env }) => {
+    supabase.rpc('save_live_activity_token', { p_event: key, p_token: token, p_env: env ?? 'production' }).then(() => {});
+  });
+}
+
+// Tell everyone's lock screens the round's board changed (the
+// push-leaderboard Edge Function). Called by any phone or browser after it
+// sends scores, so cards move even while their owners' apps are closed. At
+// most one call per round every 10 s; the latest board always goes out.
+const PUSH_GAP_MS = 10000;
+const pushes = new Map(); // eventId -> { at, timer, next }
+export function pushLeaderboard({ eventId, board, stableford = false, status = 'Live' }) {
+  const rows = boardRows(board, { stableford });
+  if (!eventId || !rows.length) return;
+  const p = pushes.get(eventId) ?? { at: 0, timer: null, next: null };
+  pushes.set(eventId, p);
+  p.next = { eventId, rows, status };
+  const send = () => {
+    p.timer = null;
+    p.at = Date.now();
+    const body = p.next;
+    p.next = null;
+    supabase.functions.invoke('push-leaderboard', { body }).catch(() => {});
+  };
+  if (p.timer) return;
+  const wait = PUSH_GAP_MS - (Date.now() - p.at);
+  if (wait <= 0) send();
+  else p.timer = setTimeout(send, wait);
 }

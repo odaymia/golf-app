@@ -24,12 +24,14 @@ import { readPlace, writePlace } from './lib/place.js';
 import { logEvent, logVisit } from './lib/usage.js';
 import { readBillingTestParam } from './lib/plans.js';
 import { saveCheckoutResult } from './lib/billing.js';
+import { watchLiveLeaderboardTokens } from './lib/liveActivity.js';
 
 // Billing (docs/billing-setup.md): ?billing=test|off turns test mode on or
 // off on this phone; back from Stripe: ?checkout=done|cancel&league=ID
 // opens that league (its Plan card shows the result).
 readBillingTestParam();
 saveCheckoutResult();
+watchLiveLeaderboardTokens(); // iPhone lock-screen leaderboards: save each card's push token
 const LINKED_LEAGUE = (() => {
   const q = new URLSearchParams(location.search);
   const id = q.get('league');

@@ -72,9 +72,22 @@ npm run open:android   # Android Studio
   view controller). JS: `lib/liveActivity.js` (`lockScreenBoard` tested:
   top 4 with ties, you swapped in last; does nothing off iPhone) and
   `useLiveLeaderboard` in LeagueEvent (stroke/Stableford rounds you play
-  in; Final shows the final board 30 min). Updates only while the app is
-  open until server push is built. Simulator demo: launch with
+  in; Final shows the final board 30 min). Simulator demo: launch with
   `-demoLiveLeaderboard` (DEBUG builds).
+- Live leaderboard push (moves cards while the app is closed;
+  supabase/live_activities.sql, Edge Function `push-leaderboard`): each
+  card's push token is saved via `save_live_activity_token()` (token,
+  round, your member id, env sandbox for Xcode builds / production for
+  TestFlight+App Store; `watchLiveLeaderboardTokens` at app start). Any
+  device that sends scores calls `pushLeaderboard` (lib/liveActivity.js;
+  at most once per round per 10 s, latest board wins) with every started
+  row + member ids; the function checks the caller plays in the league,
+  skips an unchanged board (`live_board_pushes` hash), and sends each
+  token its own card (`cardState`: top 4 + that player's row) to APNs
+  (ES256 JWT from the .p8 key, Web Crypto, no npm), deleting tokens Apple
+  rejects. Secrets: APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY (whole
+  .p8), optional APNS_TOPIC. Helpers tested in src/lib/pushLeaderboard.test.js.
+  A card has to be started once by opening the round in the app.
 
 ## Deploy
 
@@ -251,6 +264,9 @@ supabase/course_backup.sql  course_backup (every picked course, full detail) + s
 supabase/casual_rounds.sql  Shared casual rounds: casual_rounds, casual_round_players
                     (foursome per player), casual_entries, create_casual_round(),
                     put_casual_entries(), hide_casual_round()
+supabase/live_activities.sql  live_activity_tokens, save_live_activity_token(), live_board_pushes
+                    (lock-screen leaderboard push)
+supabase/functions/push-leaderboard/index.ts  Edge Function: board -> each card via APNs
 supabase/money_tab.sql  Running tabs: tab_entries, add_to_tab(), tab_sources_added(),
                     mark_tab_paid()
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
