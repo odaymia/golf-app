@@ -522,8 +522,9 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   magic link (password sign-in also exists, mainly for the store reviewers'
   demo account): a link would open Safari instead of the home-screen app. The
   Supabase email templates (Magic Link and Confirm signup) must include
-  `{{ .Token }}`. The built-in mailer allows only a few emails per hour; add
-  custom SMTP before a league signs up.
+  `{{ .Token }}`. Codes are sent through Resend
+  (custom SMTP in Supabase, set up Nov 2026; DNS at GoDaddy). Resend's free
+  plan sends at most 100 emails a day: upgrade before a big sign-up push.
 - The session is stored on the phone, so the app opens signed in with no
   signal. First sign-in requires a name (first-time Profile screen).
 - `profiles` (one per user) and `saved_players` (private to the owner) are
