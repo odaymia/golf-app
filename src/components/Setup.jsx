@@ -10,6 +10,7 @@ import {
   teeLabel,
   MAX_PLAYERS,
 } from '../lib/roundSetup.js';
+import { appInviteText } from '../lib/appLinks.js';
 import { listCourses, saveCourse } from '../lib/storage.js';
 import CourseSearch from './CourseSearch.jsx';
 import { NumberField, Toggle } from './controls.jsx';
@@ -73,12 +74,11 @@ export default function Setup({ profile, meId, onStart, onCancel }) {
     setPlayers((ps) => ps.map((p, j) => (j === i ? { ...p, [field]: value } : p)));
   // Share the app so friends can make an account and join the round.
   async function inviteToScribble() {
-    const url = 'https://scribblegolfclub.com/app/';
-    const text = 'Join me on Scribble Golf Club: we score our rounds and settle up our side games in the app.';
+    const text = appInviteText();
     try {
-      if (navigator.share) await navigator.share({ title: 'Scribble Golf Club', text, url });
+      if (navigator.share) await navigator.share({ title: 'Scribble Golf Club', text });
       else {
-        await navigator.clipboard.writeText(`${text} ${url}`);
+        await navigator.clipboard.writeText(text);
         alert('Invite link copied. Paste it in a text to your friend.');
       }
     } catch {

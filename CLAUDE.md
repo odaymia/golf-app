@@ -140,7 +140,10 @@ Actions). A failing test blocks the deploy.
   sign-in and home), icons are the white logo on logo green #065025:
   `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`,
   `apple-touch-icon.png` (iPhone home screen), `favicon.png`.
-- Install on iPhone: open https://scribblegolfclub.com in Safari → Share → Add to Home Screen.
+- iPhone app: live on the App Store since Dec 3, 2026 (https://apps.apple.com/app/id6841849408).
+  `lib/appLinks.js` (tested) has the link and the invite texts; the homepage and
+  /support/ link to it and show Safari's app banner (`apple-itunes-app`).
+  The home-screen web app still works too.
   Android: Chrome → ⋮ → Install app / Add to Home screen (on the website too).
 - Older phones (out-of-date Android Chrome / Samsung Internet, older iOS):
   `src/polyfills.js` (loaded first in main.jsx, tested) adds `.at()` and

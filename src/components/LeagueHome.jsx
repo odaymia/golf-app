@@ -6,6 +6,7 @@ import { myTeeTime } from '../lib/league/pairings.js';
 import { roundToPlay } from '../lib/league/groups.js';
 import { describeLeague } from '../lib/league/format.js';
 import { useLeagueComputed } from './useLeagueComputed.js';
+import { leagueInviteText } from '../lib/appLinks.js';
 import { addMember, addToField, createEvent, inviteLink, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
 import { looksLikeEmail } from '../lib/account.js';
 import { addRoundProblem } from '../lib/plans.js';
@@ -39,7 +40,7 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
   const viewer = me?.role === 'viewer';
   // One link for everyone: players get their spot, anyone else follows along.
   async function share() {
-    const text = `Join "${league.name}" on Scribble Golf Club: ${inviteLink(league.code)} (or enter code ${league.code} in the app)`;
+    const text = leagueInviteText(league.name, league.code, inviteLink(league.code));
     try {
       if (navigator.share) await navigator.share({ text });
       else {
