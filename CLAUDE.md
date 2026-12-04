@@ -71,7 +71,9 @@ npm run upload:ios     # release build -> App Store Connect / TestFlight (build 
 - Live leaderboard on the lock screen / Dynamic Island (Live Activity, iOS
   16.2+): widget extension `ios/App/ScribbleLive/` (ScribbleLiveExtension,
   a synchronized folder: files there are built automatically) draws it
-  (`ScribbleLiveLiveActivity.swift`); `LeaderboardAttributes` is defined
+  (`ScribbleLiveLiveActivity.swift`; solid white, painted in the view since
+  iOS 26 makes the tint see-through; 158 of iOS's 160-point height limit, so
+  nothing can be added without taking something out); `LeaderboardAttributes` is defined
   in `ScribbleLive/LeaderboardAttributes.swift` AND copied in
   `App/LiveLeaderboard.swift` (change both). `App/LiveLeaderboard.swift`
   is the Capacitor plugin `LiveLeaderboard` (start/update/end, emits

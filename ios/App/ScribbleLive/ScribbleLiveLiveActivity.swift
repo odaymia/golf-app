@@ -10,7 +10,6 @@ import WidgetKit
 import SwiftUI
 
 // The app's colors (src/styles.css tokens).
-private let paper = Color(red: 247 / 255, green: 248 / 255, blue: 244 / 255)
 private let pine = Color(red: 24 / 255, green: 46 / 255, blue: 41 / 255)
 private let logoGreen = Color(red: 6 / 255, green: 80 / 255, blue: 37 / 255)
 private let citron = Color(red: 221 / 255, green: 244 / 255, blue: 155 / 255)
@@ -58,7 +57,7 @@ struct ScribbleLiveLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LeaderboardAttributes.self) { context in
             LockScreenBoard(attributes: context.attributes, state: context.state)
-                .activityBackgroundTint(paper)
+                .activityBackgroundTint(.white)
                 .activitySystemActionForegroundColor(pine)
         } dynamicIsland: { context in
             DynamicIsland {
@@ -104,21 +103,23 @@ private func islandRows(_ rows: [LeaderboardAttributes.Row]) -> [LeaderboardAttr
 }
 
 /// The lock-screen card: logo, event, LIVE, then the board. iOS cuts the
-/// card off at 160 points, so four rows have to fit in that.
+/// card off at 160 points, so four rows have to fit in that (this is 158).
+/// The white is painted here as well as set as the tint: iOS 26 draws the
+/// tint alone as see-through glass.
 struct LockScreenBoard: View {
     let attributes: LeaderboardAttributes
     let state: LeaderboardAttributes.ContentState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .center, spacing: 10) {
-                ScribbleLogo(height: 28, color: logoGreen)
+                ScribbleLogo(height: 30, color: logoGreen)
                 Rectangle()
                     .fill(hairline)
-                    .frame(width: 1, height: 28)
+                    .frame(width: 1, height: 30)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(attributes.title)
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(pine)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -130,12 +131,15 @@ struct LockScreenBoard: View {
                 Spacer(minLength: 6)
                 StatusPill(status: state.status, onBlack: false)
             }
+            .frame(height: 32)
             .padding(.horizontal, 8)
             Rectangle().fill(hairline).frame(height: 1).padding(.horizontal, 8)
             BoardRows(rows: state.rows, scoreLabel: attributes.scoreLabel ?? "Score", compact: false)
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 9)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white)
         .environment(\.colorScheme, .light)
     }
 }
@@ -177,14 +181,14 @@ struct BoardRows: View {
     private func columns(pos: Text, name: Text, score: Text, thru: Text, extra: Text) -> some View {
         HStack(spacing: 8) {
             if hasPos {
-                pos.frame(width: 34, alignment: .leading)
+                pos.frame(width: compact ? 34 : 36, alignment: .leading)
             }
             name.lineLimit(1)
             Spacer(minLength: 4)
             score.lineLimit(1).frame(minWidth: 44, alignment: .trailing)
             thru.frame(width: 40, alignment: .trailing)
             if hasExtra {
-                extra.lineLimit(1).frame(width: 56, alignment: .trailing)
+                extra.lineLimit(1).minimumScaleFactor(0.8).frame(width: compact ? 56 : 62, alignment: .trailing)
             }
         }
         .monospacedDigit()
@@ -209,7 +213,7 @@ struct BoardRows: View {
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(secondary)
-                .padding(.bottom, 2)
+                .frame(height: 13)
                 .accessibilityHidden(true)
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
@@ -220,9 +224,9 @@ struct BoardRows: View {
                     thru: Text(row.thru.isEmpty ? "–" : row.thru),
                     extra: Text(signed(row.extra ?? "")).foregroundColor(moneyColor(row))
                 )
-                .font(.system(size: compact ? 13 : 15, weight: row.me ? .bold : .semibold))
+                .font(.system(size: compact ? 13 : 17, weight: row.me ? .bold : .semibold))
                 .foregroundStyle(compact ? (row.me ? citron : .white) : pine)
-                .frame(height: compact ? 17 : 20)
+                .frame(height: compact ? 17 : 23)
                 .background {
                     if row.me && !compact {
                         RoundedRectangle(cornerRadius: 7).fill(citron)
