@@ -42,7 +42,7 @@ export default function PlayerScorecard({ ids, teamName, rounds, members, settin
   const name = members.find((m) => m.id === id)?.name ?? '?';
 
   return createPortal(
-    <div className="over" role="dialog" aria-modal="true" aria-label={`${name}, scorecard`} tabIndex={-1} ref={ref}>
+    <div className="card-over" role="dialog" aria-modal="true" aria-label={`${name}, scorecard`} tabIndex={-1} ref={ref}>
       <div className="screen pcard">
         <AppHeader back={{ label: 'Leaderboard', onClick: onClose }} title="Player scorecard" />
         {ids.length > 1 && (

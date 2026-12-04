@@ -208,7 +208,7 @@ function ScoreGrid({ data, computed, event, reload }) {
                           onFocus={(e) => e.target.select()}
                           aria-label={`${p.name} hole ${h + 1}`}
                         />
-                        {computed.settings.net && strokes[h] > 0 && <i className="dot">{'•'.repeat(strokes[h])}</i>}
+                        {computed.settings.net && strokes[h] > 0 && <i className="hcp-dot">{'•'.repeat(strokes[h])}</i>}
                       </FragmentCell>
                     );
                   })}

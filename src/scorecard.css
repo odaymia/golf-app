@@ -200,6 +200,8 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 
 /* A pinned action at the bottom of a step or a page. */
 .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 28; max-width: 560px; margin: 0 auto; padding: 12px var(--pad) max(14px, env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--divider); transform: translateY(var(--vv-shift, 0px)); }
+/* A round opened in the desktop console: the bar stays under the round, not mid-window. */
+.pro-event .dock { position: sticky; transform: none; }
 .dock .act + .act { margin-top: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -588,7 +590,7 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .tee-lines li.mine { margin: 0; padding: 10px 0; background: none; font-weight: 700; }
 
 /* ---------- Player scorecard (over a leaderboard) ---------- */
-.over { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); outline: none; animation: over-in 0.18s ease-out; }
+.card-over { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); outline: none; animation: over-in 0.18s ease-out; }
 @keyframes over-in { from { transform: translateX(24px); opacity: 0; } }
 .pcard { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 .pcard .hd-back { color: var(--cobalt-ink); max-width: none; }
@@ -642,7 +644,7 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .pc-legend i.twice { box-shadow: inset 0 0 0 2.5px var(--paper), inset 0 0 0 4px var(--cobalt); }
 .pc-says { margin: 16px 0 20px; font-family: var(--display); font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
 @media (min-width: 1024px) {
-  .over { left: auto; width: 560px; border-left: 1px solid var(--divider-strong); box-shadow: 0 0 0 100vmax rgb(24 46 41 / 35%); }
+  .card-over { left: auto; width: 560px; border-left: 1px solid var(--divider-strong); box-shadow: 0 0 0 100vmax rgb(24 46 41 / 35%); }
 }
 
 /* ---------- Matches and the Ryder Cup board ---------- */
