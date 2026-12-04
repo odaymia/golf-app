@@ -99,6 +99,10 @@ export function holePoints(scoring, score, gross, par) {
 // Individual: everyone plays everyone. Teams: one bet, each player on the
 // winning team collects from one on the losing team. A hole counts once
 // everyone involved has a score, so the money is fair mid-round.
+//
+// Every result carries `points` { playerId: [points | null per hole] } (and,
+// for teams, `teamPoints`: the same per team, null until a hole counts), so
+// the screens show exactly the points the money is worked out on.
 export function scoreStableford(ctx, game) {
   const ids = ctx.players.map((p) => p.id);
   const scoring = normalizeScoring(game.scoring);
@@ -109,6 +113,7 @@ export function scoreStableford(ctx, game) {
     if (s == null) return null;
     return holePoints(scoring, s, grossScore(ctx, id, h), ctx.holes[h].par);
   };
+  const points = Object.fromEntries(ids.map((id) => [id, ctx.holes.map((_, h) => pointsOn(id, h))]));
   const pay = (diff, winners, losers) => {
     if (diff === 0) return;
     const amount = game.mode === 'perOpponent' ? game.stake : Math.abs(diff) * game.stake;
@@ -117,24 +122,26 @@ export function scoreStableford(ctx, game) {
 
   if (game.teams) {
     const totals = game.teams.map(() => 0);
+    const teamPoints = game.teams.map(() => ctx.holes.map(() => null));
     let thru = 0;
     for (let h = 0; h < n; h++) {
       const pts = game.teams.map((team) => team.map((id) => pointsOn(id, h)));
       if (pts.flat().some((p) => p == null)) continue;
       thru++;
       pts.forEach((teamPts, t) => {
-        totals[t] += game.teamScore === 'aggregate' ? teamPts.reduce((a, b) => a + b, 0) : Math.max(...teamPts);
+        teamPoints[t][h] = game.teamScore === 'aggregate' ? teamPts.reduce((a, b) => a + b, 0) : Math.max(...teamPts);
+        totals[t] += teamPoints[t][h];
       });
     }
     const diff = totals[0] - totals[1];
     if (diff > 0) pay(diff, game.teams[0], game.teams[1]);
     if (diff < 0) pay(diff, game.teams[1], game.teams[0]);
-    return { balances, teamTotals: totals, thru };
+    return { balances, points, teamPoints, teamTotals: totals, thru };
   }
 
   if (game.mode === 'places') {
     // Most points wins; `stake` is each player's entry (games/places.js).
-    return payByPlace({ ids, n, valueOn: pointsOn, lowerWins: false, entry: game.stake, places: game.places ?? [50, 30, 20] });
+    return { points, ...payByPlace({ ids, n, valueOn: pointsOn, lowerWins: false, entry: game.stake, places: game.places ?? [50, 30, 20] }) };
   }
   const totals = {};
   const thru = {};
@@ -163,5 +170,5 @@ export function scoreStableford(ctx, game) {
     }
   }
   const standings = ids.map((id) => ({ id, total: totals[id], thru: thru[id] })).sort((x, y) => y.total - x.total);
-  return { balances, standings };
+  return { balances, points, standings };
 }

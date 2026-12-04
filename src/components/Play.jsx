@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { computeRound } from '../lib/games/round.js';
 import { segmentForHole } from '../lib/games/nassau.js';
 import { wolfForHole } from '../lib/games/wolf.js';
-import { cardTotals, toParText } from '../lib/display.js';
+import { cardTotals, pointsText, toParText } from '../lib/display.js';
 import Settle from './Settle.jsx';
 import EndRound from './EndRound.jsx';
 import Scorecard from './Scorecard.jsx';
-import { nameMap, stretchLabel } from './gameSummary.js';
+import { gameLines, nameMap, stretchLabel } from './gameSummary.js';
 import MatchCard from './MatchCard.jsx';
 import { HoleHead, HoleStrip, ScoreBox, ScoreHead, ScoreLine, ScorePad } from './ScoreEntryParts.jsx';
 import { useScorePad } from './useScorePad.js';
@@ -165,6 +165,8 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
   const missing = myPlayers.filter((p) => at(p.id) == null);
   const wolf = round.games.find((g) => g.type === 'wolf');
   const nassau = round.games.find((g) => g.type === 'nassau');
+  // Stableford on: the last two columns are points, like league rounds.
+  const stableford = computed.games.find((g) => g.game.type === 'stableford');
 
   const undo = () => {
     update((r) => {
@@ -186,6 +188,8 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
   const line = (p, readOnly = false) => {
     const g = at(p.id);
     const strokes = computed.strokes[p.id][h];
+    const pts = stableford?.points[p.id];
+    const started = pts?.some((x) => x != null);
     return (
       <ScoreLine
         key={p.id}
@@ -194,8 +198,9 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
         meta={`${round.handicap?.offLow ? 'Gets' : 'Playing'} ${computed.playing[p.id]}`}
         active={!readOnly && p.id === pad.activeKey}
         box={<ScoreBox value={g} strokes={strokes} active={!readOnly && p.id === pad.activeKey} label={p.name} readOnly={readOnly} onClick={() => pad.focus(p.id)} />}
-        net={g == null ? '–' : g - strokes}
-        total={toParText(cardTotals(holes, round.scores[p.id]).grossToPar)}
+        net={pts ? pointsText(pts[h]) : g == null ? '–' : g - strokes}
+        total={pts ? (started ? pointsText(pts.reduce((t, x) => t + (x ?? 0), 0)) : '–') : toParText(cardTotals(holes, round.scores[p.id]).grossToPar)}
+        totalNote={started ? 'pts' : null}
       />
     );
   };
@@ -216,8 +221,13 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
 
       {wolf && <WolfPicks wolf={wolf} hole={hole} names={names} updateGame={updateGame} />}
 
-      <ScoreHead note="Round = gross to par" />
+      <ScoreHead note={stableford ? 'Round = Stableford points so far' : 'Round = gross to par'} second={stableford ? 'Points' : 'Net'} />
       {myPlayers.map((p) => line(p))}
+      {stableford?.teamTotals && (
+        <p className="hint">
+          Stableford teams: <strong>{gameLines(stableford, round.players)[0].text}</strong>
+        </p>
+      )}
 
       {computed.games
         .filter((g) => g.game.type === 'match')
@@ -231,7 +241,7 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
 
       {otherGroups.map((g) => (
         <section key={g.n} className="other-group">
-          <ScoreHead name={`Group ${g.n}`} />
+          <ScoreHead name={`Group ${g.n}`} second={stableford ? 'Points' : 'Net'} />
           {g.ids.map((id) => line(round.players.find((x) => x.id === id), true))}
         </section>
       ))}

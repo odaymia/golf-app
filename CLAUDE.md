@@ -633,6 +633,10 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   gross per `net`. Optional natural bonus (`bonusOn`) adds points for a gross
   birdie/eagle/albatross/ace regardless of strokes; an ace takes the ace bonus
   instead of eagle/albatross. Team best ball takes the higher points.
+  Casual rounds with Stableford on show points on Scores (Points and Round
+  columns, team totals under the rows) and on Card (a Points row per player,
+  a row per team), from the game result's `points` / `teamPoints`
+  (tested in components/casualStableford.test.jsx).
 - Not playing / watching (supabase/watchers.sql): `league_members.plays`
   (false = in the league but not a player) and role 'viewer'. Creating a
   league/tournament has "I'm playing in this" (off = organizer runs it
