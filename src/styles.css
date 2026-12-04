@@ -35,6 +35,8 @@
   --bogey: var(--secondary);
   --side-a: #2f56d6; /* match / Ryder Cup sides */
   --side-b: #b8392e;
+  --side-a-tint: #e9eefd;
+  --side-b-tint: #fdf0f0;
   --radius: 14px;
   --fill: #eef1ec;
   --fill-2: #e4eae4;
@@ -1118,12 +1120,12 @@ select {
 
 .match-name.leading.side-a {
   border-color: var(--side-a);
-  background: var(--cobalt-tint);
+  background: var(--side-a-tint);
 }
 
 .match-name.leading.side-b {
   border-color: var(--side-b);
-  background: #fdf0f0;
+  background: var(--side-b-tint);
 }
 
 .match-status {
@@ -2427,7 +2429,7 @@ tr.clickable {
 }
 
 .pro-grid .cell.over {
-  color: var(--side-a);
+  color: #2f56d6;
 }
 
 .pro-grid .dot {
@@ -3252,8 +3254,6 @@ button.lm-row:active { background: var(--fill); }
 .mb-status.side-0, .mb-status.side-1 { color: #fff; }
 .mb-status.side-0 { background: var(--side-a); }
 .mb-status.side-1 { background: var(--side-b); }
-.mb-status.live.side-0 { background: #7f9af0; }
-.mb-status.live.side-1 { background: #cf7a72; }
 .mb-status.left { margin-left: -12px; padding-left: 14px; clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%); }
 .mb-status.right { margin-right: -12px; padding-right: 14px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
 /* Winners: their names and points filled in team color */
@@ -3262,8 +3262,8 @@ button.lm-row:active { background: var(--fill); }
 .mb-pts.won.side-1,
 .mb-side.won.side-1 { background: var(--side-b); }
 .mb-pts.won, .mb-side.won b, .mb-side.won em { color: #fff; }
-.mb-side.ahead.side-0 { background: var(--cobalt-tint); }
-.mb-side.ahead.side-1 { background: #fdf0f0; }
+.mb-side.ahead.side-0 { background: var(--side-a-tint); }
+.mb-side.ahead.side-1 { background: var(--side-b-tint); }
 .mb-grid { grid-template-columns: 28px minmax(0, 1fr) 60px minmax(0, 1fr) 28px; }
 .mb-side.mb-a { padding-right: 16px; }
 .mb-side.mb-b { padding-left: 16px; }
@@ -3297,7 +3297,7 @@ button.lm-row:active { background: var(--fill); }
 .st th, .st td { position: relative; border: none; border-bottom: 1px solid var(--divider-strong); padding: 6px 3px; min-width: 31px; text-align: center; }
 .st thead th { font-weight: 800; }
 .st thead th.st-now { background: none; box-shadow: inset 0 -3px 0 var(--cobalt); color: #2446bd; }
-.st thead th.st-bad, .st td.st-bad { box-shadow: inset 0 0 0 2px var(--side-b); }
+.st thead th.st-bad, .st td.st-bad { box-shadow: inset 0 0 0 2px #b8392e; }
 .st-info td { color: var(--muted); }
 .st-info th.st-name { color: var(--muted); font-weight: 600; }
 .st .st-tot { font-weight: 800; min-width: 38px; background: var(--fill); }

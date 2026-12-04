@@ -680,6 +680,11 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   league/ryder.js, tested, works mid-round since scores are per player). Foursomes are automatic (`foursomesForMatches`): each 2 vs 2
   match is a foursome; singles pair up 1+2, 3+4, … and are saved as the
   round's groups, so anyone in the foursome can score it.
+- Ryder Cup team colors (`settings.sideColors`, ten in `league/teamColors.js`,
+  tested for contrast; blue and red by default, never the same for both):
+  picked under each team's name in LeagueBuilder and with Change color in
+  Ryder Cup setup → Teams (`TeamColorPicker`). `League` wraps every screen
+  in `--side-a` / `--side-b` (+ `-tint`), so draw sides only with those.
 - Split rounds (Ryder Cup): a round's format can be "Split round" (Rounds
   step): stretches of holes, each with its own format, e.g. 1–6 scramble,
   7–12 four-ball, 13–18 singles (`SplitEditor`; saved as the round's
@@ -766,7 +771,7 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
 - Ryder Cup Results (`RyderLive` with onOpenMatch, Golf Genius style):
   `TeamPoints` (each side's points per round, total, projected) on top,
   then `MatchBoard`: Pts | side A (names, home clubs) | status | side B |
-  Pts per match, the winner's side filled in team color (blue/red) with an
+  Pts per match, the winner's side filled in team color with an
   arrow on the status pointing at the side that's up, halved grey, a
   totals footer for the round. Tapping a match (or Expand all) opens its
   scorecard under the row (`MatchDetail`): "Side (names) vs Side (names)",

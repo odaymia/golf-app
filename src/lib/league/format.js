@@ -1,5 +1,6 @@
 // League format options: what the builder offers and plain-English labels.
 // Pure data + validation, no React.
+import { DEFAULT_SIDE_COLORS, normalizeSideColors } from './teamColors.js';
 import { defaultStablefordScoring, normalizeScoring } from '../games/stableford.js';
 
 export const UNITS = {
@@ -98,6 +99,7 @@ export function defaultLeagueSettings() {
     unit: 'individual',
     teamSize: 2,
     sides: ['USA', 'Europe'],
+    sideColors: DEFAULT_SIDE_COLORS, // Ryder Cup: one per side (teamColors.js)
     scoring: 'stroke',
     net: true,
     teamScore: 'bestBall', // bestBall | aggregate (team stroke / stableford)
@@ -129,6 +131,7 @@ export function leagueSettings(raw = {}) {
 export function normalizeSettings(s) {
   const out = { ...s, handicap: { ...s.handicap }, record: { ...s.record } };
   out.stableford = normalizeScoring(s.stableford);
+  out.sideColors = normalizeSideColors(s.sideColors);
   const kind = out.kind === 'tournament' ? 'tournament' : 'league';
   out.kind = kind;
   if (!scoringOptions(out.unit, kind).includes(out.scoring)) out.scoring = scoringOptions(out.unit, kind)[0];

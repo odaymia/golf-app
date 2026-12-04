@@ -5,7 +5,7 @@
 // rows: [{ key, name, values: [n|null per hole], kind?, side?, strokes?,
 //          won?(h) -> bool, cell?(h) -> node, totals? (default true) }]
 //   kind: 'player' (default), 'team', 'match' (dark row), 'info' (muted)
-//   side: 0 / 1 colors names (blue / red) and holes won
+//   side: 0 / 1 colors names and holes won in the side's color
 //   strokes: handicap dots per hole; marks: circle birdies, box bogeys
 // now: hole index to mark yellow; bad: hole indexes with a problem (red);
 // onHole(h): makes score cells tappable. range: [from, to] hole indexes to

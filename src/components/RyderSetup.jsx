@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { createEvent, setTeam, updateEvent } from '../lib/leagueApi.js';
+import { createEvent, setTeam, updateEvent, updateLeague } from '../lib/leagueApi.js';
 import { orderEvents } from '../lib/league/season.js';
 import { MATCH_FORMATS, matchFormat } from '../lib/league/event.js';
 import { defaultSplit, foursomesForMatches, isSplit, matchProblem, parseSplit, resplitMatchups, roundFormatText, sideSize, singlesPartner, splitMatchups, splitProblem, splitText, swapSingles } from '../lib/league/ryder.js';
 import { courseProblems } from '../lib/roundSetup.js';
 import { saveCourse } from '../lib/storage.js';
 import AddMembers from './AddMembers.jsx';
+import TeamColorPicker from './TeamColorPicker.jsx';
+import { TEAM_COLORS } from '../lib/league/teamColors.js';
 import CoursePicker from './CoursePicker.jsx';
 import SplitEditor, { POINT_CHOICES } from './SplitEditor.jsx';
 import { NumberField } from './controls.jsx';
@@ -44,24 +46,30 @@ export default function RyderSetup({ data, computed, me, reload, onOpenEvent }) 
           </button>
         ))}
       </div>
-      {step === 'teams' && <TeamsStep data={data} sides={sides} onTeams={onTeams} players={players} me={me} reload={reload} next={() => setStep('rounds')} />}
+      {step === 'teams' && <TeamsStep data={data} sides={sides} colors={computed.settings.sideColors} onTeams={onTeams} players={players} me={me} reload={reload} next={() => setStep('rounds')} />}
       {step === 'rounds' && <RoundsStep data={data} computed={computed} events={events} reload={reload} next={() => setStep('matches')} />}
       {step === 'matches' && <MatchesStep data={data} sides={sides} events={events} reload={reload} onOpenEvent={onOpenEvent} toRounds={() => setStep('rounds')} />}
     </div>
   );
 }
 
-function TeamsStep({ data, sides, onTeams, players, me, reload, next }) {
+function TeamsStep({ data, sides, colors, onTeams, players, me, reload, next }) {
   const [adding, setAdding] = useState(null); // side name
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [coloring, setColoring] = useState(null); // side index
   const loose = players.filter((m) => !sides.includes(m.team));
 
-  async function move(ids, team) {
+  const move = (ids, team) => act(() => setTeam(ids, team));
+  const pickColor = (i, k) =>
+    act(() =>
+      updateLeague(data.league.id, { settings: { ...data.league.settings, sideColors: colors.map((x, j) => (j === i ? k : x)) } }),
+    );
+  async function act(fn) {
     setBusy(true);
     setError('');
     try {
-      await setTeam(ids, team);
+      await fn();
       await reload();
     } catch (e) {
       setError(e.message);
@@ -80,7 +88,12 @@ function TeamsStep({ data, sides, onTeams, players, me, reload, next }) {
               <h3>
                 {side} <span className="muted">({onTeams[i].length})</span>
               </h3>
+              <button className="team-color-btn" aria-expanded={coloring === i} aria-label={`${side} color: ${TEAM_COLORS[colors[i]].label}. Change`} onClick={() => setColoring(coloring === i ? null : i)}>
+                <i style={{ background: TEAM_COLORS[colors[i]].hex }} />
+                {coloring === i ? 'Done' : 'Change color'}
+              </button>
             </div>
+            {coloring === i && <TeamColorPicker team={side} value={colors[i]} taken={colors[1 - i]} disabled={busy} onChange={(k) => pickColor(i, k)} />}
             {onTeams[i].length === 0 && <p className="muted small">No players yet.</p>}
             <ul className="lines">
               {onTeams[i].map((m) => (

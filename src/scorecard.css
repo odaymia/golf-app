@@ -659,8 +659,6 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .mb-row { background: var(--paper); border-bottom-color: var(--divider-strong); }
 .mb-side em { font-size: 12px; }
 .mb-status small { font-size: 11px; opacity: 1; }
-.mb-status.live.side-0 { background: var(--cobalt); }
-.mb-status.live.side-1 { background: #b4443c; }
 .tee-sheet-card, .cup-board { box-shadow: none; }
 .card.plain { margin: 26px 0 0; padding: 0; border: none; border-radius: 0; background: none; }
 .card.plain h3 { font-size: 20px; letter-spacing: -0.02em; }
@@ -732,3 +730,16 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .golfer-stats .stats dt { letter-spacing: 0.04em; }
 .life-net { margin: 4px 0 8px; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
 .golfer-stats .kv dd.minus { color: var(--negative); }
+
+/* Ryder Cup team colors. The wrapper only carries --side-a / --side-b. */
+.side-colors { display: contents; }
+.team-setup { display: grid; gap: 18px; }
+.team-setup .field { margin-bottom: 6px; }
+.team-colors { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.team-colors button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 64px; padding: 6px 0; background: none; border: none; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--secondary); }
+.team-colors i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; font-style: normal; font-size: 16px; font-weight: 800; }
+.team-colors button.on { color: var(--pine); font-weight: 800; }
+.team-colors button.on i { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--pine); }
+.team-colors button:disabled:not(.on) { opacity: 0.3; }
+.team-color-btn { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; background: none; border: none; font-size: 15px; font-weight: 600; color: var(--cobalt-ink); }
+.team-color-btn i { width: 18px; height: 18px; border-radius: 50%; }

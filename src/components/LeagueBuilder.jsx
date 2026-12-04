@@ -14,6 +14,7 @@ import {
   UNITS,
 } from '../lib/league/format.js';
 import { NumberField, OptionCards, Seg, Toggle } from './controls.jsx';
+import TeamColorPicker from './TeamColorPicker.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import StablefordScoring from './StablefordScoring.jsx';
 import { PayoutsEditor } from './Payouts.jsx';
@@ -126,15 +127,23 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', onSave
           </>
         )}
         {s.unit === 'ryder' && (
-          <div className="row2">
+          <div className="team-setup">
             {[0, 1].map((i) => (
-              <label key={i} className="field">
-                <span>Side {i + 1}</span>
-                <input
-                  value={s.sides[i]}
-                  onChange={(e) => set({ sides: s.sides.map((x, j) => (j === i ? e.target.value : x)) })}
+              <div key={i}>
+                <label className="field">
+                  <span>Team {i + 1}</span>
+                  <input
+                    value={s.sides[i]}
+                    onChange={(e) => set({ sides: s.sides.map((x, j) => (j === i ? e.target.value : x)) })}
+                  />
+                </label>
+                <TeamColorPicker
+                  team={s.sides[i].trim() || `Team ${i + 1}`}
+                  value={s.sideColors[i]}
+                  taken={s.sideColors[1 - i]}
+                  onChange={(k) => set({ sideColors: s.sideColors.map((x, j) => (j === i ? k : x)) })}
                 />
-              </label>
+              </div>
             ))}
           </div>
         )}

@@ -4,12 +4,23 @@ import LeagueHome from './LeagueHome.jsx';
 import LeagueEvent from './LeagueEvent.jsx';
 import LeagueBuilder from './LeagueBuilder.jsx';
 import ProConsole from './pro/ProConsole.jsx';
+import { sideColorVars } from '../lib/league/teamColors.js';
 import { useWide } from './pro/useWide.js';
+
+// Every league screen inside its Ryder Cup team colors (CSS variables).
+export default function League(props) {
+  const [settings, setSettings] = useState(null);
+  return (
+    <div className="side-colors" style={sideColorVars(settings)}>
+      <LeagueScreens {...props} onSettings={setSettings} />
+    </div>
+  );
+}
 
 // Loads one league and moves between its screens.
 // start: { eventId, tab } to open straight onto a round (e.g. reopening the
 // app mid-round). onPlace(place | null): where to come back to next time.
-export default function League({ leagueId, user, onBack, start = null, onPlace = () => {} }) {
+function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {}, onSettings }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [view, setView] = useState(() => (start?.eventId ? { name: 'event', eventId: start.eventId, tab: start.tab ?? 'results' } : { name: 'home' }));
@@ -19,13 +30,15 @@ export default function League({ leagueId, user, onBack, start = null, onPlace =
   const reload = useCallback(
     async ({ quiet = false } = {}) => {
       try {
-        setData(await loadLeague(leagueId));
+        const next = await loadLeague(leagueId);
+        setData(next);
+        onSettings(next.league.settings);
         setError('');
       } catch (e) {
         if (!quiet) setError(e.message);
       }
     },
-    [leagueId],
+    [leagueId, onSettings],
   );
 
   useEffect(() => {
