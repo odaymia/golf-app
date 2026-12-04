@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePaid, tabRows, tabSummary, tabText, towardMe } from './tab.js';
+import { parsePaid, tabLabel, tabRows, tabSummary, tabText, towardMe } from './tab.js';
 import { formatMoney } from './games/money.js';
 
 const players = [
@@ -18,6 +18,12 @@ describe('running tabs', () => {
     ]);
     expect(tabRows([{ from: 'p2', to: 'x', cents: 100 }], players)).toBe(null);
     expect(tabRows([], players)).toEqual([]);
+  });
+
+  it('labels a round ended early with the holes that counted', () => {
+    expect(tabLabel(['Steele Canyon', 'Dec 3'], 18, 18)).toBe('Steele Canyon · Dec 3');
+    expect(tabLabel(['Steele Canyon', 'Dec 3'], 12, 18)).toBe('Steele Canyon · Dec 3 · 12 holes');
+    expect(tabLabel(['Round 1', ''], 1, 9)).toBe('Round 1 · 1 hole');
   });
 
   it('adds up rounds both ways over months, and payments bring it down', () => {

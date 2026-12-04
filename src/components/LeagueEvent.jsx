@@ -18,6 +18,9 @@ import Leaderboard from './Leaderboard.jsx';
 import { byStretch, defaultSplit, discrepancies, isSplit, matchLabel, parseSplit, resplitMatchups, roundFormatText, splitMatchups, splitProblem, splitText } from '../lib/league/ryder.js';
 import SplitEditor from './SplitEditor.jsx';
 import LeagueScore from './LeagueScore.jsx';
+import FoursomeGames from './FoursomeGames.jsx';
+import { groupOf } from '../lib/league/groups.js';
+import { roundField } from '../lib/league/foursomeGames.js';
 import LeagueChat, { ChatButton, useChatUnread } from './LeagueChat.jsx';
 import { ActionButton, AppHeader, LivePill, PageTitle, StateNote, StatusChip, TextTabs } from './ui.jsx';
 
@@ -126,6 +129,9 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
           />
           <ScoreChecks data={data} event={event} />
           <SideGamesBoard event={event} members={data.members} scores={data.scores[event.id] ?? {}} indexes={computed.indexes[event.id] ?? {}} handicap={settings.handicap} meId={me?.id} />
+          {final && me && !viewer && (
+            <MyFoursomeGames event={event} members={data.members} scores={data.scores[event.id] ?? {}} indexes={computed.indexes[event.id] ?? {}} handicap={settings.handicap} me={me} />
+          )}
           {settings.scoring !== 'match' && (
             <PayoutsBoard
               title="Payouts · this round"
@@ -149,6 +155,16 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
       {tab === 'manage' && isAdmin && <Manage data={data} event={event} computed={computed} reload={reload} onDeleted={onBack} />}
     </div>
   );
+}
+
+// A final round's side games that I or my foursome are in: scores are closed
+// to players by now, so this is where they settle up.
+function MyFoursomeGames({ event, members, scores, indexes, handicap, me }) {
+  const group = groupOf(event, me.id);
+  const field = roundField(event, members, scores, group).map((p) => ({ id: p.id, name: p.name, index: indexes[p.id] ?? p.index ?? 0, userId: p.userId ?? null }));
+  const players = group.map((id) => field.find((p) => p.id === id)).filter(Boolean);
+  if (!players.length) return null;
+  return <FoursomeGames readOnly event={event} players={players} field={field} scores={scores} indexes={indexes} handicap={handicap ?? {}} meId={me.userId} />;
 }
 
 function Results({ settings, result, members, holes, live, reload, standings = [], event, meId, indexes }) {

@@ -7,7 +7,7 @@ import { trackLocal } from '../lib/casualRounds.js';
 import { casualRecapFacts } from '../lib/roundRecap.js';
 import { RoundRecap, PlayerRecaps, RateCourse } from './RoundRecap.jsx';
 import { AddToTab } from './RunningTabs.jsx';
-import { tabRows } from '../lib/tab.js';
+import { tabLabel, tabRows } from '../lib/tab.js';
 import { ActionButton, PageTitle, SectionHead, StateNote } from './ui.jsx';
 
 // The Money view of a casual round: where everyone stands while it's being
@@ -60,7 +60,7 @@ export default function Settle({ round, setRound, computed, meId, onScores, onCa
     }
     trackLocal(finished); // shared round: Final goes to every player's phone
     setRound(finished);
-    onHome();
+    if (done || !round.shared || !computed.payments.length) onHome(); // ended early: stay, so it can go on the running tab
   }
 
   const status = done
@@ -103,14 +103,19 @@ export default function Settle({ round, setRound, computed, meId, onScores, onCa
           <Payments players={round.players} payments={computed.payments} />
           <p className="hint">Fewest payments to square everyone up. Scribble never moves money, so pay each other however you like.</p>
 
-          {/* Running tab: shared rounds, once every hole is in. */}
-          {round.shared && done && (
+          {/* Running tab: shared rounds, once every hole is in or it's marked final. */}
+          {round.shared && (done || final) && (
             <AddToTab
+              early={!done}
               me={meId}
               items={[
                 {
                   source: `casual:${round.id}`,
-                  label: `${round.course.name} · ${new Date(round.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
+                  label: tabLabel(
+                    [round.course.name, new Date(round.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })],
+                    computed.holesComplete,
+                    holes,
+                  ),
                   rows: tabRows(computed.payments, round.players),
                 },
               ]}

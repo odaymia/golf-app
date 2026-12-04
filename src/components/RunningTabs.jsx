@@ -138,7 +138,9 @@ function TabDetail({ tab, me, myName, onChanged }) {
 // Settle screens: "Add to running tab" for a round (or each side-games set).
 // items: [{ source, label, rows }] (rows from tabRows; null = someone has no
 // account, so it can't go on a tab). me: my account; shows my new totals.
-export function AddToTab({ items, me }) {
+// early: the round ended before every hole was scored, so ask first (a round
+// goes on once, and later score changes don't move the tab).
+export function AddToTab({ items, me, early = false }) {
   const usable = items.filter((x) => x.rows?.length);
   const sourceKey = usable.map((x) => x.source).join('|');
   const [added, setAdded] = useState(null); // Set of sources on the tab
@@ -158,10 +160,13 @@ export function AddToTab({ items, me }) {
   const people = new Set(usable.flatMap((x) => x.rows.flatMap((r) => [r.from_user, r.to_user])).filter((id) => id !== me));
 
   async function add() {
+    if (early && !confirm('Not every hole was scored. Add the money as it stands now? A round goes on the tab once, so scores changed later won’t update it.')) return;
     setBusy(true);
     setMsg('');
     try {
-      for (const x of todo) await addToTab(x.source, x.label, x.rows);
+      // Someone else may have added it since this screen opened.
+      const already = await sourcesAdded(todo.map((x) => x.source));
+      for (const x of todo) if (!already.has(x.source)) await addToTab(x.source, x.label, x.rows);
       setAdded(new Set(usable.map((x) => x.source)));
       tabChanged();
     } catch (e) {

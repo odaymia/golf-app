@@ -21,6 +21,12 @@ export function tabRows(payments, players) {
   return rows;
 }
 
+// What a round is called on the tab. Ended early: says how many holes counted.
+export function tabLabel(parts, played, total) {
+  const short = played < total ? `${played} hole${played === 1 ? '' : 's'}` : null;
+  return [...parts, short].filter(Boolean).join(' · ');
+}
+
 // What one entry does to "they owe me" for me: + they owe me more, - less.
 export function towardMe(e, me) {
   if (e.kind === 'round') return e.to_user === me ? e.cents : e.from_user === me ? -e.cents : 0;

@@ -7,7 +7,7 @@ import { GameBreakdown, MyResult, Payments, Totals } from './MoneyView.jsx';
 import { gameTitle } from './gameSummary.js';
 import { ActionButton, PageTitle, SectionHead, StateNote } from './ui.jsx';
 import { AddToTab } from './RunningTabs.jsx';
-import { tabRows } from '../lib/tab.js';
+import { tabLabel, tabRows } from '../lib/tab.js';
 
 const holesText = (s, n) => (s.from === 1 && s.to === n ? `All ${n} holes` : `Holes ${s.from}–${s.to}`);
 
@@ -18,8 +18,9 @@ const holesText = (s, n) => (s.from === 1 && s.to === n ? `All ${n} holes` : `Ho
 // The leaderboard isn't affected.
 // players: my foursome [{ id, name, index }] in score-entry order; field:
 // everyone in the round (incl. my foursome); scores: { id: gross[] } for the
-// field; indexes / handicap: this round's.
-export default function FoursomeGames({ event, players, field = players, scores, indexes, handicap, meId }) {
+// field; indexes / handicap: this round's. readOnly: a final round's Results
+// (the money and the running tab, nothing to edit; nothing if no games).
+export default function FoursomeGames({ event, players, field = players, scores, indexes, handicap, meId, readOnly = false }) {
   const n = event.course.holes.length;
   const myIds = useMemo(() => players.map((p) => p.id), [players]);
   const key = groupKey(myIds);
@@ -53,6 +54,7 @@ export default function FoursomeGames({ event, players, field = players, scores,
   const inMoney = everyone.filter((p) => result.involved.includes(p.id));
   const nameOf = (id) => everyone.find((p) => p.id === id)?.name ?? '?';
   const allDone = result.sets.length > 0 && result.sets.every((x) => x.computed.finished);
+  const settled = allDone || event.status === 'final'; // final: whatever was scored counts
 
   const persist = async (next) => {
     setBusy(true);
@@ -87,6 +89,7 @@ export default function FoursomeGames({ event, players, field = players, scores,
   const me = inMoney.find((p) => p.userId && p.userId === meId);
   const several = result.sets.length > 1;
   const left = result.sets.filter((x) => !x.computed.finished).length;
+  if (readOnly && !visible.length) return null;
 
   return (
     <section className="money">
@@ -98,22 +101,26 @@ export default function FoursomeGames({ event, players, field = players, scores,
       {sets === null && <StateNote kind="loading" title="Loading side games…" />}
       {result.sets.length > 0 && (
         <>
-          <PageTitle
-            sub={
-              <>
-                {allDone ? 'Side games complete' : `In progress · ${left} of ${result.sets.length} set${result.sets.length === 1 ? '' : 's'} still being played`}
-                <br />
-                {event.course.name}
-              </>
-            }
-          >
-            {allDone ? 'Settle up' : 'Money so far'}
-          </PageTitle>
+          {readOnly ? (
+            <SectionHead sub={allDone ? null : 'Not every hole was scored'}>Your side games</SectionHead>
+          ) : (
+            <PageTitle
+              sub={
+                <>
+                  {allDone ? 'Side games complete' : settled ? 'Round final · not every hole was scored' : `In progress · ${left} of ${result.sets.length} set${result.sets.length === 1 ? '' : 's'} still being played`}
+                  <br />
+                  {event.course.name}
+                </>
+              }
+            >
+              {settled ? 'Settle up' : 'Money so far'}
+            </PageTitle>
+          )}
           {me && (
             <MyResult
               name={me.name}
               cents={result.totals[me.id]}
-              final={allDone}
+              final={settled}
               parts={result.sets.flatMap((x) =>
                 x.set.players.includes(me.id)
                   ? x.computed.games.map((g) => ({ label: `${gameTitle(g.game)}${several ? ` (${x.set.from}–${x.set.to})` : ''}`, cents: g.balances[me.id] }))
@@ -122,18 +129,19 @@ export default function FoursomeGames({ event, players, field = players, scores,
             />
           )}
           <Totals players={inMoney} totals={result.totals} />
-          <SectionHead sub={allDone ? 'Final settlement' : 'If the round stopped now'}>Who pays whom</SectionHead>
+          <SectionHead sub={allDone ? 'Final settlement' : settled ? 'From the holes that were scored' : 'If the round stopped now'}>Who pays whom</SectionHead>
           <Payments players={inMoney} payments={result.payments} />
           <p className="hint">Fewest payments to square everyone up. Scribble never holds or moves money.</p>
         </>
       )}
       {/* Running tab: each set goes on once (sets can be shared by two foursomes). */}
-      {allDone && (
+      {settled && (
         <AddToTab
+          early={!allDone}
           me={meId}
           items={result.sets.map((x) => ({
             source: `set:${event.id}:${x.set.id}`,
-            label: `${event.name || 'Round'} · ${event.course.name}`,
+            label: tabLabel([event.name || 'Round', event.course.name], x.computed.holesComplete, x.set.to - x.set.from + 1),
             rows: tabRows(x.computed.payments, everyone),
           }))}
         />
@@ -156,7 +164,8 @@ export default function FoursomeGames({ event, players, field = players, scores,
                 .filter(Boolean)
                 .join(' · ')}
               action={
-                own && (
+                own &&
+                !readOnly && (
                   <button className="text-btn" onClick={() => setEditing(structuredClone(set))} aria-label={`Edit side games on ${holesText(set, n).toLowerCase()}`}>
                     Edit
                   </button>
@@ -179,7 +188,7 @@ export default function FoursomeGames({ event, players, field = players, scores,
           Side games
         </PageTitle>
       )}
-      {sets !== null && (
+      {sets !== null && !readOnly && (
         <ActionButton tone={visible.length ? 'outline' : 'pine'} onClick={() => setEditing(newSet(players, n))}>
           {visible.length ? 'Add more side games' : 'Add side games'}
         </ActionButton>

@@ -684,3 +684,10 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 }
 .gm-list + .act, .disc + .act, .act:is(.act-outline, .act-pine):last-child { margin-top: 18px; }
 .dock .act:last-child, .pad .act:last-child { margin-top: 0; }
+
+/* Running tab: check mark beside the words */
+.add-tab .tab-on {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

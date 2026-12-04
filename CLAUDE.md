@@ -388,8 +388,12 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
 - Friends who play each other for months and cash out now and then
   (supabase/money_tab.sql, `lib/tab.js` tested, `lib/moneyTab.js`, UI
   `RunningTabs.jsx`). Opt-in per round: settle screens show
-  **+ Add to running tab** (casual Settle for shared rounds once every hole
-  is in; league/tournament Side games once every set is done). It adds that
+  **+ Add to running tab** (casual Settle for shared rounds and
+  league/tournament Side games, once every hole is in or the round is
+  marked final). A round ended early asks first and its label says how many
+  holes counted (`tabLabel`). Players can't open Enter scores on a final
+  league round, so its Results show their foursome's side games read-only
+  with the button (`MyFoursomeGames` in LeagueEvent). It adds that
   settle-up's payments (`tabRows`, by account) to each pair's tab, once per
   source: `casual:<roundId>`, or `set:<eventId>:<setId>` per side-games
   set (two foursomes can share a set, so it never counts twice). Anyone in
