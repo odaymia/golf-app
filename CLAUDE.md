@@ -1160,7 +1160,12 @@ emojis; handwriting only in the logo (`public/logo.png`).
   played, handicap details), and Back returns to the same scroll spot. Its
   hole table: par quiet, Score (gross) bold with a blue dot per handicap
   stroke, Net in a shaded column with one line saying what it is.
-- The website homepage keeps its own styles (src/site/).
+- Website (index.html + src/site/, also /support/, /privacy/, /terms/): same
+  look, its own small stylesheet. Order: hero with a fan of phones, scoring,
+  side games, leagues, the feed, getting started. Screens are real
+  screenshots of the demo account in `src/site/img/` (660×1434 webp, so the
+  app doesn't precache them); replace them when the app's look changes.
+  Link preview image: `public/og.jpg`.
 
 ## Rules
 
