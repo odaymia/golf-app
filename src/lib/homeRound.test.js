@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HCPS, PARS } from './games/test-helpers.js';
-import { activeCasualRounds, casualCard, leagueCard, orderCards } from './homeRound.js';
+import { activeCasualRounds, casualCard, isComingUp, leagueCard, orderCards } from './homeRound.js';
 
 const holes = PARS.map((par, i) => ({ par, hcp: HCPS[i] }));
 const course = { name: 'Steele Canyon', holes, tee: { name: 'Blue', rating: 72, slope: 113 } };
@@ -84,5 +84,22 @@ describe('home round card', () => {
   it('under way first, then not started, then finished', () => {
     const order = orderCards([{ key: 'done', started: true, finished: true }, { key: 'new', started: false }, { key: 'live', started: true, finished: false }]);
     expect(order.map((c) => c.key)).toEqual(['live', 'new', 'done']);
+  });
+});
+
+describe('isComingUp', () => {
+  it('is tomorrow through 7 days out, never today or later', () => {
+    expect(isComingUp('2026-12-03', '2026-12-03')).toBe(false);
+    expect(isComingUp('2026-12-04', '2026-12-03')).toBe(true);
+    expect(isComingUp('2026-12-10', '2026-12-03')).toBe(true);
+    expect(isComingUp('2026-12-11', '2026-12-03')).toBe(false);
+    expect(isComingUp('2027-03-18', '2026-12-03')).toBe(false);
+    expect(isComingUp(null, '2026-12-03')).toBe(false);
+  });
+  it('works across a year end and a clock change', () => {
+    expect(isComingUp('2027-01-05', '2026-12-29')).toBe(true);
+    expect(isComingUp('2027-01-06', '2026-12-29')).toBe(false);
+    expect(isComingUp('2027-03-18', '2027-03-11')).toBe(true);
+    expect(isComingUp('2027-03-19', '2027-03-11')).toBe(false);
   });
 });

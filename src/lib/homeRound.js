@@ -11,6 +11,15 @@ import { cardTotals, placeBig, placeText, signedMoney, toParText } from './displ
 
 const DAY = 24 * 60 * 60 * 1000;
 
+// Coming up on the home screen: after today, at most 7 days out. Dates are
+// 'YYYY-MM-DD' calendar days.
+export function isComingUp(date, today, days = 7) {
+  if (!date || date <= today) return false;
+  const last = new Date(`${today}T12:00:00Z`);
+  last.setUTCDate(last.getUTCDate() + days);
+  return date <= last.toISOString().slice(0, 10);
+}
+
 // Casual rounds still being played, newest first. One nobody has touched for
 // a day is left in the history, not pushed as "in progress".
 export const activeCasualRounds = (rounds, now = Date.now()) =>

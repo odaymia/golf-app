@@ -1134,7 +1134,8 @@ emojis; handwriting only in the logo (`public/logo.png`).
 - Bottom menu: Golf, Feed, Profile. New posts start from the + on Feed and
   Profile; rounds from Golf.
 - Home: today's round on a pine panel (HomeHero, `lib/homeRound.js`, tested:
-  hole, score, position), New round, Coming up, Your competitions
+  hole, score, position), New round, Coming up (next 7 days only,
+  `isComingUp`), Your competitions
   (dropdowns), invite code.
 - New round: three steps (Course, Players, Games; `components/setup/`);
   going back keeps everything.
