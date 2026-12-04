@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from '../ui.jsx';
+import { Icon, TextTabs } from '../ui.jsx';
 import { startDM } from '../../lib/messages.js';
 import { getInstructor } from '../../lib/instructors.js';
 import InstructorCard from '../instructor/InstructorCard.jsx';
@@ -20,7 +20,8 @@ import { cleanUsername, compactCount, suggestUsername, usernameProblem } from '.
 import Avatar from './Avatar.jsx';
 import HomeCoursePicker from '../HomeCoursePicker.jsx';
 import PostGrid from './PostGrid.jsx';
-import { GolferStats, LifetimeMoney } from './GolferStats.jsx';
+import { AccoladesTab, LifetimeMoney, StatsTab } from './GolferStats.jsx';
+import { loadPlayerStats } from '../../lib/playerStats.js';
 
 // Instagram-style profile: photo, counts, bio, follow, and the post grid.
 // Your own profile also edits itself, and links to Settings.
@@ -33,12 +34,15 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
   const [error, setError] = useState('');
   const [blocks, setBlocks] = useState({ iBlocked: false, blockedMe: false });
   const [teach, setTeach] = useState(null); // { instructor, tiers } if they teach
+  const [tab, setTab] = useState('posts');
+  const [career, setCareer] = useState(undefined); // stats, latest rounds and accolades; null = not shared or didn't load
   const unread = useUnreadNotifications(mine ? meId : null);
   const lockedPrivate = !mine && profile?.isPrivate && stats && stats.followState !== 'following';
 
   const load = useCallback(async () => {
     setError('');
     try {
+      loadPlayerStats(userId).then(setCareer);
       getInstructor(userId).then(setTeach).catch(() => setTeach(null));
       const [p, s, list, b] = await Promise.all([
         getPublicProfile(userId),
@@ -246,7 +250,6 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
             )}
           </div>
           {!mine && <LifetimeMoney me={meId} them={userId} name={profile.displayName || profile.username} />}
-          {!lockedPrivate && <GolferStats userId={userId} mine={mine} />}
           {lockedPrivate ? (
             <section className="private-note">
               <Icon name="lock" size={30} />
@@ -258,22 +261,18 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
               </p>
             </section>
           ) : (
-            <div className="profile-tabs" role="tablist">
-              <span className="on" role="tab" aria-selected="true" aria-label="Posts">
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                  <path d="M4 4h16v16H4zM9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16" fill="none" stroke="currentColor" strokeWidth="1.7" />
-                </svg>
-              </span>
-              {mine && (
-                <button role="tab" aria-selected="false" aria-label="Saved" onClick={() => nav('saved')}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                    <path d="M6 3h12v18l-6-5-6 5z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                  </svg>
-                </button>
-              )}
-            </div>
+            <TextTabs
+              label="Profile"
+              tabs={[['posts', 'Posts'], ...(mine || career?.holes ? [['stats', 'Stats'], ['accolades', 'Accolades']] : []), ...(mine ? [['saved', 'Saved']] : [])]}
+              value={tab}
+              onChange={(t) => (t === 'saved' ? nav('saved') : setTab(t))}
+            />
           )}
-          {lockedPrivate ? null : posts === null ? (
+          {lockedPrivate ? null : tab === 'stats' ? (
+            <StatsTab s={career} mine={mine} meId={meId} />
+          ) : tab === 'accolades' ? (
+            <AccoladesTab s={career} />
+          ) : posts === null ? (
             <p className="muted center">Loading…</p>
           ) : (
             <PostGrid
@@ -282,7 +281,7 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
               empty={mine ? 'Share your first round: tap + above.' : 'No posts yet.'}
             />
           )}
-          {mine && !teach && (
+          {mine && !teach && tab === 'posts' && (
             <button className="teach-cta" onClick={() => nav('teach')}>
               <strong>Teach golf?</strong> Get paid for tips and swing reviews · Set up an instructor page ›
             </button>

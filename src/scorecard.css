@@ -705,7 +705,22 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .add-tab .small-link { margin-left: 8px; }
 
 /* Profile: scoring stats and lifetime money */
-.golfer-stats { margin: 0 0 18px; }
+.golfer-stats { margin: 0 0 24px; }
+.share-stats { margin: 10px 0 0; padding: 0 0 12px; border-bottom: 1px solid var(--divider); }
+.share-stats .hint { margin: 0; }
+.records { list-style: none; margin: 0; padding: 0; }
+.records li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--divider); }
+.records li > span { min-width: 0; }
+.records strong { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.records em { font-style: normal; font-size: 14px; color: var(--secondary); }
+.records b { flex: none; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.records small { display: inline-block; min-width: 34px; margin-left: 4px; text-align: right; font-size: 14.5px; font-weight: 600; color: var(--secondary); }
+.career { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0 0; border: 1px solid var(--divider-strong); border-radius: 14px; }
+.career > div { padding: 14px 8px 12px; text-align: center; }
+.career > div:nth-child(even) { border-left: 1px solid var(--divider); }
+.career > div:nth-child(n + 3) { border-top: 1px solid var(--divider); }
+.career dt { font-size: 14px; font-weight: 600; color: var(--secondary); }
+.career dd { margin: 10px 0 2px; font-size: 32px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .golfer-stats .stats { padding: 12px 0; border-top: 1px solid var(--divider); }
 .golfer-stats .stats dd { font-size: 25px; }
 .golfer-stats .stats dt { letter-spacing: 0.04em; }

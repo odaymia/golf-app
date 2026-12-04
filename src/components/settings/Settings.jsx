@@ -325,8 +325,8 @@ function SettingsPage({ page, privacy, change, user }) {
           </div>
           <p className="settings-help">
             {privacy.shareStats
-              ? 'Golfers who can see your profile also see your average round, best round and par 3, 4 and 5 averages. If your account is private, only your followers do.'
-              : 'Only you can see your stats.'}
+              ? 'Golfers who can see your profile also see your stats, your latest rounds (course, date and score) and your career accolades. If your account is private, only your followers do.'
+              : 'Only you can see your stats, latest rounds and accolades.'}
           </p>
         </section>
       );

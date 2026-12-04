@@ -302,7 +302,7 @@ supabase/live_activities.sql  live_activity_tokens (league or casual), save_live
 supabase/functions/push-leaderboard/index.ts  Edge Function: board -> each card via APNs
 supabase/push_notifications.sql  push_devices, save_push_device(), forget_push_device()
 supabase/functions/send-push/index.ts  Edge Function: notification row -> phones via APNs (webhook)
-supabase/player_stats.sql  player_stats(): a golfer's scoring averages + privacy_settings.share_stats
+supabase/player_stats.sql  player_stats(): a golfer's averages, latest rounds, accolades + privacy_settings.share_stats
 supabase/money_tab.sql  Running tabs: tab_entries, add_to_tab(), tab_sources_added(),
                     mark_tab_paid()
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
@@ -422,14 +422,21 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
   wins). Amounts are who-pays-whom from the settle-up, so paying doesn't
   change it. Worked out on my phone; nobody else can see it. League/
   tournament side games count only once they're on the tab.
-- Stats (`GolferStats`, `lib/playerStats.js`, tested; supabase/player_stats.sql):
-  average round, best and number of rounds (full 18s only) and average on
-  par 3s, 4s and 5s, gross, from casual, league and tournament rounds that
-  are final or that they finished. One-ball holes (scramble, alternate
-  shot) never count. `player_stats()` returns only those totals, and nothing
-  when they've hidden them (Settings → Stats, `privacy_settings.share_stats`),
-  are private and I don't follow them, or either of us blocked the other.
-  Never turn it into a handicap (GHIN rules).
+- Profile tabs (ProfilePage, `GolferStats.jsx`, `lib/playerStats.js`, tested;
+  supabase/player_stats.sql): Posts, Stats, Accolades (and Saved on your
+  own). Stats = average round, best and number of rounds (full 18s only),
+  average on par 3s, 4s and 5s, and the last 10 rounds (course, date,
+  score). Accolades = holes in one (never also an eagle), albatrosses,
+  eagles, birdies; best round and nine, most birdies and pars in a round,
+  longest run of pars-or-better and birdies-or-better (inside one round, an
+  unscored hole ends it); first time under 100/90/80/70 (course par 66+);
+  where each ace, albatross and eagle was. Gross, from casual, league and
+  tournament rounds that are final or that they finished; one-ball holes
+  (scramble, alternate shot) never count. `player_stats()` works it all out
+  and returns nothing when they've hidden it ("Show on my profile" on your
+  Stats tab, also Settings → Stats; `privacy_settings.share_stats`), are
+  private and I don't follow them, or either of us blocked the other; then
+  the two tabs don't show. Never turn it into a handicap (GHIN rules).
 
 ## Round recap and course ratings
 
@@ -880,8 +887,8 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   with the bold username (captions over 110 characters fold with "more"),
   "View all N comments" and `timeAgoLong` ("3 hours ago" for the first
   24 hours, then "Yesterday", then the date posted). Profiles: avatar
-  + Posts/Followers/Following counts, bio, small grey buttons, a tab strip
-  (grid; your own profile adds a bookmark tab that opens Saved), then the
+  + Posts/Followers/Following counts, bio, small grey buttons, text tabs
+  (Posts, Stats, Accolades; your own profile adds Saved), then the
   3-across square grid.
 - Data (`lib/social.js`, the only code touching these tables and the
   `media` storage bucket): `public_profiles` (username, display name, bio,
@@ -955,7 +962,7 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
 - Saving (private to you): the bookmark saves to `saved_posts` ("All
   saved"); "Add to folder" puts it in your `save_folders` via
   `save_folder_posts` (adding also saves; unsaving also leaves every folder;
-  deleting a folder keeps the saves). Own profile -> bookmark tab (Saved) shows All saved +
+  deleting a folder keeps the saves). Own profile -> Saved tab shows All saved +
   folders (create, rename, delete).
 - Sharing: the paper plane opens `ShareSheet`: send the post to golfers by
   DM (search or recent chats, optional note), the phone's share sheet
