@@ -381,7 +381,9 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
   removed). A shared round opened for the first time starts at the first
   hole your foursome hasn't finished. "Saved on this phone. N changes will
   send when there's signal." shows on the Score tab while any wait.
-- Anyone in the round can mark it Final (and fix scores after). Delete:
+- Anyone in the round can mark it Final (and fix scores after): **End round**
+  at the top of Scores, Money and Card (`EndRound.jsx`; also the last hole's
+  button once every score is in) asks once, then shows the settle-up. Delete:
   the creator's ✕ deletes it for everyone; anyone else's ✕ removes it from
   their own list (`hide_casual_round`). Both need signal once the round
   has reached the server.

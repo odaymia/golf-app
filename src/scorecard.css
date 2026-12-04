@@ -487,6 +487,10 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .bd-nets dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
 .money-links { display: flex; justify-content: center; gap: 28px; margin: 18px 0 8px; }
 .end-early { display: block; margin: 6px auto 0; }
+.end-sheet { padding: 26px var(--pad) max(18px, env(safe-area-inset-bottom)); text-align: left; }
+.end-sheet h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+.end-sheet p { margin: 0 0 18px; font-size: 16px; line-height: 1.45; color: var(--secondary); }
+.end-sheet .text-btn { display: block; margin: 6px auto 0; }
 .side-skins { margin: 4px 0 0; font-size: 15px; line-height: 1.45; }
 
 .totals-table { width: 100%; border-collapse: collapse; font-size: 16.5px; }

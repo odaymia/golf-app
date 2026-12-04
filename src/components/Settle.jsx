@@ -2,8 +2,6 @@ import { useMemo, useState } from 'react';
 import { formatMoney } from '../lib/games/money.js';
 import { GameBreakdown, MyResult, Payments, Totals } from './MoneyView.jsx';
 import { gameTitle, nameMap } from './gameSummary.js';
-import { saveRound } from '../lib/storage.js';
-import { trackLocal } from '../lib/casualRounds.js';
 import { casualRecapFacts } from '../lib/roundRecap.js';
 import { RoundRecap, PlayerRecaps, RateCourse } from './RoundRecap.jsx';
 import { AddToTab } from './RunningTabs.jsx';
@@ -13,9 +11,8 @@ import { ActionButton, PageTitle, SectionHead, StateNote } from './ui.jsx';
 // The Money view of a casual round: where everyone stands while it's being
 // played, and the settle-up once it's done. Done only closes the round;
 // paying each other happens outside Scribble (running tabs keep track).
-export default function Settle({ round, setRound, computed, meId, onScores, onCard, onHome }) {
+export default function Settle({ round, setRound, computed, meId, onScores, onCard, onEnd, onHome }) {
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState('');
   const names = nameMap(round.players);
   const final = round.status === 'final';
   const holes = round.course.holes.length;
@@ -46,21 +43,6 @@ export default function Settle({ round, setRound, computed, meId, onScores, onCa
     } catch {
       // user cancelled the share sheet
     }
-  }
-
-  async function finish() {
-    // Save before leaving: going home clears the round from state.
-    const finished = { ...round, status: 'final' };
-    setError('');
-    try {
-      await saveRound(finished);
-    } catch (e) {
-      console.error('Save failed', e);
-      return setError('This phone couldn’t save the round as final. Try again.');
-    }
-    trackLocal(finished); // shared round: Final goes to every player's phone
-    setRound(finished);
-    if (done || !round.shared || !computed.payments.length) onHome(); // ended early: stay, so it can go on the running tab
   }
 
   const status = done
@@ -145,21 +127,16 @@ export default function Settle({ round, setRound, computed, meId, onScores, onCa
           {copied ? 'Copied' : 'Share results'}
         </button>
       </div>
-      {error && (
-        <div className="card error-box" role="alert">
-          {error}
-        </div>
-      )}
       {final ? (
         <ActionButton onClick={onHome}>Done</ActionButton>
       ) : done ? (
-        <ActionButton onClick={finish}>Mark round final</ActionButton>
+        <ActionButton onClick={onEnd}>End round</ActionButton>
       ) : (
         <>
           <ActionButton arrow onClick={onScores}>
             Back to scores
           </ActionButton>
-          <button className="text-btn end-early" onClick={() => confirm(`Only ${computed.holesComplete} of ${holes} holes have every score. Mark the round final anyway?`) && finish()}>
+          <button className="text-btn end-early" onClick={onEnd}>
             End the round early
           </button>
         </>

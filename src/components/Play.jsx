@@ -4,6 +4,7 @@ import { segmentForHole } from '../lib/games/nassau.js';
 import { wolfForHole } from '../lib/games/wolf.js';
 import { cardTotals, toParText } from '../lib/display.js';
 import Settle from './Settle.jsx';
+import EndRound from './EndRound.jsx';
 import Scorecard from './Scorecard.jsx';
 import { nameMap, stretchLabel } from './gameSummary.js';
 import MatchCard from './MatchCard.jsx';
@@ -11,7 +12,8 @@ import { HoleHead, HoleStrip, ScoreBox, ScoreHead, ScoreLine, ScorePad } from '.
 import { useScorePad } from './useScorePad.js';
 import { AppHeader, SectionHead, StatusChip, TextTabs } from './ui.jsx';
 import { myGroupIds, roundGroups } from '../lib/casualSync.js';
-import { pendingCount, QUEUE_EVENT } from '../lib/casualRounds.js';
+import { pendingCount, QUEUE_EVENT, trackLocal } from '../lib/casualRounds.js';
+import { saveRound } from '../lib/storage.js';
 
 const TABS = [
   ['score', 'Scores'],
@@ -37,10 +39,36 @@ export default function Play({ round, setRound, meId, start = 'score', onTab = (
       r.currentHole = Math.min(last, Math.max(1, n));
       return r;
     });
+  const final = round.status === 'final';
+  const [ending, setEnding] = useState(false);
+  async function endRound() {
+    // Save before leaving: going home clears the round from state.
+    const ended = { ...round, status: 'final' };
+    await saveRound(ended);
+    trackLocal(ended); // shared round: Final goes to every player's phone
+    setRound(ended);
+    setEnding(false);
+    // From Scores or Card, show the settle-up. Already there: nothing left
+    // to see, unless it ended early and can now go on the running tab.
+    if (tab !== 'money') setTab('money');
+    else if (computed.finished || !round.shared || !computed.payments.length) onHome();
+  }
 
   return (
     <div className="screen play">
-      <AppHeader back={{ label: 'Golf', onClick: onHome }} title="Casual round" />
+      <AppHeader
+        back={{ label: 'Golf', onClick: onHome }}
+        title="Casual round"
+        action={
+          final ? (
+            <StatusChip tone="quiet">Final</StatusChip>
+          ) : (
+            <button className="text-btn" aria-haspopup="dialog" onClick={() => setEnding(true)}>
+              End round
+            </button>
+          )
+        }
+      />
       <TextTabs tabs={TABS} value={tab} onChange={setTab} label="Round" />
       {saveState === 'error' && (
         <div className="card error-box" role="alert">
@@ -51,10 +79,10 @@ export default function Play({ round, setRound, meId, start = 'score', onTab = (
         </div>
       )}
       {tab === 'score' && (
-        <Scores round={round} computed={computed} meId={meId} hole={hole} last={last} update={update} goTo={goTo} saveState={saveState} onMoney={() => setTab('money')} />
+        <Scores round={round} computed={computed} meId={meId} hole={hole} last={last} update={update} goTo={goTo} saveState={saveState} onMoney={() => setTab('money')} onEnd={() => setEnding(true)} />
       )}
       {tab === 'money' && (
-        <Settle round={round} setRound={setRound} computed={computed} meId={meId} onScores={() => setTab('score')} onCard={() => setTab('card')} onHome={onHome} />
+        <Settle round={round} setRound={setRound} computed={computed} meId={meId} onScores={() => setTab('score')} onCard={() => setTab('card')} onEnd={() => setEnding(true)} onHome={onHome} />
       )}
       {tab === 'card' && (
         <Scorecard
@@ -66,11 +94,22 @@ export default function Play({ round, setRound, meId, start = 'score', onTab = (
           }}
         />
       )}
+      {ending && (
+        <EndRound
+          complete={computed.holesComplete}
+          holes={last}
+          finished={computed.finished}
+          shared={round.shared}
+          onEnd={endRound}
+          onClose={() => setEnding(false)}
+        />
+      )}
     </div>
   );
 }
 
-function Scores({ round, computed, meId, hole, last, update, goTo, saveState, onMoney }) {
+function Scores({ round, computed, meId, hole, last, update, goTo, saveState, onMoney, onEnd }) {
+  const canEnd = computed.finished && round.status !== 'final';
   const h = hole - 1;
   const holes = round.course.holes;
   const info = holes[h];
@@ -136,7 +175,7 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
     setNote('');
   };
   const save = () => {
-    if (hole === last) return onMoney();
+    if (hole === last) return canEnd ? onEnd() : onMoney();
     if (missing.length) {
       pad.focus(missing[0].id);
       return setNote(`${missing.map((p) => p.name).join(', ')} still ${missing.length === 1 ? 'needs' : 'need'} a score on hole ${hole}.`);
@@ -221,7 +260,7 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
         }
         canUndo={changed}
         onUndo={undo}
-        saveLabel={hole === last ? (computed.finished ? 'Settle up' : 'See the money') : missing.length || changed ? 'Save hole' : 'Next hole'}
+        saveLabel={hole === last ? (canEnd ? 'End round' : computed.finished ? 'Settle up' : 'See the money') : missing.length || changed ? 'Save hole' : 'Next hole'}
         onSave={save}
       />
     </>
