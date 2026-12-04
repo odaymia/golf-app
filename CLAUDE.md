@@ -1162,7 +1162,9 @@ emojis; handwriting only in the logo (`public/logo.png`).
   stroke, Net in a shaded column with one line saying what it is.
 - Website (index.html + src/site/, also /support/, /privacy/, /terms/): same
   look, its own small stylesheet. Order: hero with a fan of phones, scoring,
-  side games, leagues, the feed, getting started. Screens are real
+  side games, leagues, running a league on a computer (`img/computer.webp`),
+  the feed, getting started. Links marked `data-in` change wording when
+  already signed in (site.js). Screens are real
   screenshots of the demo account in `src/site/img/` (660×1434 webp, so the
   app doesn't precache them); replace them when the app's look changes.
   Link preview image: `public/og.jpg`.
