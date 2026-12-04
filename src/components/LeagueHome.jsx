@@ -1,21 +1,20 @@
 import { useState } from 'react';
-import RyderSetup from './RyderSetup.jsx';
-import CoursePicker from './CoursePicker.jsx';
+import TournamentSetup from './tournament/TournamentSetup.jsx';
+import AddRound from './AddRound.jsx';
 import AddMembers from './AddMembers.jsx';
 import { myTeeTime } from '../lib/league/pairings.js';
 import { roundToPlay } from '../lib/league/groups.js';
 import { shortFormat } from '../lib/league/format.js';
+import { opensOnSetup } from '../lib/league/tournamentSetup.js';
 import { orderEvents } from '../lib/league/season.js';
 import { placeText, pointsText, shortDate } from '../lib/display.js';
 import { useLeagueComputed } from './useLeagueComputed.js';
 import { leagueInviteText } from '../lib/appLinks.js';
-import { addMember, addToField, createEvent, inviteLink, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
+import { addMember, addToField, inviteLink, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
 import { looksLikeEmail } from '../lib/account.js';
-import { addRoundProblem } from '../lib/plans.js';
 import PlanCard from './PlanCard.jsx';
 import { ClubLogo } from './ClubPage.jsx';
-import { saveCourse } from '../lib/storage.js';
-import { courseProblems, formatIndex, parseIndex } from '../lib/roundSetup.js';
+import { formatIndex, parseIndex } from '../lib/roundSetup.js';
 import { Seg } from './controls.jsx';
 import FollowButton, { useFollowStates } from './FollowButton.jsx';
 import TournamentBoard from './TournamentBoard.jsx';
@@ -26,11 +25,9 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
   const computed = useLeagueComputed(data);
   const isAdmin = me?.role === 'commissioner';
   const { league, members, events } = data;
-  // Ryder Cup: the commissioner sets it up step by step (teams, rounds, matches).
-  const ryderSetup = isAdmin && computed.settings.unit === 'ryder';
-  const [tab, setTab] = useState(() =>
-    ryderSetup && (events.length === 0 || events.some((e) => !e.matchups.length)) ? 'setup' : 'standings',
-  );
+  // Tournaments and Ryder Cups: the organizer's tab for each round.
+  const hasSetup = isAdmin && (computed.settings.kind === 'tournament' || computed.settings.unit === 'ryder');
+  const [tab, setTab] = useState(() => (hasSetup && opensOnSetup(computed.settings, data) ? 'setup' : 'standings'));
 
   // Tap Play to go straight to your foursome's scorecard.
   const today = new Date().toLocaleDateString('en-CA');
@@ -141,8 +138,8 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
       <TextTabs
         label={tournament ? 'Tournament' : 'League'}
         tabs={[
-          ...(ryderSetup ? [['setup', 'Set up']] : []),
-          ['standings', tournament ? (ryderSetup ? 'Board' : 'Leaderboard') : 'Standings'],
+          ...(hasSetup ? [['setup', 'Set up']] : []),
+          ['standings', tournament ? (hasSetup ? 'Board' : 'Leaderboard') : 'Standings'],
           ['rounds', 'Rounds'],
           ['members', tournament ? 'Players' : 'Members'],
         ]}
@@ -150,7 +147,9 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
         onChange={setTab}
       />
 
-      {tab === 'setup' && ryderSetup && <RyderSetup data={data} computed={computed} me={me} reload={reload} onOpenEvent={onOpenEvent} />}
+      {tab === 'setup' && hasSetup && (
+        <TournamentSetup data={data} computed={computed} me={me} reload={reload} onPlayers={() => setTab('members')} onFormat={onEditFormat} onOpenEvent={onOpenEvent} />
+      )}
       {tab === 'standings' &&
         (tournament ? (
           <TournamentBoard computed={computed} data={data} reload={reload} onOpenEvent={onOpenEvent} isAdmin={isAdmin} meId={me?.id} />
@@ -315,14 +314,13 @@ function Rounds({ data, computed, isAdmin, meId, reload, onOpenEvent }) {
         (adding ? (
           <AddRound
             data={data}
-            leagueId={data.league.id}
-            usesTiers={computed.settings.season === 'points'}
-            count={events.length}
-            label={tournament ? 'Round' : 'Week'}
+            settings={computed.settings}
+            name={`${tournament ? 'Round' : 'Week'} ${events.length + 1}`}
+            onCancel={() => setAdding(false)}
             onDone={async (ev) => {
               setAdding(false);
               await reload();
-              if (ev) onOpenEvent(ev.id);
+              onOpenEvent(ev.id);
             }}
           />
         ) : (
@@ -330,85 +328,6 @@ function Rounds({ data, computed, isAdmin, meId, reload, onOpenEvent }) {
             Add round
           </ActionButton>
         ))}
-    </section>
-  );
-}
-
-function AddRound({ data, leagueId, usesTiers, count, label, onDone }) {
-  const [name, setName] = useState(`${label} ${count + 1}`);
-  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA')); // local YYYY-MM-DD
-  const [pick, setPick] = useState({ course: null, teeIdx: 0, notes: [] });
-  const [tier, setTier] = useState('regular');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function save() {
-    const { course, teeIdx } = pick;
-    if (!course) return setError('Pick a course: search for it, or type its name and add it as a new course.');
-    const raw = course.tees[teeIdx] ?? course.tees[0];
-    const tee = { ...raw, rating: Number(raw.rating), slope: Number(raw.slope) };
-    const problems = courseProblems(course, tee);
-    if (problems.length) return setError(`${problems[0]} Fix it in a casual round's course editor first.`);
-    const limit = addRoundProblem(data, date); // plan limits (off until payments go live)
-    if (limit) return setError(limit);
-    setBusy(true);
-    setError('');
-    try {
-      await saveCourse({ ...course, tees: course.tees.map((t) => ({ ...t, rating: Number(t.rating), slope: Number(t.slope) })) }).catch(() => {});
-      const ev = await createEvent(leagueId, {
-        name: name.trim() || `${label} ${count + 1}`,
-        date,
-        tier: usesTiers ? tier : 'regular',
-        course: { key: course.id, name: course.name, holes: course.holes, tee: { name: tee.name, rating: tee.rating, slope: tee.slope } },
-      });
-      onDone(ev);
-    } catch (e) {
-      setError(e.message);
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="card">
-      <h2>Add a round</h2>
-      <div className="row2">
-        <label className="field">
-          <span>Name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Date</span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-      </div>
-      {usesTiers && (
-        <Seg
-          value={tier}
-          options={[
-            ['regular', 'Regular round'],
-            ['major', 'Major'],
-          ]}
-          onChange={setTier}
-        />
-      )}
-      <CoursePicker
-        course={pick.course}
-        teeIdx={pick.teeIdx}
-        notes={pick.notes}
-        onChange={(next) => {
-          setPick(next);
-          setError('');
-        }}
-      />
-      {error && <p className="search-error">{error}</p>}
-      <div className="row2">
-        <button className="btn btn-ghost" onClick={() => onDone(null)}>
-          Cancel
-        </button>
-        <button className="btn btn-primary" onClick={save} disabled={busy}>
-          {busy ? 'Saving…' : 'Add round'}
-        </button>
-      </div>
     </section>
   );
 }
@@ -701,7 +620,7 @@ function NotPlaying({ data, me, isAdmin, reload }) {
               You can’t switch this off while you’re {stuck.some((x) => x.why === 'match') ? 'in a match' : 'scored'} in{' '}
               {stuck.map((x) => x.name).join(', ')}.{' '}
               {stuck.some((x) => x.why === 'match')
-                ? 'Take yourself out of those matches first (Set up → Matches for a Ryder Cup, or the round’s Manage), then turn this off.'
+                ? 'Take yourself out of those matches first (under the round’s Manage), then turn this off.'
                 : 'Clear your scores in that round first, then turn this off.'}
             </p>
           )}

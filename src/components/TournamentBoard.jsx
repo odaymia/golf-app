@@ -34,7 +34,7 @@ export default function TournamentBoard({ computed, data, reload, onOpenEvent, i
   const open = events.some((e) => e.status !== 'final');
   useLiveRefresh(open, reload);
 
-  if (!events.length) return <StateNote title="No rounds yet">Add the first round under Rounds, and the leaderboard starts here.</StateNote>;
+  if (!events.length) return <StateNote title="No rounds yet">The leaderboard starts here once the first round is added.</StateNote>;
 
   const stableford = settings.scoring === 'stableford';
   const multi = events.length > 1;

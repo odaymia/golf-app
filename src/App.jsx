@@ -6,8 +6,9 @@ import SignIn from './components/SignIn.jsx';
 import Profile from './components/Profile.jsx';
 import League from './components/League.jsx';
 import LeagueBuilder from './components/LeagueBuilder.jsx';
+import NewTournament from './components/tournament/NewTournament.jsx';
 import ClubPage, { NewClub } from './components/ClubPage.jsx';
-import { claimMyInvites, createLeague, joinLeague } from './lib/leagueApi.js';
+import { claimMyInvites, createLeague, createTournament, discardTournament, joinLeague } from './lib/leagueApi.js';
 import BottomNav from './components/BottomNav.jsx';
 import Settings from './components/settings/Settings.jsx';
 import { useUnreadNotifications } from './components/useUnreadNotifications.js';
@@ -329,20 +330,20 @@ export default function App() {
         }}
       />
     );
-  if (screen === 'newLeague')
-    return (
-      <LeagueBuilder
-        kind={newKind}
-        club={newFor}
-        onCancel={() => (newFor ? setScreen('club') : goHome())}
-        onSave={async ({ name, settings, playing }) => {
-          const id = await createLeague({ name, settings, profile, playing, clubId: newFor?.id ?? null });
-          setLeagueStart(null);
-          setLeagueId(id);
-          setScreen('league');
-        }}
-      />
+  if (screen === 'newLeague') {
+    const create = async (make, what) => {
+      const id = await make({ ...what, profile, clubId: newFor?.id ?? null });
+      setLeagueStart(null);
+      setLeagueId(id);
+      setScreen('league');
+    };
+    const cancel = () => (newFor ? setScreen('club') : goHome());
+    return newKind === 'tournament' ? (
+      <NewTournament club={newFor} onCancel={cancel} onCreate={(t) => create(createTournament, t)} onDiscard={discardTournament} />
+    ) : (
+      <LeagueBuilder club={newFor} onCancel={cancel} onSave={(l) => create(createLeague, l)} />
     );
+  }
   if (screen === 'newClub') return <NewClub onBack={() => setScreen('profile')} onCreated={openClub} />;
   if (screen === 'club' && clubId)
     return withNav(

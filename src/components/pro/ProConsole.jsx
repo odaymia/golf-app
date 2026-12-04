@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import RyderSetup from '../RyderSetup.jsx';
+import TournamentSetup from '../tournament/TournamentSetup.jsx';
 import { describeLeague } from '../../lib/league/format.js';
+import { opensOnSetup } from '../../lib/league/tournamentSetup.js';
 import { inviteLink } from '../../lib/leagueApi.js';
 import { useLeagueComputed } from '../useLeagueComputed.js';
 import LeagueEvent from '../LeagueEvent.jsx';
@@ -24,9 +25,9 @@ const SECTIONS = [
 export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onLeaveClub, onDelete }) {
   const computed = useLeagueComputed(data);
   const isAdmin = me?.role === 'commissioner';
-  const ryder = computed.settings.unit === 'ryder';
-  const needsSetup = ryder && (data.events.length === 0 || data.events.some((e) => !e.matchups.length));
-  const [section, setSection] = useState(isAdmin && needsSetup ? 'ryder' : 'overview');
+  // Tournaments and Ryder Cups: a tab for each round under Set up.
+  const hasSetup = isAdmin && (computed.settings.kind === 'tournament' || computed.settings.unit === 'ryder');
+  const [section, setSection] = useState(hasSetup && opensOnSetup(computed.settings, data) ? 'setup' : 'overview');
   const [eventId, setEventId] = useState(null);
   const [copied, setCopied] = useState(false);
   const { league } = data;
@@ -51,7 +52,7 @@ export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onL
     }
   }
 
-  const base = isAdmin && ryder ? [['ryder', 'Ryder Cup setup'], ...SECTIONS] : SECTIONS;
+  const base = hasSetup ? [['setup', 'Set up'], ...SECTIONS] : SECTIONS;
   const sections = isAdmin ? [...base, ['format', 'Format & settings']] : base.filter(([k]) => !['scores'].includes(k));
 
   return (
@@ -90,10 +91,10 @@ export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onL
           <div className="pro-event">
             <LeagueEvent data={data} eventId={eventId} me={me} reload={reload} onBack={() => setEventId(null)} />
           </div>
-        ) : section === 'ryder' ? (
-          <div className="pro-page">
-            <h2 className="pro-h">Ryder Cup setup</h2>
-            <RyderSetup data={data} computed={computed} me={me} reload={reload} onOpenEvent={openEvent} />
+        ) : section === 'setup' && hasSetup ? (
+          <div className="pro-page pro-setup">
+            <h2 className="pro-h">Set up</h2>
+            <TournamentSetup data={data} computed={computed} me={me} reload={reload} onPlayers={() => go('players')} onFormat={() => go('format')} onOpenEvent={openEvent} />
           </div>
         ) : section === 'overview' ? (
           <ProOverview data={data} computed={computed} isAdmin={isAdmin} go={go} openEvent={openEvent} reload={reload} />

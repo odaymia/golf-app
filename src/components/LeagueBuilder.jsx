@@ -13,8 +13,8 @@ import {
   SEASONS,
   UNITS,
 } from '../lib/league/format.js';
-import { NumberField, OptionCards, Seg, Toggle } from './controls.jsx';
-import TeamColorPicker from './TeamColorPicker.jsx';
+import { NumberField, OptionCards, Seg, Stepper, Toggle } from './controls.jsx';
+import { HandicapFields, SidesFields, TeamScoreField } from './formatFields.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import StablefordScoring from './StablefordScoring.jsx';
 import { PayoutsEditor } from './Payouts.jsx';
@@ -25,11 +25,12 @@ const numberOrNull = (text) => {
   return String(text).trim() === '' || !Number.isFinite(n) ? null : n;
 };
 
-// Create a league (league = null) or edit an existing league's format.
+// Create a league (league = null) or edit an existing league's or tournament's
+// format. New tournaments go step by step instead (tournament/NewTournament.jsx).
 // onSave({ name, settings }) may throw; its message is shown.
-export default function LeagueBuilder({ league, kind: newKind = 'league', club = null, onSave, onCancel, onDelete, onLeaveClub }) {
+export default function LeagueBuilder({ league, club = null, onSave, onCancel, onDelete, onLeaveClub }) {
   const [name, setName] = useState(league?.name ?? '');
-  const [s, setS] = useState(() => leagueSettings(league?.settings ?? { kind: newKind }));
+  const [s, setS] = useState(() => leagueSettings(league?.settings ?? {}));
   const isTournament = s.kind === 'tournament';
   const noun = isTournament ? 'tournament' : 'league';
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,6 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', club =
   const set = (patch) => setS((prev) => normalizeSettings({ ...prev, ...patch }));
   // Payouts (step 3) only for formats with a finishing order, not match play.
   const step = (n) => (s.scoring !== 'match' ? n + 1 : n);
-  const setH = (patch) => setS((prev) => ({ ...prev, handicap: { ...prev.handicap, ...patch } }));
 
   async function save() {
     if (!name.trim()) return setError(`Give the ${noun} a name.`);
@@ -68,7 +68,7 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', club =
         <button className="btn btn-ghost" onClick={onCancel}>
           ‹ Back
         </button>
-        <h1>{league ? (isTournament ? 'Tournament format' : 'League format') : isTournament ? 'New tournament' : 'New league'}</h1>
+        <h1>{league ? (isTournament ? 'Tournament format' : 'League format') : 'New league'}</h1>
         <span />
       </div>
 
@@ -85,8 +85,8 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', club =
         {!league && club && <p className="hint">For {club.name}. All of its staff can run it.</p>}
         {!league && (
           <>
-            <Toggle label={`I’m playing in this ${noun}`} checked={playing} onChange={setPlaying} />
-            {!playing && <p className="hint">You’ll run it (rounds, groups, scores) without being in the {isTournament ? 'leaderboard' : 'standings'}.</p>}
+            <Toggle label="I’m playing in this league" checked={playing} onChange={setPlaying} />
+            {!playing && <p className="hint">You’ll run it (rounds, groups, scores) without being in the standings.</p>}
           </>
         )}
       </section>
@@ -102,25 +102,12 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', club =
                 ? `${placesFor(s)} teams of ${s.teamSize}`
                 : s.unit === 'ryder'
                   ? `About ${Math.ceil(s.fieldSize / 2)} a side`
-                  : 'Sets how many places earn points'}
+                  : s.kind === 'tournament'
+                    ? 'Everyone who’ll play'
+                    : 'Sets how many places earn points'}
             </span>
           </div>
-          <div className="stepper">
-            <button type="button" className="step" aria-label="Fewer players" onClick={() => set({ fieldSize: Math.max(2, s.fieldSize - 1) })}>
-              −
-            </button>
-            <NumberField
-              className="count-input"
-              aria-label="Number of players"
-              value={s.fieldSize}
-              min={2}
-              max={200}
-              onChange={(fieldSize) => set({ fieldSize })}
-            />
-            <button type="button" className="step" aria-label="More players" onClick={() => set({ fieldSize: Math.min(200, s.fieldSize + 1) })}>
-              +
-            </button>
-          </div>
+          <Stepper label="players" value={s.fieldSize} min={2} max={200} onChange={(fieldSize) => set({ fieldSize })} />
         </div>
         {s.unit === 'teams' && (
           <>
@@ -128,27 +115,7 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', club =
             <Seg value={s.teamSize} options={[[2, '2-player teams'], [4, '4-player teams']]} onChange={(teamSize) => set({ teamSize })} />
           </>
         )}
-        {s.unit === 'ryder' && (
-          <div className="team-setup">
-            {[0, 1].map((i) => (
-              <div key={i}>
-                <label className="field">
-                  <span>Team {i + 1}</span>
-                  <input
-                    value={s.sides[i]}
-                    onChange={(e) => set({ sides: s.sides.map((x, j) => (j === i ? e.target.value : x)) })}
-                  />
-                </label>
-                <TeamColorPicker
-                  team={s.sides[i].trim() || `Team ${i + 1}`}
-                  value={s.sideColors[i]}
-                  taken={s.sideColors[1 - i]}
-                  onChange={(k) => set({ sideColors: s.sideColors.map((x, j) => (j === i ? k : x)) })}
-                />
-              </div>
-            ))}
-          </div>
-        )}
+        {s.unit === 'ryder' && <SidesFields s={s} set={set} />}
       </section>
 
       <section className="card">
@@ -159,19 +126,7 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', club =
         {s.scoring === 'stableford' && (
           <StablefordScoring value={s.stableford} net={s.net} onChange={(stableford) => set({ stableford })} />
         )}
-        {s.unit === 'teams' && s.scoring !== 'match' && (
-          <>
-            <p className="hint">Team score each hole</p>
-            <Seg
-              value={s.teamScore}
-              options={[
-                ['bestBall', 'Best ball'],
-                ['aggregate', 'All balls count'],
-              ]}
-              onChange={(teamScore) => set({ teamScore })}
-            />
-          </>
-        )}
+        {s.unit === 'teams' && s.scoring !== 'match' && <TeamScoreField s={s} set={set} />}
         {s.scoring === 'match' && s.unit !== 'individual' && (
           <p className="hint">
             {s.unit === 'ryder'
@@ -206,21 +161,13 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', club =
               <strong>How many rounds?</strong>
               <span className="muted">{s.rounds === 1 ? 'A one-day event' : `${s.rounds} rounds, totals add up`}</span>
             </div>
-            <div className="stepper">
-              <button type="button" className="step" aria-label="Fewer rounds" onClick={() => set({ rounds: s.rounds - 1 })}>
-                −
-              </button>
-              <span className="count-value">{s.rounds}</span>
-              <button type="button" className="step" aria-label="More rounds" onClick={() => set({ rounds: s.rounds + 1 })}>
-                +
-              </button>
-            </div>
+            <Stepper label="rounds" value={s.rounds} min={1} max={10} onChange={(rounds) => set({ rounds })} />
           </div>
           <p className="hint">
             {s.unit === 'ryder'
               ? 'Each round is a session of matches (singles or four-ball). Points add up across rounds, and the board shows every round plus the total, live.'
               : 'The leaderboard is live: every hole entered moves the standings, with each round and the total.'}{' '}
-            You add each round&apos;s course and date after creating the tournament.
+            Each round&apos;s course, day and pairings are under Set up.
           </p>
         </section>
       ) : (
@@ -267,41 +214,13 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', club =
       {s.net && (
         <section className="card">
           <h2>{step(4)}. Handicaps</h2>
-          <p className="hint">Everyone plays off their own handicap index from their profile (GHIN once connected), with the allowance and cap below.</p>
-          <div className="row2">
-            <label className="field">
-              <span>Allowance</span>
-              <select value={s.handicap.allowance} onChange={(e) => setH({ allowance: Number(e.target.value) })}>
-                {[100, 95, 90, 85, 80, 75].map((a) => (
-                  <option key={a} value={a}>
-                    {a}%
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Max handicap</span>
-              <input
-                inputMode="numeric"
-                placeholder="No max"
-                value={s.handicap.maxHandicap ?? ''}
-                onChange={(e) => setH({ maxHandicap: numberOrNull(e.target.value) })}
-              />
-            </label>
-          </div>
-          {s.scoring === 'match' && (
-            <Toggle
-              label="Strokes off the low player in each match"
-              checked={s.handicap.offLow}
-              onChange={(offLow) => setH({ offLow })}
-            />
-          )}
+          <HandicapFields s={s} set={set} />
         </section>
       )}
 
       {error && <div className="card error-box">{error}</div>}
       <button className="btn btn-primary btn-xl" onClick={save} disabled={busy}>
-        {busy ? 'Saving…' : league ? 'Save format' : `Create ${noun}`}
+        {busy ? 'Saving…' : league ? 'Save format' : 'Create league'}
       </button>
 
       {league && club && onLeaveClub && (

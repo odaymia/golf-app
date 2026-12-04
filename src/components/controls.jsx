@@ -32,6 +32,21 @@ export function NumberField({ value, min, max, onChange, className, ...props }) 
   );
 }
 
+// − [12] +. label: what's being counted ("players").
+export function Stepper({ value, min, max, onChange, label }) {
+  return (
+    <div className="stepper">
+      <button type="button" className="step" aria-label={`Fewer ${label}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>
+        −
+      </button>
+      <NumberField className="count-input" aria-label={`Number of ${label}`} value={value} min={min} max={max} onChange={onChange} />
+      <button type="button" className="step" aria-label={`More ${label}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>
+        +
+      </button>
+    </div>
+  );
+}
+
 export function Switch({ checked, onChange, disabled, label }) {
   return (
     <button

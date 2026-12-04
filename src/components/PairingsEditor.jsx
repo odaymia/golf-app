@@ -16,8 +16,8 @@ import { Seg, Toggle } from './controls.jsx';
 
 // Commissioner: how this round is paired (manual, random, last round,
 // standings), group size, and tee times or a shotgun start.
-// teeTimesOnly: Ryder Cup rounds (foursomes come from the matches in Ryder Cup
-// setup), so only tee times are set here.
+// teeTimesOnly: Ryder Cup rounds (foursomes come from the round's matches), so
+// only tee times are set here.
 export default function PairingsEditor({ data, event, computed, playable, roundFormat, busy, onSave, setError, teeTimesOnly = false }) {
   const { settings } = computed;
   const members = data.members;
@@ -92,7 +92,7 @@ export default function PairingsEditor({ data, event, computed, playable, roundF
       {teeTimesOnly ? (
         <>
           <h3>Tee times</h3>
-          <p className="hint">Foursomes come from the matches you set in Ryder Cup setup → Matches.</p>
+          <p className="hint">Foursomes come from the matches above.</p>
         </>
       ) : (
         <>
@@ -147,6 +147,7 @@ export default function PairingsEditor({ data, event, computed, playable, roundF
           <button className="btn btn-primary full" disabled={busy || playable.length < 2} onClick={generate}>
             {method === 'random' && groups.length ? 'Redraw pairings' : 'Make pairings'}
           </button>
+          {playable.length < 2 && <p className="hint">Add at least 2 players first.</p>}
         </>
       )}
 

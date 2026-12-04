@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BUILTIN_COURSES } from '../lib/builtinCourses.js';
 import { listCourses } from '../lib/storage.js';
 import { blankCourse, teeLabel } from '../lib/roundSetup.js';
 import CourseSearch from './CourseSearch.jsx';
@@ -7,8 +8,9 @@ import CourseSearch from './CourseSearch.jsx';
 // courses when you tap the empty search, close-match results as you type,
 // "+ Use … as a new course" for courses not in the database, and a tees
 // dropdown. Used where commissioners add league/tournament rounds.
-// onChange({ course, teeIdx, notes })
-export default function CoursePicker({ course, teeIdx, notes = [], onChange }) {
+// onChange({ course, teeIdx, notes }). compact: hide the search once a course
+// is picked (a page with a course for each round).
+export default function CoursePicker({ course, teeIdx, notes = [], onChange, compact = false }) {
   const [recent, setRecent] = useState([]);
   useEffect(() => {
     listCourses()
@@ -17,21 +19,24 @@ export default function CoursePicker({ course, teeIdx, notes = [], onChange }) {
   }, []);
 
   const tee = course ? course.tees[teeIdx] ?? course.tees[0] : null;
-  const fromDb = course && String(course.id).startsWith('oga-');
+  // Its card came from the course database (or, on a compact page, is built in): no boxes to fill.
+  const fromDb = course && (String(course.id).startsWith('oga-') || (compact && BUILTIN_COURSES.some((c) => c.id === course.id)));
   const setTee = (field, value) =>
     onChange({ course: { ...course, tees: course.tees.map((t, i) => (i === teeIdx ? { ...t, [field]: value } : t)) }, teeIdx, notes });
 
   return (
-    <div className="course-picker">
-      <CourseSearch
-        onPick={({ course: c, warnings }) => {
-          const saved = recent.find((x) => x.id === c.id);
-          onChange({ course: saved ?? c, teeIdx: 0, notes: saved ? [] : warnings });
-        }}
-        recent={recent}
-        onPickRecent={(c) => onChange({ course: c, teeIdx: 0, notes: [] })}
-        onCustom={(name) => onChange({ course: { ...blankCourse(), name }, teeIdx: 0, notes: [] })}
-      />
+    <div className={`course-picker ${compact ? 'compact' : ''}`}>
+      {!(compact && course) && (
+        <CourseSearch
+          onPick={({ course: c, warnings }) => {
+            const saved = recent.find((x) => x.id === c.id);
+            onChange({ course: saved ?? c, teeIdx: 0, notes: saved ? [] : warnings });
+          }}
+          recent={recent}
+          onPickRecent={(c) => onChange({ course: c, teeIdx: 0, notes: [] })}
+          onCustom={(name) => onChange({ course: { ...blankCourse(), name }, teeIdx: 0, notes: [] })}
+        />
+      )}
       {course && (
         <>
           <p className="course-picked">
@@ -40,7 +45,7 @@ export default function CoursePicker({ course, teeIdx, notes = [], onChange }) {
               {course.place && <span className="muted"> · {course.place}</span>}
             </span>
             <button className="link small-link" onClick={() => onChange({ course: null, teeIdx: 0, notes: [] })}>
-              Clear
+              {compact ? 'Change' : 'Clear'}
             </button>
           </p>
           {notes.length > 0 && (

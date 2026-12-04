@@ -21,9 +21,10 @@ import { listRecentGolfers, rememberGolfers } from '../lib/recentGolfers.js';
 import CourseStep from './setup/CourseStep.jsx';
 import PlayersStep from './setup/PlayersStep.jsx';
 import ReviewStep from './setup/ReviewStep.jsx';
+import Steps from './setup/Steps.jsx';
 import GamePicker from './GamePicker.jsx';
 import { PickerRow, SwitchRow } from './controls.jsx';
-import { ActionButton, AppHeader, Icon, PageTitle, PenLine } from './ui.jsx';
+import { ActionButton, AppHeader, PageTitle } from './ui.jsx';
 
 const newPlayer = (from) => ({
   id: makeId(),
@@ -209,7 +210,7 @@ export default function Setup({ profile, meId, onStart, onCancel }) {
           </button>
         }
       />
-      <Steps step={step} goTo={goTo} />
+      <Steps steps={STEPS} step={step} goTo={goTo} label="Round setup" />
 
       {errors.length > 0 && (
         <div className="card error-box" role="alert">
@@ -286,22 +287,3 @@ const REVIEW = 3;
 
 // Every game switched off, keeping what each is set to.
 const off = (settings) => Object.fromEntries(Object.keys(GAME_INFO).map((t) => [t, { ...settings[t], on: false }]));
-
-function Steps({ step, goTo }) {
-  return (
-    <ol className="steps" aria-label="Round setup">
-      {STEPS.map((label, i) => (
-        <li key={label} className={i < step ? 'done' : i === step ? 'now' : ''}>
-          <button onClick={() => goTo(i)} aria-current={i === step ? 'step' : undefined} aria-label={`${label}${i < step ? ', done' : ''}`}>
-            <b>{i + 1}</b>
-            <span>
-              {label}
-              {i === step && <PenLine />}
-            </span>
-            {i < step && <Icon name="check" size={18} />}
-          </button>
-        </li>
-      ))}
-    </ol>
-  );
-}

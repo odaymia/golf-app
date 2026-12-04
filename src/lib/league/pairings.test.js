@@ -128,6 +128,15 @@ describe('groups and matches', () => {
     expect(previousEvent(events, events[2]).id).toBe('y');
     expect(previousEvent(events, events[0])).toBe(null);
   });
+
+  it('two rounds on one day: the one added first, whatever their ids', () => {
+    const events = [
+      { id: 'z', date: '2026-05-01' },
+      { id: 'a', date: '2026-05-01' },
+    ];
+    expect(previousEvent(events, events[1]).id).toBe('z');
+    expect(previousEvent(events, events[0])).toBe(null);
+  });
 });
 
 describe('tee sheet', () => {

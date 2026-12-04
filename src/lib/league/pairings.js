@@ -38,11 +38,10 @@ export function normalizeTeeSheet(sheet) {
   return s;
 }
 
-// The round before this one (by date, then id), or null.
+// The round before this one (by date; same-day rounds in the order they were added), or null.
 export function previousEvent(events, event) {
-  const ordered = orderEvents(events).filter((e) => e.id !== event.id);
-  const before = ordered.filter((e) => (e.date ?? '') < (event.date ?? '') || (e.date === event.date && e.id < event.id));
-  return before.at(-1) ?? null;
+  const ordered = orderEvents(events);
+  return ordered[ordered.findIndex((e) => e.id === event.id) - 1] ?? null;
 }
 
 const keyOf = (settings, m) => (settings.unit === 'individual' ? m.id : m.team || m.id);

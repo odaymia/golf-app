@@ -61,7 +61,7 @@ export default function ReviewStep({ course, tee, players, playing, settings, gr
   );
 }
 
-function Part({ title, onEdit, children }) {
+export function Part({ title, onEdit, children }) {
   return (
     <section className="rv">
       <div className="rv-head">

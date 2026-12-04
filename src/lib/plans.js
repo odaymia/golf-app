@@ -64,6 +64,15 @@ export function tierFor(kind, players) {
   return tiersFor(kind).find((t) => t.maxPlayers == null || players <= t.maxPlayers) ?? null;
 }
 
+// New tournament, step 1: what a field this size needs. null while plans are
+// off, so nobody sees a price they can't pay. { free, maxPlayers, cents };
+// cents is null past the biggest tier (club plan).
+export function tournamentPlan(players, live = plansLive()) {
+  if (!live) return null;
+  const tier = tierFor('tournament', players);
+  return { free: tier?.cents === 0, maxPlayers: tier?.maxPlayers ?? null, cents: tier?.cents ?? null };
+}
+
 // A message when `players` won't fit the tier paid for, else null.
 // paidTier: the tier key bought (none = free; leagues have no free tier).
 // firstFree: the organizer's first tournament, free at any size up to 144.

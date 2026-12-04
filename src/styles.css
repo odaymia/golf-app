@@ -1269,13 +1269,6 @@ select {
   border-top: none;
 }
 
-.count-value {
-  min-width: 48px;
-  text-align: center;
-  font-family: var(--body);
-  font-size: 26px;
-  font-weight: 600;
-}
 
 
 tr.clickable {
@@ -3147,8 +3140,7 @@ a:focus-visible {
 .invite-email-btn { margin-top: 8px; }
 .me-row { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 12px; border-radius: 12px; background: var(--cobalt-tint); }
 
-/* Ryder Cup setup */
-.ryder-steps { margin-bottom: 10px; }
+/* Ryder Cup teams and matches (tournament Set up) */
 .ryder-teams { display: grid; gap: 12px; }
 @media (min-width: 760px) { .ryder-teams { grid-template-columns: 1fr 1fr; } }
 .ryder-team.side-0 { border-top: 4px solid var(--side-a); }
@@ -3156,7 +3148,6 @@ a:focus-visible {
 .team-buttons { display: flex; gap: 6px; }
 .ryder-pick .chips { margin-top: 4px; }
 .vs-label { text-align: center; margin: 4px 0; font-weight: 800; color: var(--muted); }
-.round-chips { margin-bottom: 4px; }
 .ryder-matches { margin: 0; padding-left: 22px; }
 .ryder-matches li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--hairline); }
 .ryder-match-names em { font-style: normal; color: var(--muted); }
@@ -3338,7 +3329,7 @@ button.lm-row:active { background: var(--fill); }
 .split-row { margin: 10px 0; padding: 10px; border-radius: 10px; background: #fff; }
 .split-row-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .split-holes { flex: none; font-weight: 700; }
-.split-holes select { width: auto; padding: 4px 6px; margin-left: 2px; }
+.split-holes select { width: auto; padding: 4px 26px 4px 8px; background-position: right 6px center; background-size: 14px; margin-left: 2px; }
 .split-points { flex: 1; text-align: right; font-size: 12.5px; font-weight: 600; color: var(--green); }
 .split-formats { gap: 6px; flex-wrap: wrap; margin: 0; }
 .split-formats .chip { padding: 8px 12px; min-height: 38px; }
@@ -3414,8 +3405,7 @@ button.lm-row:active { background: var(--fill); }
 .player-recap-btn span { color: var(--green); font-weight: 600; font-size: 14px; }
 .player-recap-btn.on { background: var(--fill-2); }
 .player-recap-list .recap-body { padding: 10px 4px 4px; }
-.split-points select { width: auto; padding: 4px 8px; font-size: 13px; font-weight: 600; color: var(--green); }
-.points-field { margin-top: 8px; }
+.split-points select { width: auto; padding: 4px 26px 4px 8px; background-position: right 6px center; background-size: 14px; font-size: 13px; font-weight: 600; color: var(--green); }
 .watching p { margin: 0 0 10px; }
 .watchers li { display: flex; justify-content: space-between; align-items: center; }
 /* Foursome side games (FoursomeGames.jsx) */

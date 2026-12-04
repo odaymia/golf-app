@@ -802,3 +802,40 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
   .screen.club { max-width: 1000px; }
   .club-cols { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------- New tournament, and its Set up tabs ---------- */
+.steps.many { margin-right: -4px; }
+.steps.many li:not(.now) span { display: none; }
+.steps.many li { flex: 0 0 auto; }
+.steps.many li + li { flex: 1 1 auto; }
+.steps.many li + li::before { max-width: none; }
+.steps.many .icon { margin: 0; width: 16px; }
+.steps.many button { min-width: 44px; justify-content: center; font-size: 16.5px; }
+.steps.many .now button { justify-content: flex-start; }
+.big-count { display: flex; justify-content: center; margin: 34px 0 18px; }
+.big-count .stepper { gap: 18px; }
+.big-count .step { width: 64px; height: 64px; }
+.big-count .count-input { width: 120px; height: 92px; font-size: 52px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.step:disabled { opacity: 0.35; }
+.count-chips { justify-content: center; margin-bottom: 18px; }
+.round-card { margin: 0 0 14px; }
+.round-card h2 { margin: 0 0 10px; }
+.round-card .muted { margin: -6px 0 10px; }
+.round-card > :last-child { margin-bottom: 0; }
+.field-h { margin: 12px 0 6px; font-size: 14px; font-weight: 600; }
+.net-pick { margin: 18px 0; }
+.format-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
+.format-rows li { display: flex; justify-content: space-between; gap: 12px; padding: 13px 2px; border-bottom: 1px solid var(--divider); }
+.teams-other { margin-top: 22px !important; }
+.rv-options { margin-top: 18px; }
+.t-tabs { margin: 14px 0 8px; }
+.t-tabs .chip { display: inline-flex; align-items: center; gap: 6px; }
+.t-tabs .icon { margin-left: -3px; }
+.t-facts { list-style: none; margin: 0 0 16px; padding: 0; }
+.t-facts li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--divider); }
+.t-facts .text-btn { flex: none; }
+.t-open { display: block; margin: 8px auto; min-height: 44px; }
+.pro-setup { max-width: 760px; }
+.steps.many li:first-child button { justify-content: flex-start; min-width: 36px; }
+.t-setup .course-picked > span, .course-picker.compact .course-picked > span { white-space: normal; overflow-wrap: anywhere; }
+.format-row { grid-template-columns: 3fr 2fr; }

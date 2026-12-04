@@ -135,6 +135,52 @@ export async function createLeague({ name, settings, profile, playing = true, cl
   return id;
 }
 
+// The tournament a setup already made, if its first try got that far.
+async function findTournament(setupId) {
+  const rows = await call(supabase.from('leagues').select('id').eq('settings->>setupId', setupId));
+  return rows[0]?.id ?? null;
+}
+
+// A whole new tournament (lib/league/tournamentSetup.js): the tournament,
+// then all of its rounds in one request, so it never ends up with some of
+// them. Safe to call again after it failed partway (no signal): it picks up
+// the tournament already made and updates it, rather than making a second.
+// Returns the tournament's id.
+export async function createTournament({ name, settings, rounds, profile, playing = true, clubId = null }) {
+  const made = await findTournament(settings.setupId);
+  const id = made ?? (await createLeague({ name, settings, profile, clubId }));
+  if (made) {
+    // Anything changed since the first try.
+    await updateLeague(id, { name, settings });
+    await call(supabase.from('league_events').delete().eq('league_id', id).not('id', 'in', `(${rounds.map((r) => r.id).join(',')})`));
+  }
+  const { data: s } = await supabase.auth.getSession();
+  const uid = s?.session?.user?.id;
+  if (uid && (made || !playing)) await setPlaying(id, uid, playing);
+  // Rounds on the same day keep this order by when they were created.
+  const now = Date.now();
+  await call(
+    supabase.from('league_events').upsert(
+      rounds.map((r, i) => ({
+        id: r.id,
+        league_id: id,
+        name: r.name,
+        event_date: r.date || null,
+        course: r.course,
+        created_at: new Date(now + i).toISOString(),
+        ...('matchFormat' in r ? { match_format: formatWithPoints(r.matchFormat, r.matchPoints) } : {}),
+      })),
+    ),
+  );
+  return id;
+}
+
+// Leaving a setup that only got partway: remove what it made, if anything.
+export async function discardTournament(setupId) {
+  const id = await findTournament(setupId);
+  if (id) await deleteLeague(id);
+}
+
 // An organizer in or out of the field (my own spot; commissioners only).
 export function setPlaying(leagueId, userId, plays) {
   return call(supabase.from('league_members').update({ plays }).eq('league_id', leagueId).eq('user_id', userId)).catch((e) => {
@@ -179,7 +225,7 @@ export async function loadLeague(id) {
       call(supabase.from('league_members').select(`${MEMBER_COLUMNS}, invite_status, plays`).eq('league_id', id).order('created_at'))
         .catch(() => call(supabase.from('league_members').select(`${MEMBER_COLUMNS}, invite_status`).eq('league_id', id).order('created_at')))
         .catch(() => call(supabase.from('league_members').select(MEMBER_COLUMNS).eq('league_id', id).order('created_at'))),
-      call(supabase.from('league_events').select('*').eq('league_id', id).order('event_date')),
+      call(supabase.from('league_events').select('*').eq('league_id', id).order('event_date').order('created_at')),
       call(supabase.from('event_scores').select('event_id, member_id, gross').eq('league_id', id)),
     ]);
     // Each scorekeeper's own cards (to spot disagreements); missing table is fine.
@@ -334,11 +380,11 @@ export function removeMember(id) {
 
 // --- Events ----------------------------------------------------------------
 
-export async function createEvent(leagueId, { name, date, course, tier = 'regular' }) {
+export async function createEvent(leagueId, { name, date, course, tier = 'regular', matchFormat = null, matchPoints = 1 }) {
   const row = await call(
     supabase
       .from('league_events')
-      .insert({ league_id: leagueId, name, event_date: date || null, course, ...(tier !== 'regular' ? { tier } : {}) })
+      .insert({ league_id: leagueId, name, event_date: date || null, course, ...(tier !== 'regular' ? { tier } : {}), ...(matchFormat ? { match_format: formatWithPoints(matchFormat, matchPoints) } : {}) })
       .select()
       .single(),
   );

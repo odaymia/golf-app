@@ -274,15 +274,15 @@ export default function LeagueScore({ data, event, me, result, indexes, settings
       );
     }
     const groups = event.groups ?? [];
-    // Ryder Cup: foursomes come only from the matches (Ryder Cup setup).
+    // Ryder Cup: foursomes come only from the matches (Set up).
     const ryder = settings.unit === 'ryder';
     if (ryder && !event.matchups?.length)
       return frame(
         <section className="who">
           <h3>No matches yet</h3>
           <p className="hint">
-            This round’s foursomes come from its matches. Set them in Ryder Cup setup → Matches (the Set up tab on the tournament
-            page), then come back to enter scores.
+            This round’s foursomes come from its matches. The organizer sets them on the tournament page: Set up, then this
+            round.
           </p>
         </section>,
         [],

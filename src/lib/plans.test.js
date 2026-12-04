@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LIMITS, addRoundProblem, casualMaxPlayers, fieldSizeProblem, leagueRoundProblem, playedRounds, tierFor, tournamentDateProblem } from './plans.js';
+import { LIMITS, addRoundProblem, casualMaxPlayers, fieldSizeProblem, leagueRoundProblem, playedRounds, tierFor, tournamentDateProblem, tournamentPlan } from './plans.js';
 
 describe('plan limits', () => {
   it('are off until payments go live', () => {
@@ -63,5 +63,17 @@ describe('plan limits', () => {
     expect(addRoundProblem(tournament, '2026-12-10', true)).toMatch(/7 days/);
     const league = { league: { settings: {}, createdAt: new Date().toISOString() }, events: [], scores: {} };
     expect(addRoundProblem(league, '2027-01-01', true)).toBe(null);
+  });
+});
+
+describe('new tournament: free or paid', () => {
+  it('shows nothing while plans are off', () => {
+    expect(tournamentPlan(60)).toBe(null);
+  });
+  it('works out the tier from the number of players', () => {
+    expect(tournamentPlan(8, true)).toEqual({ free: true, maxPlayers: 8, cents: 0 });
+    expect(tournamentPlan(9, true)).toEqual({ free: false, maxPlayers: 40, cents: 1999 });
+    expect(tournamentPlan(41, true)).toEqual({ free: false, maxPlayers: 144, cents: 4900 });
+    expect(tournamentPlan(145, true)).toEqual({ free: false, maxPlayers: null, cents: null });
   });
 });

@@ -226,6 +226,8 @@ src/
                     matches whole, singles/team matches, tee sheet
       ryder.js      Ryder Cup: foursomes from matches, match checks, scorekeeper
                     discrepancies (tested)
+      tournamentSetup.js  New tournament draft -> settings + rounds, step
+                    checks, Set up tabs, what can change later (tested)
       sideGames.js  Side games for a league/tournament round (skins, Stableford,
                     stroke across the field) via the casual money engine
       league.test.js, pro.test.js, pairings.test.js, sideGames.test.js
@@ -236,11 +238,14 @@ src/
   components/       SignIn, Profile (+ My players), Home (+ LeaguesSection),
                     Setup (+ CourseSearch), Play (Score/Money/Card tabs), Settle,
                     League -> LeagueHome / LeagueEvent / LeagueBuilder,
+                    AddRound, RoundManage, formatFields,
                     TournamentBoard, MatchCard, useLiveRefresh,
                     ScoreTable (+ MatchDetail), ScoreEntryParts + useScorePad,
                     PlayerScorecard, LeagueScore, RoundReview, ui.jsx,
                     PairingsEditor (+ TeeSheet, MyTeeTime),
                     controls.jsx (Switch, Toggle, Seg, OptionCards)
+  components/tournament/  NewTournament (+ steps), TournamentSetup (Set up:
+                    a tab per round), RyderTeams, RyderMatches, RoundFormatFields
   components/instructor/  InstructorSetup (teach), InstructorCard (profile:
                     tiers, Subscribe, swing reviews), Studio (dashboard)
   components/settings/  Settings menu (☰ on your profile): privacy, messages,
@@ -568,8 +573,7 @@ one free, rounds within 7 days; league $99 up to 16 / $199 up to 60 / $349
 for 61+ per season (15 played rounds or 12 months, add-on rounds); club
 $999/yr ($499 founding). Limits and prices (cents) in `lib/plans.js`
 (tested) behind `PLANS_LIVE = false`; checked in casual Setup (player
-count) and every add-round screen (phone Add round, desktop Schedule, Ryder
-Cup Rounds). `fieldSizeProblem` is not wired yet. Turn on together with
+count) and every add-round screen (`AddRound`, desktop Schedule). `fieldSizeProblem` is not wired yet. Turn on together with
 Stripe + server-side checks (see the doc).
 
 ## Owner dashboard
@@ -705,27 +709,56 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
 
 ## Tournaments
 
-- Ryder Cup setup (`RyderSetup`: "Set up" tab on the phone, "Ryder Cup
-  setup" in the desktop console; opens first while any round has no
-  matches): 1 Teams (Scribble members per side, move/remove, add with
-  `AddMembers` team=side), 2 Rounds (how many, and a day, format and course
-  per round; picking a course fills later new rounds; a round's course can
-  change until scores are in; format saved in `league_events.match_format`),
-  3 Matches (pick 2 per side for 2 vs 2 or 1 per side for singles, reorder,
-  remove; ⇄ swaps opponents inside a singles foursome, `swapSingles` in
-  league/ryder.js, tested, works mid-round since scores are per player). Foursomes are automatic (`foursomesForMatches`): each 2 vs 2
-  match is a foursome; singles pair up 1+2, 3+4, … and are saved as the
-  round's groups, so anyone in the foursome can score it.
+- New tournament (`components/tournament/NewTournament.jsx` + `steps.jsx`,
+  logic in `league/tournamentSetup.js`, tested): one question per step, like
+  New round, and going back keeps everything: 1 Players (how many; this is
+  where `tournamentPlan()` in plans.js says free or paid, null and silent
+  while `PLANS_LIVE` is false), 2 Rounds (1-10), 3 Courses (a card per round:
+  name, day, course, tees), 4 Formats (stroke play / Stableford / match play,
+  net or gross; match play also picks each round's format and points per
+  match), 5 Teams (`teamChoices`: singles, teams of 2 or teams of 4 for
+  stroke and Stableford; two named, colored teams for match play, i.e. a
+  Ryder Cup), then "Name it and check it" (name, I'm playing, club, Handicaps
+  and Payouts optional). In the draft, blank means "follow along": the next
+  day, the course of the round before, four-ball with singles last, until
+  you change that round. Stroke/Stableford is one choice for the whole
+  tournament because the rounds add up to one leaderboard; mixing them, or a
+  scramble scored by strokes, would need new engine rules.
+- Creating it (`createTournament` in leagueApi, tested): the tournament, then
+  every round in one request. The draft has its own id (`settings.setupId`)
+  and round ids, so Try again after no signal finishes the same tournament
+  instead of making a second, and leaving a half-made one removes it
+  (`discardTournament`). Rounds on the same day keep their order by
+  `created_at`. Leagues still use `LeagueBuilder`, which also edits the
+  format of leagues and tournaments (shared parts in `formatFields.jsx`).
+- Set up (`TournamentSetup`; organizers only: a tab on the phone, where the
+  leaderboard tab reads Board, and a section of the desktop console; every
+  tournament and Ryder Cup, older ones too): a tab per round, with ✓ once
+  its groups or matches are set, a tab for a planned round that isn't there
+  yet, + Add round (`AddRound`, shared with leagues), and Teams first for a
+  Ryder Cup. Opens first until everything is set (`opensOnSetup`). A round's
+  tab is `RoundManage`, the same screen as Manage inside the round: name, day
+  and course (until scores are in, `courseChange`), format, pairings or
+  matches, tee times, side games, final / delete.
+- Ryder Cup in Set up: Teams (`RyderTeams`: Scribble members per side,
+  move/remove, add with `AddMembers` team=side) and on each round its format
+  (saved in `league_events.match_format`; `formatChange` says what can change
+  once there are matches) and matches (`RyderMatches`: pick 2 per side for 2
+  vs 2 or 1 per side for singles, reorder, remove; ⇄ swaps opponents inside a
+  singles foursome, `swapSingles` in league/ryder.js, tested, works mid-round
+  since scores are per player). Foursomes are automatic
+  (`foursomesForMatches`): each 2 vs 2 match is a foursome; singles pair up
+  1+2, 3+4, … and are saved as the round's groups, so anyone in the foursome
+  can score it.
 - Ryder Cup team colors (`settings.sideColors`, ten in `league/teamColors.js`,
   tested for contrast; blue and red by default, never the same for both):
-  picked under each team's name in LeagueBuilder and with Change color in
-  Ryder Cup setup → Teams (`TeamColorPicker`). `League` wraps every screen
+  picked under each team's name in New tournament / LeagueBuilder and with
+  Change color in Set up → Teams (`TeamColorPicker`). `League` wraps every screen
   in `--side-a` / `--side-b` (+ `-tint`), so draw sides only with those.
-- Split rounds (Ryder Cup): a round's format can be "Split round" (Rounds
-  step): stretches of holes, each with its own format, e.g. 1–6 scramble,
+- Split rounds (Ryder Cup): a round's format can be "Split round": stretches of holes, each with its own format, e.g. 1–6 scramble,
   7–12 four-ball, 13–18 singles (`SplitEditor`; saved as the round's
   `match_format` text `split:1-6:scramble|7-12:fourball|13-18:singles`;
-  helpers + tests in league/ryder.js). Matches step: pick a pair vs a pair;
+  helpers + tests in league/ryder.js). In Set the matches, pick a pair vs a pair;
   `splitMatchups` makes one match per stretch (a singles stretch makes two:
   first vs first, second vs second; ⇄ swaps), all sharing a `set` so they
   are one foursome. Each match has `holes: [from, to]`; `scoreMatch` counts
@@ -739,10 +772,9 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   shows "1 point" / "2 matches · 1 pt each"). Changing stretches after
   matches exist rebuilds them with the same pairs (`resplitMatchups`,
   tested; keeps swapped singles pairings; scores stay since they're per
-  player per hole), in Ryder Cup setup → Rounds and in a team league
-  round's Manage; switching between split and a single format still needs
-  the matches cleared. Ryder Cup: Manage shows the plan and sends you to
-  Ryder Cup setup (Matches has a "Change formats" link to Rounds).
+  player per hole), in a Ryder Cup or team league round's settings;
+  switching between split and a single format still needs the matches
+  cleared.
 - Ryder Cup points per match (1-5, a halve splits it; `matchPoints` in
   league/event.js): a split stretch's points live in the split text
   ("13-18:singles:2", copied onto its matches as `mu.points`); a whole
@@ -763,10 +795,10 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   Enter scores. Enter scores opens straight on your own foursome's card (at
   the first hole the group hasn't finished). Players score only their own
   foursome (no group switcher); commissioners get Change group (any group).
-  Ryder Cup rounds: foursomes come only from the matches (Ryder Cup setup →
-  Matches): Enter scores never asks "Who's in your foursome?" (no matches
-  yet: "No matches yet" pointing to Set up → Matches) and Manage shows only
-  tee times (`PairingsEditor teeTimesOnly`). One-ball holes (scramble,
+  Ryder Cup rounds: foursomes come only from the matches (Set up →
+  the round): Enter scores never asks "Who's in your foursome?" (no matches
+  yet: "No matches yet" pointing to Set up) and the round's settings show
+  tee times, not pairings (`PairingsEditor teeTimesOnly`). One-ball holes (scramble,
   foursomes, or a split stretch of one) show one row per team even with no
   match covering them, grouped by `member.team`.
   Not in a foursome yet: a player goes straight to their own card; the
@@ -1174,7 +1206,8 @@ emojis; handwriting only in the logo (`public/logo.png`).
   `isComingUp`), Your competitions
   (dropdowns), invite code.
 - New round: three steps (Course, Players, Games; `components/setup/`);
-  going back keeps everything.
+  going back keeps everything. New tournament: five, with the same step
+  indicator (`setup/Steps.jsx`).
 - Scores / Money / Card are three views of one round, casual
   (`Play` + `Settle`) and league/tournament (`LeagueScore`, `FoursomeGames`,
   `RoundReview`), under the same header and tabs.
