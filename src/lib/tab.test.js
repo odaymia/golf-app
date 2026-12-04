@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePaid, tabLabel, tabRows, tabSummary, tabText, towardMe } from './tab.js';
+import { parsePaid, tabLabel, tabRows, tabSummary, tabText, takeOff, towardMe } from './tab.js';
 import { formatMoney } from './games/money.js';
 
 const players = [
@@ -69,5 +69,19 @@ describe('running tabs', () => {
     expect(parsePaid('50', 4200)).toBe(null);
     expect(parsePaid('0', 4200)).toBe(null);
     expect(parsePaid('abc', 4200)).toBe(null);
+  });
+
+  it('who can take a round off the tab', () => {
+    const now = Date.parse('2026-12-04T12:00:00Z');
+    const e = (from, to, by, at) => ({ kind: 'round', source: 'casual:1', from_user: from, to_user: to, created_by: by, created_at: at });
+    const today = '2026-12-04T09:00:00Z';
+    const lastWeek = '2026-11-27T09:00:00Z';
+    expect(takeOff(e('mike', 'me', 'me', today), 'me', now)).toBe('all');
+    expect(takeOff(e('me', 'mike', 'me', today), 'me', now)).toBe('all');
+    expect(takeOff(e('mike', 'me', 'mike', lastWeek), 'me', now)).toBe('mine');
+    // I owe it and it's been a day, or someone else added it: I can't erase it.
+    expect(takeOff(e('me', 'mike', 'me', lastWeek), 'me', now)).toBe(null);
+    expect(takeOff(e('me', 'mike', 'mike', today), 'me', now)).toBe(null);
+    expect(takeOff(paid('mike', 'me', 100), 'me', now)).toBe(null);
   });
 });

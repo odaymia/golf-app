@@ -8,7 +8,10 @@
 --   kind 'round'  a round's settle-up added with "Add to running tab"
 --                 (from_user pays to_user). source = 'casual:<roundId>' or
 --                 'set:<eventId>:<setId>' (one league side-games set); each
---                 source goes on the tab once.
+--                 source goes on the tab once. Taken off again with
+--                 remove_from_tab(): by whoever added it, for everyone, in
+--                 the first 24 hours; by the person owed, any time, for what
+--                 they're owed. Never by someone who only owes.
 --   kind 'paid'   from_user paid to_user; recorded by the person who got
 --                 paid (to_user), never by the payer.
 -- Only the two people in a row can read it.
@@ -123,6 +126,37 @@ begin
     values ('paid', 'Paid', p_from, auth.uid(), left(p_from_name, 100), left(p_to_name, 100), p_cents);
 end $$;
 
+-- Take a round off the tab (a test round, or added by mistake).
+--   'all'  it came off for everyone: I added it less than 24 hours ago and
+--          nobody else has been paid by someone in it since
+--   'mine' only what I was owed came off
+-- Someone who owes money can't erase it.
+create or replace function public.remove_from_tab(p_source text) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  if exists (select 1 from tab_entries where kind = 'round' and source = p_source)
+     and not exists (
+       select 1 from tab_entries
+       where kind = 'round' and source = p_source
+         and (created_by is distinct from me or created_at <= now() - interval '24 hours'))
+     and not exists (
+       select 1 from tab_entries r join tab_entries p
+         on p.kind = 'paid' and p.to_user <> me and p.created_at >= r.created_at
+        and ((p.from_user = r.from_user and p.to_user = r.to_user) or (p.from_user = r.to_user and p.to_user = r.from_user))
+       where r.kind = 'round' and r.source = p_source) then
+    delete from tab_entries where kind = 'round' and source = p_source;
+    return 'all';
+  end if;
+  delete from tab_entries where kind = 'round' and source = p_source and to_user = me;
+  if found then return 'mine'; end if;
+  raise exception 'Only the person owed can take this off the tab now';
+end $$;
+
+revoke all on function public.remove_from_tab(text) from public, anon;
+grant execute on function public.remove_from_tab(text) to authenticated;
 revoke all on function public.tab_source_player(text, uuid) from public, anon;
 revoke all on function public.add_to_tab(text, text, jsonb) from public, anon;
 revoke all on function public.tab_sources_added(text[]) from public, anon;

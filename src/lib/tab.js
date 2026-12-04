@@ -34,6 +34,16 @@ export function towardMe(e, me) {
   return 0;
 }
 
+// Can I take this round off the tab? 'all' = for everyone in it (I added it in
+// the last 24 hours), 'mine' = only what I'm owed, null = no (I owe it).
+// The server decides (remove_from_tab); keep the two in step.
+const DAY = 24 * 60 * 60 * 1000;
+export function takeOff(e, me, now = Date.now()) {
+  if (e.kind !== 'round' || !e.source) return null;
+  if (e.created_by === me && now - Date.parse(e.created_at) < DAY) return 'all';
+  return e.to_user === me ? 'mine' : null;
+}
+
 // Every running tab I'm in: [{ userId, name, cents, entries }], cents > 0 =
 // they owe me, < 0 = I owe them. Newest entries first; biggest tabs first,
 // then settled ones.

@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Dropdown from './Dropdown.jsx';
 import { formatMoney } from '../lib/games/money.js';
 import { owedToMe } from '../lib/lifetime.js';
-import { parsePaid, tabSummary, tabText, towardMe } from '../lib/tab.js';
-import { addToTab, loadTab, markPaid, sourcesAdded, tabChanged, undoPaid } from '../lib/moneyTab.js';
+import { parsePaid, tabSummary, tabText, takeOff, towardMe } from '../lib/tab.js';
+import { addToTab, loadTab, markPaid, removeFromTab, sourcesAdded, tabChanged, undoPaid } from '../lib/moneyTab.js';
 import { Icon } from './ui.jsx';
 
 // My running tabs (lib/tab.js), refreshed when one changes anywhere.
@@ -30,6 +30,7 @@ export function useTabs(me) {
   return { entries, tabs: entries ? tabSummary(entries, me) : null, error, reload };
 }
 
+const plural = (n) => `${n} round${n === 1 ? '' : 's'}`;
 const day = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: '2-digit' });
 
 // Home: "Running tabs" dropdown. Tap a friend for the history and, when they
@@ -49,7 +50,7 @@ export default function RunningTabs({ me, myName }) {
             <span className="hg-item-text">
               <strong>{t.name}</strong>
               <span>
-                {t.entries.filter((e) => e.kind === 'round').length} rounds · last {day(t.entries[0].created_at)}
+                {plural(t.entries.filter((e) => e.kind === 'round').length)} · last {day(t.entries[0].created_at)}
               </span>
             </span>
             <span className={`tab-amount ${t.cents > 0 ? 'plus' : t.cents < 0 ? 'minus' : ''}`}>
@@ -102,6 +103,22 @@ function GotPaid({ tab, myName, onChanged }) {
   );
 }
 
+// Ask, then take a round off the tab. tabs: my tabs. Returns null if I
+// changed my mind, else a note to show ('' = nothing to add).
+async function askTakeOff({ source, how, tabs, me }) {
+  const lines = [how === 'all' ? 'Take this round off the tab? It comes off for everyone who played. You can add it again from the round.' : 'Take this round off the tab? They’ll no longer owe you for it, and you might not be able to add it again.'];
+  // Already paid for it: taking it off means I owe that back.
+  for (const t of tabs ?? []) {
+    const left = t.cents - t.entries.filter((e) => e.source === source && e.kind === 'round').reduce((s, e) => s + towardMe(e, me), 0);
+    if (left < 0 && t.cents >= 0 && t.entries.some((e) => e.source === source) && t.entries.some((e) => e.kind === 'paid' && e.to_user === me))
+      lines.push(`${t.name.split(' ')[0]} is marked as having paid you, so you’d then owe ${formatMoney(-left)}. If that payment wasn’t real, tap Undo next to it too.`);
+  }
+  if (!confirm(lines.join('\n\n'))) return null;
+  const did = await removeFromTab(source);
+  tabChanged();
+  return how === 'all' && did === 'mine' ? 'Someone else has been paid since, so only what you were owed came off.' : '';
+}
+
 function TabDetail({ tab, me, myName, onChanged }) {
   const [msg, setMsg] = useState('');
   const first = tab.name.split(' ')[0];
@@ -114,6 +131,18 @@ function TabDetail({ tab, me, myName, onChanged }) {
       onChanged();
     } catch (e) {
       setMsg(e.message);
+    }
+  }
+
+  async function remove(e) {
+    setMsg('');
+    try {
+      const note = await askTakeOff({ source: e.source, how: takeOff(e, me), tabs: [tab], me });
+      if (note == null) return;
+      setMsg(note);
+      onChanged();
+    } catch (err) {
+      setMsg(err.message);
     }
   }
 
@@ -134,6 +163,11 @@ function TabDetail({ tab, me, myName, onChanged }) {
                 {e.kind === 'paid' && e.to_user === me && (
                   <button className="link small-link" onClick={() => undo(e.id)}>
                     Undo
+                  </button>
+                )}
+                {takeOff(e, me) && (
+                  <button className="link small-link" onClick={() => remove(e)} aria-label={`Take ${e.label || 'this round'} off the tab`}>
+                    Take off
                   </button>
                 )}
               </span>
@@ -161,6 +195,7 @@ export function AddToTab({ items, me, early = false }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [paidNow, setPaidNow] = useState({}); // userId -> typed dollars
+  const [mine, setMine] = useState([]); // sources I just put on (I can take them straight off)
   const [paying, setPaying] = useState(null); // whose Got paid box is open, once it's on the tab
   const { tabs } = useTabs(me);
 
@@ -190,6 +225,7 @@ export function AddToTab({ items, me, early = false }) {
       // Someone else may have added it since this screen opened.
       const already = await sourcesAdded(todo.map((x) => x.source));
       for (const x of todo) if (!already.has(x.source)) await addToTab(x.source, x.label, x.rows);
+      setMine(todo.filter((x) => !already.has(x.source)).map((x) => x.source));
       setAdded(new Set(usable.map((x) => x.source)));
       try {
         for (const x of payments) if (x.paid) await markPaid(x.userId, x.paid, x.name, myName);
@@ -197,6 +233,27 @@ export function AddToTab({ items, me, early = false }) {
         setMsg(`It’s on the tab, but what you were paid now didn’t save: ${e.message} Use Mark paid below.`);
       }
       tabChanged();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // On the tab and I can take it off: I just added it, or my own entry says so.
+  const entryOf = (source) => tabs?.flatMap((t) => t.entries).filter((e) => e.kind === 'round' && e.source === source) ?? [];
+  const howOff = (source) => (mine.includes(source) || entryOf(source).some((e) => takeOff(e, me) === 'all') ? 'all' : entryOf(source).some((e) => takeOff(e, me)) ? 'mine' : null);
+  async function remove(source) {
+    setBusy(true);
+    setMsg('');
+    try {
+      const note = await askTakeOff({ source, how: howOff(source), tabs, me });
+      if (note == null) return;
+      setMsg(note);
+      setAdded(await sourcesAdded(sourceKey.split('|')));
+      setMine((m) => m.filter((x) => x !== source));
+      setPaidNow({});
+      setPaying(null);
     } catch (e) {
       setMsg(e.message);
     } finally {
@@ -248,6 +305,16 @@ export function AddToTab({ items, me, early = false }) {
       ) : (
         <>
           <p className="tab-on"><Icon name="check" size={18} /> On the running tab</p>
+          {usable
+            .filter((x) => howOff(x.source))
+            .map((x) => (
+              <p key={x.source} className="hint">
+                {usable.length > 1 ? `${x.label}: added by mistake?` : 'Added by mistake?'}{' '}
+                <button className="link small-link" disabled={busy} onClick={() => remove(x.source)}>
+                  Take it off the tab
+                </button>
+              </p>
+            ))}
           {tabs
             ?.filter((t) => people.has(t.userId))
             .map((t) => (

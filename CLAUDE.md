@@ -311,7 +311,7 @@ supabase/push_notifications.sql  push_devices, save_push_device(), forget_push_d
 supabase/functions/send-push/index.ts  Edge Function: notification row -> phones via APNs (webhook)
 supabase/player_stats.sql  player_stats(): a golfer's averages, latest rounds, accolades + privacy_settings.share_stats
 supabase/money_tab.sql  Running tabs: tab_entries, add_to_tab(), tab_sources_added(),
-                    mark_tab_paid()
+                    remove_from_tab(), mark_tab_paid()
 supabase/clubs.sql    Club accounts: clubs, club_staff, leagues.club_id, staff on every club
                     league (create_club, invite_club_staff, set_league_club, …)
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
@@ -426,6 +426,12 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
   round goes on the tab, then that payment via `mark_tab_paid()`, so the
   rest stays on it and lifetime totals keep the full amount. Once it's on,
   Mark paid is right there too.
+  Added by mistake (a test round): "Take it off the tab" on the settle screen
+  or "Take off" in the friend's history (`takeOff` in lib/tab.js,
+  `remove_from_tab()`): whoever added it, for everyone, in the first 24 hours
+  (unless someone else has been paid since); the person owed, any time, for
+  what they're owed. Someone who only owes can't erase it. Deleting the round
+  itself doesn't touch the tab.
   Only the two people in an entry can read it. The tab replaces paying
   every round; Scribble never holds or moves money.
 

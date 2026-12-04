@@ -10,7 +10,7 @@ function nice(error) {
   const msg = error?.message ?? String(error);
   if (offline(error)) return 'No connection. Try again when you have signal.';
   if (/JWT/i.test(msg)) return 'Your sign-in needs a refresh. Close and reopen the app, then try again.';
-  if (/tab_entries|add_to_tab|mark_tab_paid|tab_sources_added/.test(msg) && /exist|find|schema/i.test(msg))
+  if (/tab_entries|add_to_tab|mark_tab_paid|remove_from_tab|tab_sources_added/.test(msg) && /exist|find|schema/i.test(msg))
     return 'Running tabs aren’t set up yet (run supabase/money_tab.sql).';
   return msg;
 }
@@ -31,7 +31,7 @@ export async function loadTab(me) {
     const rows = await call(
       supabase
         .from('tab_entries')
-        .select('id, kind, source, label, from_user, to_user, from_name, to_name, cents, created_at')
+        .select('id, kind, source, label, from_user, to_user, from_name, to_name, cents, created_by, created_at')
         .or(`from_user.eq.${me},to_user.eq.${me}`)
         .order('created_at', { ascending: false })
         .limit(2000),
@@ -62,6 +62,11 @@ export async function sourcesAdded(sources) {
 // Put one round's (or set's) settle-up on the running tab. rows: lib/tab.js tabRows.
 export function addToTab(source, label, rows) {
   return call(supabase.rpc('add_to_tab', { p_source: source, p_label: label, p_payments: rows }));
+}
+
+// Take a round off the tab. 'all' = off for everyone, 'mine' = only what I was owed.
+export function removeFromTab(source) {
+  return call(supabase.rpc('remove_from_tab', { p_source: source }));
 }
 
 // I got paid `cents` by `from` (all or part of what they owe me).
