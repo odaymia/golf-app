@@ -57,11 +57,13 @@ function ScoreGrid({ data, computed, event, reload }) {
       const ids = [...dirty.current];
       dirty.current.clear();
       let sent = true;
+      let refused = '';
       for (const id of ids) {
         const r = await saveScore(data.league.id, event.id, id, cards[id]);
         if (!r.sent) sent = false;
+        if (r.refused) refused = r.refused;
       }
-      setStatus(sent ? `Saved ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Saved on this computer; will send when online.');
+      setStatus(refused ? `Not saved: ${refused}` : sent ? `Saved ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Saved on this computer; will send when online.');
       reload({ quiet: true });
     }, 900);
     return () => clearTimeout(timer.current);

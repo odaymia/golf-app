@@ -3,6 +3,7 @@ import Dropdown from './Dropdown.jsx';
 import { formatMoney } from '../lib/games/money.js';
 import { parsePaid, tabSummary, tabText, towardMe } from '../lib/tab.js';
 import { addToTab, loadTab, markPaid, sourcesAdded, tabChanged, undoPaid } from '../lib/moneyTab.js';
+import { Icon } from './ui.jsx';
 
 // My running tabs (lib/tab.js), refreshed when one changes anywhere.
 export function useTabs(me) {
@@ -184,7 +185,7 @@ export function AddToTab({ items, me }) {
         </>
       ) : (
         <>
-          <p className="tab-on">✓ On the running tab</p>
+          <p className="tab-on"><Icon name="check" size={18} /> On the running tab</p>
           {tabs
             ?.filter((t) => people.has(t.userId))
             .map((t) => (

@@ -4,22 +4,26 @@ import {
   courseProblems,
   defaultSettings,
   formatIndex,
+  gameAvailable,
+  gameProblems,
+  GAME_INFO,
   makeId,
   newRound,
   parseIndex,
-  teeLabel,
   MAX_PLAYERS,
 } from '../lib/roundSetup.js';
+import { buildContext } from '../lib/games/round.js';
 import { appInviteText } from '../lib/appLinks.js';
 import { listCourses, saveCourse } from '../lib/storage.js';
-import CourseSearch from './CourseSearch.jsx';
-import { NumberField, Toggle } from './controls.jsx';
-import GamePicker from './GamePicker.jsx';
 import { casualMaxPlayers } from '../lib/plans.js';
 import { defaultGroups, groupProblems } from '../lib/casualSync.js';
-
-import PlayerSearch from './PlayerSearch.jsx';
 import { listRecentGolfers, rememberGolfers } from '../lib/recentGolfers.js';
+import CourseStep from './setup/CourseStep.jsx';
+import PlayersStep from './setup/PlayersStep.jsx';
+import ReviewStep from './setup/ReviewStep.jsx';
+import GamePicker from './GamePicker.jsx';
+import { PickerRow, SwitchRow } from './controls.jsx';
+import { ActionButton, AppHeader, Icon, PageTitle, PenLine } from './ui.jsx';
 
 const newPlayer = (from) => ({
   id: makeId(),
@@ -29,6 +33,8 @@ const newPlayer = (from) => ({
   userId: from?.userId ?? null,
 });
 
+// New casual round: Course -> Players -> Games -> Review. This component
+// holds everything entered, so moving between steps never loses anything.
 export default function Setup({ profile, meId, onStart, onCancel }) {
   // Free casual rounds: two foursomes once plans are live (lib/plans.js).
   const maxPlayers = casualMaxPlayers(MAX_PLAYERS);
@@ -41,6 +47,8 @@ export default function Setup({ profile, meId, onStart, onCancel }) {
   const [players, setPlayers] = useState(() => [{ ...newPlayer(profile), userId: meId, me: true }, newPlayer()]);
   const [recentGolfers] = useState(() => (meId ? listRecentGolfers(meId) : []));
   const [settings, setSettings] = useState(defaultSettings);
+  const [step, setStep] = useState(0); // Course, Players, Games, Review
+  const [starting, setStarting] = useState(false);
   const [errors, setErrors] = useState([]);
   const [courseNotes, setCourseNotes] = useState([]);
   // Foursomes (5+ players): player id -> group number picked by hand;
@@ -57,7 +65,6 @@ export default function Setup({ profile, meId, onStart, onCancel }) {
   }, []);
 
   const tee = course.tees[teeIdx] ?? course.tees[0];
-  const par = course.holes.reduce((s, h) => s + h.par, 0);
   const named = players.map((p, i) => ({ ...p, name: p.name.trim() || `Player ${i + 1}` }));
   const evenSplit = defaultGroups(players.map((p) => p.id));
   const groupCount = Math.max(evenSplit.length, ...players.map((p) => (groupOf[p.id] ?? 0) + 1));
@@ -70,8 +77,6 @@ export default function Setup({ profile, meId, onStart, onCancel }) {
     setCourse((c) => ({ ...c, tees: c.tees.map((t, i) => (i === teeIdx ? { ...t, [field]: value } : t)) }));
   const setHole = (i, field, value) =>
     setCourse((c) => ({ ...c, holes: c.holes.map((h, j) => (j === i ? { ...h, [field]: value } : h)) }));
-  const setPlayer = (i, field, value) =>
-    setPlayers((ps) => ps.map((p, j) => (j === i ? { ...p, [field]: value } : p)));
   // Share the app so friends can make an account and join the round.
   async function inviteToScribble() {
     const text = appInviteText();
@@ -121,29 +126,59 @@ export default function Setup({ profile, meId, onStart, onCancel }) {
     setTeeIdx(course.tees.length);
   }
 
+  const numericTee = { ...tee, rating: Number(tee.rating), slope: Number(tee.slope) };
+  const parsed = named.map((p) => ({ ...p, index: parseIndex(p.indexText) }));
+
+  // What still needs fixing on each step, in plain English.
+  function problemsIn(i) {
+    if (i === 0) return courseProblems(course, numericTee);
+    if (i === 1) {
+      const problems = [];
+      // Everyone plays with a Scribble account.
+      const outsiders = players.filter((p) => !p.me && !p.userId);
+      if (outsiders.length) {
+        const typed = outsiders.filter((p) => p.name.trim()).map((p) => p.name.trim());
+        problems.push(
+          typed.length
+            ? `${typed.join(', ')}: pick ${typed.length === 1 ? 'them' : 'each player'} from the list. Everyone in a round needs a Scribble account; not on Scribble yet? Send them an invite.`
+            : `Pick a Scribble member for every player spot (or lower the number of players).`,
+        );
+      }
+      problems.push(...groupProblems(groups, Object.fromEntries(named.map((p) => [p.id, p.name]))));
+      parsed.forEach((p) => {
+        if (p.index === null) problems.push(`${p.name}: handicap index should be a number like 12.4 or +2.1.`);
+      });
+      return problems;
+    }
+    return gameProblems(settings, players.length);
+  }
+
+  // Go to a step. Forward only past steps with nothing to fix; back is always
+  // fine. Everything entered stays (it all lives here, not in the steps).
+  function goTo(next) {
+    for (let i = 0; i < next; i++) {
+      const problems = problemsIn(i);
+      if (problems.length) {
+        setStep(i);
+        setErrors(problems);
+        window.scrollTo(0, 0);
+        return false;
+      }
+    }
+    setErrors([]);
+    setStep(next);
+    window.scrollTo(0, 0);
+    return true;
+  }
+
+  function leave() {
+    const entered = course.name.trim() || players.some((p) => !p.me && p.name.trim());
+    if (!entered || confirm('Leave this round? What you’ve set up so far won’t be saved.')) onCancel();
+  }
+
   async function start() {
-    const numericTee = { ...tee, rating: Number(tee.rating), slope: Number(tee.slope) };
-    const problems = courseProblems(course, numericTee);
-    const parsed = named.map((p) => ({ ...p, index: parseIndex(p.indexText) }));
-    // Everyone plays with a Scribble account.
-    const outsiders = players.filter((p) => !p.me && !p.userId);
-    if (outsiders.length) {
-      const typed = outsiders.filter((p) => p.name.trim()).map((p) => p.name.trim());
-      problems.push(
-        typed.length
-          ? `${typed.join(', ')}: pick ${typed.length === 1 ? 'them' : 'each player'} from the list. Everyone in a round needs a Scribble account; not on Scribble yet? Send them an invite.`
-          : `Pick a Scribble member for every player spot (or lower the number of players).`,
-      );
-    }
-    problems.push(...groupProblems(groups, Object.fromEntries(named.map((p) => [p.id, p.name]))));
-    parsed.forEach((p) => {
-      if (p.index === null) problems.push(`${p.name}: handicap index should be a number like 12.4 or +2.1.`);
-    });
-    setErrors(problems);
-    if (problems.length) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
+    if (starting || !goTo(REVIEW)) return;
+    setStarting(true);
     const cleanCourse = {
       ...course,
       name: course.name.trim(),
@@ -154,15 +189,27 @@ export default function Setup({ profile, meId, onStart, onCancel }) {
     onStart(newRound({ course: cleanCourse, tee: numericTee, players: parsed, settings, groups }));
   }
 
+  const anyGame = Object.keys(GAME_INFO).some((t) => settings[t].on && gameAvailable(t, players.length));
+  const playing = () => {
+    try {
+      return buildContext(newRound({ course, tee: numericTee, players: parsed, settings: { ...settings, ...off(settings) }, groups })).playing;
+    } catch {
+      return null; // unfinished numbers: the review just shows dashes
+    }
+  };
+
   return (
-    <div className="screen">
-      <div className="topbar">
-        <button className="btn btn-ghost" onClick={onCancel}>
-          ‹ Back
-        </button>
-        <h1>New round</h1>
-        <span />
-      </div>
+    <div className="screen setup has-dock">
+      <AppHeader
+        title="New round"
+        back={{ label: '', onClick: () => (step === 0 ? leave() : goTo(step - 1)), ariaLabel: step === 0 ? 'Back to Golf' : `Back to ${STEPS[step - 1]}` }}
+        action={
+          <button className="text-btn" onClick={leave}>
+            Cancel
+          </button>
+        }
+      />
+      <Steps step={step} goTo={goTo} />
 
       {errors.length > 0 && (
         <div className="card error-box" role="alert">
@@ -172,287 +219,89 @@ export default function Setup({ profile, meId, onStart, onCancel }) {
         </div>
       )}
 
-      <section className="card">
-        <h2>Course</h2>
-        <CourseSearch
-          onPick={pickImported}
-          recent={courses}
-          onPickRecent={chooseCourse}
-          onCustom={(name) => chooseCourse({ ...blankCourse(), name })}
+      {step === 0 && (
+        <CourseStep
+          {...{ course, tee, teeIdx, setTeeIdx, courses, editTee, setEditTee, showHoles, setShowHoles, setTee, setHole, addTee, pickImported, chooseCourse }}
+          notes={courseNotes}
         />
-        {course.name.trim() && (
-          <p className="course-picked">
-            <span>
-              <strong>{course.name}</strong>
-              {course.place && <span className="muted"> · {course.place}</span>}
-            </span>
-            <button className="link small-link" onClick={() => chooseCourse(blankCourse())}>
-              Clear
-            </button>
-          </p>
-        )}
-        {courseNotes.length > 0 && (
-          <div className="warn-box course-notes">
-            {courseNotes.map((n) => (
-              <p key={n}>{n}</p>
-            ))}
-          </div>
-        )}
-        <label className="field">
-          <span>Tees</span>
-          <select
-            value={teeIdx}
-            onChange={(e) => {
-              if (e.target.value === 'add') {
-                addTee();
-                setEditTee(true);
-              } else setTeeIdx(Number(e.target.value));
-            }}
-            aria-label="Tees you're playing"
-          >
-            {course.tees.map((t, i) => (
-              <option key={i} value={i}>
-                {teeLabel(t, i)}
-              </option>
-            ))}
-            <option value="add">+ Add a tee…</option>
-          </select>
-        </label>
-        {editTee || !String(course.id).startsWith('oga-') ? (
-          <div className="row3">
-            <label className="field">
-              <span>Tee</span>
-              <input value={tee.name} onChange={(e) => setTee('name', e.target.value)} />
-            </label>
-            <label className="field">
-              <span>Rating</span>
-              <input inputMode="decimal" value={tee.rating} onChange={(e) => setTee('rating', e.target.value)} />
-            </label>
-            <label className="field">
-              <span>Slope</span>
-              <input inputMode="numeric" value={tee.slope} onChange={(e) => setTee('slope', e.target.value)} />
-            </label>
-          </div>
-        ) : (
-          <p className="tee-summary">
-            <span>
-              Rating <strong>{tee.rating}</strong> · Slope <strong>{tee.slope}</strong>
-              {tee.yards ? ` · ${Number(tee.yards).toLocaleString()} yds` : ''}
-            </span>
-            <button className="link small-link" onClick={() => setEditTee(true)}>
-              Edit tee
-            </button>
-          </p>
-        )}
-        <button className="btn btn-ghost full" onClick={() => setShowHoles((v) => !v)}>
-          Par {par} · {showHoles ? 'Hide holes' : 'Edit pars & hole handicaps'}
-        </button>
-        {showHoles && (
-          <table className="holes-table">
-            <thead>
-              <tr>
-                <th>Hole</th>
-                <th>Par</th>
-                <th>Hcp</th>
-              </tr>
-            </thead>
-            <tbody>
-              {course.holes.map((h, i) => (
-                <tr key={i}>
-                  <td>{i + 1}</td>
-                  <td>
-                    <div className="seg">
-                      {[3, 4, 5].map((p) => (
-                        <button key={p} className={h.par === p ? 'on' : ''} onClick={() => setHole(i, 'par', p)}>
-                          {p}
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                  <td>
-                    <NumberField
-                      className="hcp-input"
-                      aria-label={`Hole ${i + 1} handicap`}
-                      value={h.hcp}
-                      min={1}
-                      max={18}
-                      onChange={(n) => setHole(i, 'hcp', n)}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section className="card">
-        <h2>Players</h2>
-        <label className="field player-count">
-          <span>How many players</span>
-          <select value={players.length} onChange={(e) => setCount(Number(e.target.value))} aria-label="How many players">
-            {Array.from({ length: maxPlayers }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>
-                {n} player{n === 1 ? '' : 's'}
-              </option>
-            ))}
-          </select>
-        </label>
-        {players.length > 4 && (
-          <p className="hint big-group">
-            The round shows up on every player's phone. Each foursome keeps its own score (pick the groups below), and side games
-            can include everyone. Up to 8 players; more than that, or want a leaderboard and payouts? Try a one-day tournament (from Home).
-          </p>
-        )}
-        {players.map((p, i) => (
-          <div className="player-row" key={p.id}>
-            {p.me ? (
-              <div className="grow me-row" aria-label="You">
-                <strong>{p.name || 'You'}</strong> <span className="muted">(you)</span>
-              </div>
-            ) : (
-            <PlayerSearch
-              value={p.name}
-              placeholder={`Player ${i + 1}`}
-              ariaLabel={`Player ${i + 1} name`}
-              meId={meId}
-              recent={recentGolfers}
-              exclude={players.flatMap((x) => [x.savedId && `saved:${x.savedId}`, x.userId && `user:${x.userId}`]).filter(Boolean)}
-              onChange={(name) =>
-                // Editing the name by hand unlinks the picked golfer.
-                setPlayers((ps) => ps.map((x, j) => (j === i ? { ...x, name, savedId: null, userId: null } : x)))
-              }
-              onPick={(picked) =>
-                setPlayers((ps) =>
-                  ps.map((x, j) =>
-                    j === i
-                      ? {
-                          ...x,
-                          name: picked.name,
-                          indexText: picked.index == null ? x.indexText : formatIndex(picked.index),
-                          savedId: picked.savedId,
-                          userId: picked.userId,
-                          username: picked.username ?? '',
-                          avatarUrl: picked.avatarUrl ?? null,
-                        }
-                      : x,
-                  ),
-                )
-              }
-            />
-            )}
-            <input
-              className="index-input"
-              inputMode="decimal"
-              value={p.indexText}
-              placeholder="Index"
-              onChange={(e) => setPlayer(i, 'indexText', e.target.value)}
-              aria-label={`Player ${i + 1} handicap index`}
-            />
-            {players.length > 1 && !p.me && (
-              <button
-                className="btn btn-ghost btn-small"
-                onClick={() => setPlayers((ps) => ps.filter((_, j) => j !== i))}
-                aria-label="Remove player"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        ))}
-        {players.length < maxPlayers && (
-          <button className="btn btn-ghost full" onClick={() => setPlayers((ps) => [...ps, newPlayer()])}>
-            + Add player
-          </button>
-        )}
-        {players.some((p) => !p.me && p.name.trim() && !p.userId) && (
-          <p className="search-error">
-            {players
-              .filter((p) => !p.me && p.name.trim() && !p.userId)
-              .map((p) => p.name.trim())
-              .join(', ')}
-            : pick from the list. Only Scribble members can play.
-          </p>
-        )}
-        <p className="hint">
-          Everyone in the round needs a Scribble account. Start typing to find friends and members: their handicap index fills in
-          from their profile. Plus handicap? Type +2.1.
-        </p>
-        <button className="btn btn-ghost outline full" onClick={inviteToScribble}>
-          Invite someone to Scribble
-        </button>
-        <div className="row2">
-          <label className="field">
-            <span>Handicap allowance</span>
-            <select
-              value={settings.handicap.allowance}
-              onChange={(e) =>
-                setSettings((s) => ({ ...s, handicap: { ...s.handicap, allowance: Number(e.target.value) } }))
-              }
-            >
-              {[100, 95, 90, 85, 80, 75].map((a) => (
-                <option key={a} value={a}>
-                  {a}%
-                </option>
-              ))}
-            </select>
-          </label>
-          <Toggle
-            label="Strokes off the low man"
-            checked={settings.handicap.offLow}
-            onChange={(v) => setSettings((s) => ({ ...s, handicap: { ...s.handicap, offLow: v } }))}
-          />
-        </div>
-      </section>
-
-      {players.length > 4 && (
-        <section className="card foursomes">
-          <h2>Foursomes</h2>
-          <p className="hint">Each group keeps score for itself on its own phone. Up to 4 per group.</p>
-          {groups.map((g, gi) => (
-            <div key={gi} className="foursome">
-              <h3>
-                Group {gi + 1} <span className="muted">· {g.length} player{g.length === 1 ? '' : 's'}</span>
-              </h3>
-              {g.map((id) => {
-                const p = named.find((x) => x.id === id);
-                return (
-                  <div key={id} className="foursome-row">
-                    <span className="grow">
-                      {p.name}
-                      {p.me && <span className="muted"> (you)</span>}
-                    </span>
-                    <select
-                      value={gi}
-                      aria-label={`${p.name}'s group`}
-                      onChange={(e) => {
-                        // Save everyone's group as shown (no gaps), with this player moved.
-                        const next = {};
-                        groups.forEach((x, i) => x.forEach((pid) => (next[pid] = i)));
-                        next[id] = Number(e.target.value);
-                        setGroupOf(next);
-                      }}
-                    >
-                      {Array.from({ length: groups.length + 1 }, (_, n) => (
-                        <option key={n} value={n}>
-                          {n < groups.length ? `Group ${n + 1}` : 'New group'}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </section>
       )}
+      {step === 1 && (
+        <PlayersStep
+          {...{ players, setPlayers, named, maxPlayers, setCount, meId, groups, setGroupOf }}
+          addPlayer={() => setPlayers((ps) => [...ps, newPlayer()])}
+          recent={recentGolfers}
+          invite={inviteToScribble}
+        />
+      )}
+      {step === 2 && (
+        <>
+          <PageTitle
+            sub={
+              <>
+                {course.name} · {tee.name} tees · {players.length} player{players.length === 1 ? '' : 's'}{' '}
+                <button className="text-btn inline" onClick={() => goTo(0)} aria-label="Edit course and players">
+                  Edit
+                </button>
+              </>
+            }
+          >
+            Make it a game
+          </PageTitle>
+          <div className="gm-hcp">
+            <PickerRow
+              label="Handicap allowance"
+              value={settings.handicap.allowance}
+              onChange={(allowance) => setSettings((s) => ({ ...s, handicap: { ...s.handicap, allowance } }))}
+              options={[100, 95, 90, 85, 80, 75].map((a) => [a, `${a}%`])}
+            />
+            <SwitchRow label="Strokes off the low man" checked={settings.handicap.offLow} onChange={(offLow) => setSettings((s) => ({ ...s, handicap: { ...s.handicap, offLow } }))} />
+          </div>
+          <GamePicker settings={settings} setSettings={setSettings} players={named} holeCount={course.holes.length} />
+          {anyGame && (
+            <button className="hm-join" onClick={() => setSettings((s) => ({ ...s, ...off(s) }))}>
+              Just keeping score? Turn games off
+            </button>
+          )}
+        </>
+      )}
+      {step === REVIEW && <ReviewStep {...{ course, settings, groups, goTo }} tee={numericTee} players={parsed} playing={playing()} />}
 
-      <GamePicker settings={settings} setSettings={setSettings} players={named} holeCount={course.holes.length} />
-
-
-      <button className="btn btn-primary btn-xl sticky-bottom" onClick={start}>
-        Tee off
-      </button>
+      <div className="dock">
+        {step < REVIEW ? (
+          <ActionButton arrow onClick={() => goTo(step + 1)}>
+            {step === 2 ? 'Review round' : `Next: ${STEPS[step + 1].toLowerCase()}`}
+          </ActionButton>
+        ) : (
+          <ActionButton arrow onClick={start} disabled={starting}>
+            Tee off
+          </ActionButton>
+        )}
+      </div>
     </div>
+  );
+}
+
+const STEPS = ['Course', 'Players', 'Games'];
+const REVIEW = 3;
+
+// Every game switched off, keeping what each is set to.
+const off = (settings) => Object.fromEntries(Object.keys(GAME_INFO).map((t) => [t, { ...settings[t], on: false }]));
+
+function Steps({ step, goTo }) {
+  return (
+    <ol className="steps" aria-label="Round setup">
+      {STEPS.map((label, i) => (
+        <li key={label} className={i < step ? 'done' : i === step ? 'now' : ''}>
+          <button onClick={() => goTo(i)} aria-current={i === step ? 'step' : undefined} aria-label={`${label}${i < step ? ', done' : ''}`}>
+            <b>{i + 1}</b>
+            <span>
+              {label}
+              {i === step && <PenLine />}
+            </span>
+            {i < step && <Icon name="check" size={18} />}
+          </button>
+        </li>
+      ))}
+    </ol>
   );
 }

@@ -1,3 +1,4 @@
+import { Icon } from '../ui.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { follow, listFollows, removeFollower, unfollow } from '../../lib/social.js';
 import Avatar from './Avatar.jsx';
@@ -116,7 +117,7 @@ export default function FollowList({ userId, username, kind: initialKind = 'foll
               <span>
                 <strong>
                   {p.profile.username || p.profile.displayName}
-                  {p.profile.isPrivate && <span className="lock-mark"> 🔒</span>}
+                  {p.profile.isPrivate && <span className="lock-mark" title="Private account"><Icon name="lock" size={15} /></span>}
                 </strong>
                 {p.profile.username && p.profile.displayName && <em>{p.profile.displayName}</em>}
               </span>

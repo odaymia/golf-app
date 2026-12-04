@@ -25,7 +25,7 @@ export default function InstructorCard({ data, userId, meId, mine, nav }) {
   return (
     <section className="card instructor-card">
       <div className="instructor-badge-row">
-        <span className={`instructor-badge ${instructor.verified ? 'verified' : ''}`}>{instructor.verified ? '✓ Verified instructor' : 'Instructor'}</span>
+        <span className={`instructor-badge ${instructor.verified ? 'verified' : ''}`}>{instructor.verified ? 'Verified instructor' : 'Instructor'}</span>
       </div>
       {instructor.headline && <h3 className="instructor-headline">{instructor.headline}</h3>}
       {instructor.credentials && <p className="muted small">{instructor.credentials}</p>}
@@ -52,7 +52,7 @@ export default function InstructorCard({ data, userId, meId, mine, nav }) {
       ) : sub ? (
         <div className="stack">
           <p className="subscribed-line">
-            ✓ Subscribed{subTier ? ` · ${subTier.name}` : ''}
+            Subscribed{subTier ? ` · ${subTier.name}` : ''}
             {sub.source === 'comp' ? ' (free access)' : ''}
           </p>
           {(subTier?.reviewsPerMonth ?? 0) > 0 && (
@@ -143,7 +143,7 @@ function SubscribeSheet({ instructorId, meId, tiers, access, onClose, onChanged 
                 {t.perks && <span className="tier-perks">{t.perks}</span>}
                 {t.reviewsPerMonth > 0 && (
                   <span className="tier-perks">
-                    🎥 {t.reviewsPerMonth} swing review{t.reviewsPerMonth === 1 ? '' : 's'} a month
+                    {t.reviewsPerMonth} swing review{t.reviewsPerMonth === 1 ? '' : 's'} a month
                   </span>
                 )}
               </button>
@@ -223,7 +223,7 @@ function ReviewsSheet({ instructorId, meId, left, onClose, onChanged }) {
           <section className="review-new">
             <input ref={input} type="file" accept="video/*" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             <button className="btn btn-ghost outline full" onClick={() => input.current?.click()}>
-              {file ? `🎥 ${file.name}` : '🎥 Choose a swing video'}
+              {file ? file.name : 'Choose a swing video'}
             </button>
             <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="What should they look at? (e.g. slicing my driver)" />
             <button className="btn btn-primary full" disabled={!file || !!progress} onClick={send}>

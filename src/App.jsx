@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import Home from './components/Home.jsx';
 import Setup from './components/Setup.jsx';
 import Play from './components/Play.jsx';
-import Settle from './components/Settle.jsx';
 import SignIn from './components/SignIn.jsx';
 import Profile from './components/Profile.jsx';
 import League from './components/League.jsx';
@@ -57,6 +56,7 @@ export default function App() {
   const [profileError, setProfileError] = useState('');
   const [screen, setScreen] = useState('home');
   const [round, setRound] = useState(null);
+  const [saveState, setSaveState] = useState('saved'); // the open casual round on this phone: saving | saved | error
   const [leagueId, setLeagueId] = useState(null);
   const [leagueStart, setLeagueStart] = useState(null); // { eventId, tab } to reopen
   const [newKind, setNewKind] = useState('league');
@@ -164,8 +164,18 @@ export default function App() {
   // shared round queues what changed for the other phones.
   useEffect(() => {
     if (!round) return;
-    saveRound(round).catch((e) => console.error('Save failed', e));
+    let latest = true; // only the newest change decides what the screen says
+    setSaveState('saving');
+    saveRound(round)
+      .then(() => latest && setSaveState('saved'))
+      .catch((e) => {
+        console.error('Save failed', e);
+        if (latest) setSaveState('error');
+      });
     trackLocal(round);
+    return () => {
+      latest = false;
+    };
   }, [round]);
 
   // A shared round on screen: pick up the other phones' scores every 20 s,
@@ -235,13 +245,13 @@ export default function App() {
     else if (screen !== 'league') writePlace(null);
   }, [roundId, screen]);
 
-  async function openRound(id) {
+  async function openRound(id, settle = false) {
     let r = await getRound(id);
     if (!r) return;
     // A shared round opened here for the first time starts where my foursome is.
     if (r.shared && !r.openedHere) r = { ...r, openedHere: true, currentHole: firstOpenHole(r, myGroupIds(r, userId)) };
     setRound(r);
-    setScreen(r.status === 'final' ? 'settle' : 'play');
+    setScreen(settle || r.status === 'final' ? 'settle' : 'play');
   }
 
   function startRound(r) {
@@ -261,7 +271,7 @@ export default function App() {
     setScreen('home');
   }
 
-  // Bottom tabs. A new object each tap resets that tab to its first screen.
+  // Bottom tabs, plus 'new' (New post, from the Feed and your profile). A new object each tap resets that tab to its first screen.
   function onTab(tab) {
     if (tab === 'golf') return goHome();
     const name = tab === 'me' ? 'user' : tab === 'new' ? 'new' : 'feed';
@@ -269,7 +279,7 @@ export default function App() {
     setScreen('social');
   }
   const activeTab =
-    screen === 'social' ? (socialStart.name === 'user' ? 'me' : socialStart.name === 'new' ? 'new' : 'feed') : 'golf';
+    screen === 'social' ? (socialStart.name === 'user' ? 'me' : 'feed') : 'golf';
   const withNav = (content) => (
     <>
       {content}
@@ -337,10 +347,22 @@ export default function App() {
       />
     );
   if (screen === 'setup') return <Setup profile={profile} meId={userId} onStart={startRound} onCancel={goHome} />;
-  if (screen === 'play' && round)
-    return <Play round={round} setRound={setRound} meId={userId} onSettle={() => setScreen('settle')} onHome={goHome} />;
-  if (screen === 'settle' && round)
-    return <Settle round={round} setRound={setRound} meId={userId} onBack={() => setScreen('play')} onHome={goHome} />;
+  // One round, three views (Scores, Money, Card). 'settle' = on Money, so a
+  // reopened app comes back to it.
+  if ((screen === 'play' || screen === 'settle') && round)
+    return (
+      <Play
+        key={round.id}
+        round={round}
+        setRound={setRound}
+        meId={userId}
+        start={screen === 'settle' ? 'money' : 'score'}
+        onTab={(t) => setScreen(t === 'money' ? 'settle' : 'play')}
+        onHome={goHome}
+        saveState={saveState}
+        onRetry={() => setRound((r) => ({ ...r }))}
+      />
+    );
   return withNav(
     <>
       {joinError && (
@@ -356,8 +378,8 @@ export default function App() {
       <Home
         profile={profile}
         userId={user?.id}
-        onTeeOff={(id, eventId) => {
-          setLeagueStart({ eventId, tab: 'score' });
+        onOpenEvent={(id, eventId, tab) => {
+          setLeagueStart({ eventId, tab });
           setLeagueId(id);
           setScreen('league');
         }}

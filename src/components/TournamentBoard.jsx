@@ -1,16 +1,31 @@
 import { orderEvents } from '../lib/league/season.js';
 import { MATCH_FORMATS } from '../lib/league/event.js';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import MatchCard from './MatchCard.jsx';
 import Leaderboard from './Leaderboard.jsx';
 import { MatchDetail } from './ScoreTable.jsx';
 import { byStretch, matchLabel } from '../lib/league/ryder.js';
 import { useLiveRefresh } from './useLiveRefresh.js';
-import { PayoutsBoard, SavedPayoutsEditor } from './Payouts.jsx';
+import { PayoutsRow } from './Payouts.jsx';
+import { myStanding } from '../lib/homeRound.js';
+import { placeText, pointsText, toParText } from '../lib/display.js';
+import { StateNote } from './ui.jsx';
 
-const toParText = (n) => (n == null ? '–' : n === 0 ? 'E' : n > 0 ? `+${n}` : `${n}`);
-const toParClass = (n) => (n == null ? '' : n < 0 ? 'red' : n === 0 ? 'even' : '');
 const pts = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, '').replace('.5', '½'));
+
+// "Updated just now", from when the data on screen last changed.
+function Updated({ data }) {
+  const at = useRef(Date.now());
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    at.current = Date.now();
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 20000);
+    return () => clearInterval(t);
+  }, [data]);
+  const min = Math.floor((now - at.current) / 60000);
+  return <p className="hint updated">{data.offline ? 'No connection: last copy on this phone' : min < 1 ? 'Updated just now' : `Updated ${min} min ago`}</p>;
+}
 
 // Live tournament leaderboard (stroke play / Stableford) or Ryder Cup board.
 export default function TournamentBoard({ computed, data, reload, onOpenEvent, isAdmin = false, meId = null }) {
@@ -19,81 +34,85 @@ export default function TournamentBoard({ computed, data, reload, onOpenEvent, i
   const open = events.some((e) => e.status !== 'final');
   useLiveRefresh(open, reload);
 
-  if (!events.length) {
-    return <p className="muted center">Add the first round under Rounds, and the leaderboard starts here.</p>;
-  }
-  if (settings.unit === 'ryder')
-    return (
-      <RyderBoard
-        settings={settings}
-        standings={standings}
-        events={events}
-        results={results}
-        members={data.members}
-        open={open}
-        onOpenEvent={onOpenEvent}
-      />
-    );
+  if (!events.length) return <StateNote title="No rounds yet">Add the first round under Rounds, and the leaderboard starts here.</StateNote>;
 
   const stableford = settings.scoring === 'stableford';
   const multi = events.length > 1;
-  // Scorecards show the latest round anyone has scored.
+  // The round being played (or the last one with scores).
   const latest = [...events].reverse().find((e) => Object.values(results[e.id]?.players ?? {}).some((p) => p.thru > 0)) ?? events[0];
-  const rows = standings.map((r, i) => ({
+  const me = meId ? myStanding(computed, latest, meId) : null;
+  const mine = me?.started && (me.position != null || me.match) && (
+    <section className="panel on-pine mine-panel" aria-label="Your position">
+      {me.match ? (
+        <div className="mine-pos">
+          <p className="eyebrow">Your match</p>
+          <strong>{me.match.text}</strong>
+          <span>
+            {me.match.final ? 'Final' : me.thru ? `Thru ${me.thru}` : latest.name} · vs {me.match.opponent}
+          </span>
+        </div>
+      ) : (
+        <>
+          <div className="mine-pos">
+            <p className="eyebrow">{me.team ? 'Your team' : 'Your position'}</p>
+            <strong>{me.positionBig}</strong>
+          </div>
+          <div>
+            <strong className="citron">{me.score}</strong>
+            <span>{me.scoreLong}</span>
+          </div>
+          <div>
+            <strong>{me.thru}</strong>
+            <span>{multi ? 'Holes this round' : 'Holes played'}</span>
+          </div>
+        </>
+      )}
+    </section>
+  );
+  if (settings.unit === 'ryder')
+    return (
+      <>
+        {mine}
+        <RyderBoard settings={settings} standings={standings} events={events} results={results} members={data.members} open={open} onOpenEvent={onOpenEvent} />
+      </>
+    );
+
+  const places = standings.map((r) => r.position);
+  const roundText = (round, i) =>
+    !round ? `R${i + 1} –` : round.complete ? `R${i + 1} ${stableford ? pointsText(round.value) : toParText(round.toPar)}` : `R${i + 1} ${stableford ? pointsText(round.value) : toParText(round.toPar)} thru ${round.thru}`;
+  const rows = standings.map((r) => ({
     key: r.key,
-    pos: r.position == null ? '' : standings.some((o, j) => j !== i && o.position === r.position) ? `T${r.position}` : String(r.position),
+    pos: r.position == null ? '' : placeText(r.position, places),
     name: r.name,
     ids: settings.unit === 'individual' ? [r.key] : data.members.filter((m) => m.team === r.key).map((m) => m.id),
-    value: !r.started ? '–' : stableford ? r.total : toParText(r.toPar),
-    valueClass: stableford ? '' : toParClass(r.toPar) === 'red' ? 'under' : '',
+    value: !r.started ? '–' : stableford ? pointsText(r.total) : toParText(r.toPar),
     thru: r.thru ?? '–',
-    r,
+    detail: multi && r.started ? r.rounds.map(roundText).join(', ') : null,
   }));
   const allFinal = events.length >= (settings.rounds ?? 1) && events.every((e) => e.status === 'final');
   return (
     <>
-      {isAdmin && settings.scoring !== 'match' && <SavedPayoutsEditor title="Tournament payouts" data={data} settings={settings} entrants={standings.length} reload={reload} />}
-      <PayoutsBoard
-        title="Tournament payouts"
-        config={settings.payouts}
-        rows={standings.map((r) => ({ key: r.key, name: r.name, position: r.started ? r.position : null }))}
-        final={allFinal}
-        people={settings.unit === 'individual'}
-        meKey={meId}
-      />
+      {mine}
       <Leaderboard
         rows={rows}
-        valueLabel={stableford ? 'Pts' : settings.net ? 'Net' : 'Total'}
+        valueLabel={stableford ? 'Pts' : settings.net ? 'Net' : 'Gross'}
         nameLabel={settings.unit === 'individual' ? 'Player' : 'Team'}
-        round={{ holes: latest.course.holes, course: latest.course, players: results[latest.id]?.players ?? {} }}
+        meId={meId}
         members={data.members}
-        settings={settings}
-        extraHead={
-          multi ? (
-            <>
-              <th>Today</th>
-              {events.map((e, i) => (
-                <th key={e.id}>R{i + 1}</th>
-              ))}
-            </>
-          ) : null
-        }
-        extraCell={({ r }) => (
-          <>
-            <td className={stableford ? '' : toParClass(r.today)}>{stableford ? (r.today ?? '–') : toParText(r.today)}</td>
-            {r.rounds.map((round, j) => (
-              <td key={j} className="muted">
-                {!round ? '–' : round.complete ? round.value : `${stableford ? round.value : toParText(round.toPar)} (${round.thru})`}
-              </td>
-            ))}
-          </>
-        )}
+        cards={{ rounds: events.map((e) => ({ id: e.id, name: e.name, holes: e.course.holes, course: e.course, players: results[e.id]?.players ?? {} })), settings, indexes: computed.indexes }}
       />
-      <p className="hint center">
-        {settings.net ? 'Net scores' : 'Gross scores'}
-        {stableford ? ', Stableford points.' : ', to par.'} {multi ? `Scorecards show ${latest.name}.` : ''}{' '}
-        {open ? 'Live: updates every 20 seconds.' : 'Final.'}
-      </p>
+      <PayoutsRow
+        title="Tournament payouts"
+        data={data}
+        settings={settings}
+        entrants={standings.length}
+        rows={standings.map((r) => ({ key: r.key, name: r.name, position: r.started ? r.position : null }))}
+        final={allFinal}
+        meKey={meId}
+        isAdmin={isAdmin}
+        reload={reload}
+      />
+      {open ? <Updated data={data} /> : <p className="hint updated">Final</p>}
     </>
   );
 }

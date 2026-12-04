@@ -106,7 +106,7 @@ export default function Profile({ user, profile, onSaved, onBack, firstTime = fa
         </p>
         {error && <p className="search-error">{error}</p>}
         <button className="btn btn-primary btn-xl" disabled={busy}>
-          {busy ? 'Saving…' : firstTime ? 'Save and start' : saved ? 'Saved ✓' : 'Save profile'}
+          {busy ? 'Saving…' : firstTime ? 'Save and start' : saved ? 'Saved' : 'Save profile'}
         </button>
       </form>
 

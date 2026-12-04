@@ -1,3 +1,4 @@
+import { Icon } from '../ui.jsx';
 import { ATTRIBUTION } from '../../lib/courseImport.js';
 import { useEffect, useRef, useState } from 'react';
 import { searchPosts, searchProfiles } from '../../lib/social.js';
@@ -120,7 +121,7 @@ function Recent({ recent, typed, hasAny, onSearch, onOpen, onRemove, onClear }) 
     <section className="recent">
       {typed && (
         <button className="recent-row search-for" onClick={onSearch}>
-          <span className="recent-icon">🔍</span>
+          <span className="recent-icon"><Icon name="search" /></span>
           <span className="recent-text">
             Search for <strong>“{typed}”</strong>
           </span>
@@ -135,7 +136,7 @@ function Recent({ recent, typed, hasAny, onSearch, onOpen, onRemove, onClear }) 
               {e.type === 'profile' ? (
                 <Avatar profile={e.profile} size={40} />
               ) : (
-                <span className="recent-icon">{e.type === 'course' ? '📍' : '🕘'}</span>
+                <span className="recent-icon"><Icon name={e.type === 'course' ? 'pin' : 'clock'} /></span>
               )}
               <span className="recent-text">
                 <strong>{label(e)}</strong>
@@ -208,11 +209,11 @@ function ProfileResults({ q, meId, go }) {
               <span>
                 <strong>
                   {p.username || p.displayName}
-                  {p.teaches && <span className="mini-badge">{p.teaches.verified ? '✓ Instructor' : 'Instructor'}</span>}
+                  {p.teaches && <span className="mini-badge">{p.teaches.verified ? 'Verified instructor' : 'Instructor'}</span>}
                 </strong>
                 <em>
                   {p.username ? p.displayName : ''}
-                  {p.matchedBy === 'home course' && p.homeCourse ? ` · ⛳ ${p.homeCourse}` : ''}
+                  {p.matchedBy === 'home course' && p.homeCourse ? ` · ${p.homeCourse}` : ''}
                 </em>
               </span>
             </button>
@@ -247,7 +248,7 @@ function CourseResults({ q, go }) {
             return (
               <li key={c.key}>
                 <button onClick={() => go('course', { course }, { type: 'course', course })}>
-                  <span className="recent-icon">📍</span>
+                  <span className="recent-icon"><Icon name="pin" /></span>
                   <span className="recent-text">
                     <strong>{c.name}</strong>
                     <em>

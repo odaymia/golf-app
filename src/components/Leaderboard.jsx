@@ -1,109 +1,65 @@
 import { useEffect, useState } from 'react';
 import { homeCourses } from '../lib/social.js';
-import { holeStableford } from '../lib/league/event.js';
-import ScoreTable from './ScoreTable.jsx';
+import PlayerScorecard from './PlayerScorecard.jsx';
+import { Icon, YouChip } from './ui.jsx';
 
-// A leaderboard you can tap open: each golfer's home club under their name,
-// and the full scorecard under any row.
-// rows: [{ key, pos, name, ids, value, valueClass, thru }]
-// round: { holes, course, players } for scorecards (result of one round)
-export default function Leaderboard({ rows, valueLabel, nameLabel = 'Player', round, members, settings, extraHead, extraCell }) {
-  const [open, setOpen] = useState(() => new Set());
+// A leaderboard; tap a row for that player's scorecard.
+// rows: [{ key, pos, name, ids, value, thru, detail? }] (detail: a line under
+// the name, e.g. each round's score); cards: what PlayerScorecard needs.
+export default function Leaderboard({ rows, valueLabel, nameLabel = 'Player', meId, members, cards }) {
+  const [open, setOpen] = useState(null);
   const [clubs, setClubs] = useState(new Map());
-
   useEffect(() => {
     homeCourses(members.map((m) => m.userId))
       .then(setClubs)
       .catch(() => {});
   }, [members]);
 
-  const toggleOpen = (key) =>
-    setOpen((o) => {
-      const next = new Set(o);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  const allOpen = rows.length > 0 && rows.every((r) => open.has(r.key));
-  const clubOf = (ids) => {
-    if (ids.length !== 1) return ids.map((id) => members.find((m) => m.id === id)?.name).join(', ');
-    const m = members.find((x) => x.id === ids[0]);
-    return clubs.get(m?.userId) ?? '';
-  };
+  const memberOf = (id) => members.find((m) => m.id === id);
+  const under = (r) =>
+    [r.ids.length === 1 ? clubs.get(memberOf(r.ids[0])?.userId) : r.ids.map((id) => memberOf(id)?.name ?? '?').join(', '), r.detail].filter(Boolean).join(' · ');
+  const opened = open && rows.find((r) => r.key === open);
 
-  const row = (r) => (
-    <tbody key={r.key} className={open.has(r.key) ? 'expanded' : ''}>
-      <tr className="lb2-row" onClick={() => round && toggleOpen(r.key)}>
-        <td className="lb2-pos">{r.pos}</td>
-        <td className="lb2-name">
-          <strong>{r.name}</strong>
-          {clubOf(r.ids) && <em>{clubOf(r.ids)}</em>}
-        </td>
-        <td className={`lb2-val ${r.valueClass ?? ''}`}>{r.value}</td>
-        <td className="lb2-thru">{r.thru}</td>
-        {extraHead && extraCell(r)}
-      </tr>
-      {open.has(r.key) && round && (
-        <tr className="lb2-card">
-          <td colSpan={40}>
-            {r.ids.map((id) => (
-              <PlayerCard key={id} id={id} round={round} members={members} settings={settings} />
-            ))}
-          </td>
-        </tr>
+  return (
+    <section className="lb" aria-label="Leaderboard">
+      <div className="lb-head" aria-hidden="true">
+        <span>Pos</span>
+        <span>{nameLabel}</span>
+        <span>{valueLabel}</span>
+        <span>Thru</span>
+        <span />
+      </div>
+      <ol>
+        {rows.map((r) => {
+          const mine = r.ids.includes(meId);
+          const line = under(r);
+          return (
+            <li key={r.key}>
+              <button
+                className={`lb-row ${mine ? 'mine' : ''}`}
+                onClick={() => setOpen(r.key)}
+                disabled={!r.ids.length}
+                aria-label={`${r.pos ? `Position ${r.pos}, ` : ''}${r.name}${mine ? ', you' : ''}, ${valueLabel} ${r.value}, thru ${r.thru === 'F' ? 'finished' : r.thru}. Open scorecard`}
+              >
+                <span className="lb-pos">{r.pos || '–'}</span>
+                <span className="lb-name">
+                  <strong>
+                    {r.name} {mine && <YouChip />}
+                  </strong>
+                  {line && <em>{line}</em>}
+                </span>
+                <span className="lb-val">{r.value}</span>
+                <span className="lb-thru">{r.thru}</span>
+                <Icon name="next" size={18} />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="hint">Tap a {nameLabel.toLowerCase()} to view {nameLabel === 'Team' ? 'its' : 'their'} scorecard</p>
+      {opened && (
+        <PlayerScorecard {...cards} ids={opened.ids} teamName={opened.ids.length > 1 ? opened.name : null} members={members} meId={meId} onClose={() => setOpen(null)} />
       )}
-    </tbody>
-  );
-
-  return (
-    <section className="card lb2">
-      <div className="lb2-top">
-        <strong>Leaderboard</strong>
-        {round && rows.length > 0 && (
-          <button className="link" onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map((r) => r.key)))}>
-            {allOpen ? 'Collapse all' : 'Expand all'}
-          </button>
-        )}
-      </div>
-      <div className="lb2-scroll">
-        <table className="lb2-table">
-          <thead>
-            <tr>
-              <th>Pos.</th>
-              <th className="left">{nameLabel}</th>
-              <th>{valueLabel}</th>
-              <th>Thru</th>
-              {extraHead}
-            </tr>
-          </thead>
-          {rows.map(row)}
-        </table>
-      </div>
-      {round && <p className="hint">Tap a player to see their scorecard.</p>}
     </section>
-  );
-}
-
-// One player's full card for a round, in the shared scorecard look: tee
-// line, Par / Stroke index, their scores (birdies circled, bogeys boxed,
-// handicap dots), Stableford points.
-function PlayerCard({ id, round, members, settings }) {
-  const { holes, course, players } = round;
-  const p = players[id];
-  const name = members.find((m) => m.id === id)?.name ?? '?';
-  if (!p) return null;
-  const stableford = settings.scoring === 'stableford';
-  const pts = holes.map((h, i) => (p.gross[i] == null ? null : holeStableford(settings, p.gross[i], p.strokes[i], h.par)));
-  const net = p.gross.map((g, i) => (g == null ? null : g - (p.strokes[i] ?? 0)));
-  const rows = [{ key: 'g', name: 'Score', values: p.gross, strokes: settings.net ? p.strokes : null }];
-  if (settings.net && !stableford) rows.push({ key: 'n', name: 'Net', values: net, kind: 'team' });
-  if (stableford) rows.push({ key: 's', name: 'Stableford pts', values: pts, kind: 'pts' });
-  return (
-    <div className="pc">
-      <p className="pc-tee">
-        <strong>{name}</strong> · {course.tee?.name} tee / Slope {course.tee?.slope} / Rating {course.tee?.rating} / {course.name} · playing {p.playing}
-      </p>
-      <ScoreTable holes={holes} marks info={[{ key: 'i', name: 'Stroke index', values: holes.map((h) => h.hcp) }]} rows={rows} />
-    </div>
   );
 }

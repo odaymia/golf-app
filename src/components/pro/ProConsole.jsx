@@ -74,7 +74,7 @@ export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onD
         <div className="pro-invite">
           <span>Invite code</span>
           <strong>{league.code}</strong>
-          <button onClick={copyLink}>{copied ? 'Link copied ✓' : 'Copy invite link'}</button>
+          <button onClick={copyLink}>{copied ? 'Link copied' : 'Copy invite link'}</button>
         </div>
         {data.offline && <p className="pro-note">Offline: showing the last copy.</p>}
       </aside>

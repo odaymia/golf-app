@@ -1,11 +1,9 @@
 import '../polyfills.js';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/fraunces/latin-600.css';
-import '@fontsource/montserrat/latin-500.css';
-import '@fontsource/montserrat/latin-600.css';
-import '@fontsource/montserrat/latin-700.css';
+import '../fonts.js';
 import '../styles.css';
+import '../scorecard.css';
 import './admin.css';
 import Admin from './Admin.jsx';
 

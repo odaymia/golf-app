@@ -1,20 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { listRounds, deleteRound } from '../lib/storage.js';
 import { pullMyRounds, removeSharedRound } from '../lib/casualRounds.js';
-import { GAME_INFO, formatIndex } from '../lib/roundSetup.js';
+import { GAME_INFO } from '../lib/roundSetup.js';
+import { activeCasualRounds, casualCard, leagueCard, orderCards } from '../lib/homeRound.js';
 import { JoinCode, LeagueDropdowns, useMyLeagues } from './LeaguesSection.jsx';
-import HomeLeagueCards from './HomeLeagueCards.jsx';
+import { ComingUp, InviteCards, useHomeStatus } from './HomeLeagueCards.jsx';
+import HomeHero, { OtherRounds } from './HomeHero.jsx';
 import Dropdown from './Dropdown.jsx';
 import RunningTabs from './RunningTabs.jsx';
+import { ActionButton, Icon, Logo, PageTitle, SectionHead } from './ui.jsx';
 
 const greeting = (h = new Date().getHours()) => (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
 
-// The first screen everyone sees: header, today's cards, the New round
-// hero, one "Your golf" card (tournaments, leagues, casual rounds as
-// dropdowns) and the invite code box.
-export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpenLeague, onCreateLeague, onTeeOff }) {
+// The first screen everyone sees: the round to play or continue, what's
+// coming up, then leagues, tournaments and past rounds.
+// fetchers: overrides for previews ({ fetchStatus, fetchLeague }).
+export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpenLeague, onCreateLeague, onOpenEvent, fetchers, leagues: givenLeagues }) {
   const [rounds, setRounds] = useState(null);
-  const leagues = useMyLeagues();
+  const myLeagues = useMyLeagues();
+  const leagues = givenLeagues ?? myLeagues;
+  const { status, loading, leagues: leagueData, reload } = useHomeStatus(userId, fetchers);
 
   useEffect(() => {
     listRounds()
@@ -25,6 +30,18 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
       .then((changed) => changed && listRounds().then(setRounds))
       .catch(() => {}); // no signal: the phone's copy is fine
   }, [userId]);
+
+  const cards = useMemo(() => {
+    const casual = activeCasualRounds(rounds).map((r) => {
+      try {
+        return casualCard(r, userId);
+      } catch {
+        return null; // a damaged round must not take the home screen down
+      }
+    });
+    return orderCards([...status.today.map((t) => leagueCard(t, leagueData[t.leagueId])), ...casual.filter(Boolean)]);
+  }, [rounds, status.today, leagueData, userId]);
+  const checking = loading && rounds === null;
 
   async function remove(r) {
     if (r.shared) {
@@ -44,37 +61,40 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
     setRounds(await listRounds());
   }
 
+  const openCard = (c) => (c.roundId ? onOpen(c.roundId, c.finished) : onOpenEvent(c.leagueId, c.eventId, c.finished ? 'results' : 'score'));
   const first = profile.name.trim().split(/\s+/)[0] || 'golfer';
+  const [top, ...others] = cards;
   return (
     <div className="screen home">
-      <header className="home-head">
-        <img className="home-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="Scribble Golf Club" />
-        <button className="home-me" onClick={onProfile} aria-label="Your profile">
-          <span className="home-me-text">
-            <strong>{profile.name}</strong>
-            <span>{profile.index == null ? 'Add your index' : `Index ${formatIndex(profile.index)}`}</span>
-          </span>
-          <span className="avatar">{profile.name.trim().charAt(0).toUpperCase()}</span>
+      <header className="hm-head">
+        <Logo />
+        <button className="hm-me" onClick={onProfile} aria-label="Your profile">
+          {profile.name.trim().charAt(0).toUpperCase()}
         </button>
       </header>
+      <PageTitle sub={`${greeting()}, ${first}.`}>Your golf</PageTitle>
 
-      <HomeLeagueCards userId={userId} onTeeOff={onTeeOff} onOpenLeague={onOpenLeague} />
+      {checking ? (
+        <div className="panel hm-hero hm-wait" aria-busy="true" aria-label="Checking for rounds" />
+      ) : (
+        <HomeHero card={top} item={status.today.find((t) => t.event.id === top?.eventId)} onOpen={openCard} onNew={onNew} />
+      )}
+      <OtherRounds cards={others} onOpen={openCard} />
+      {(top || checking) && (
+        <ActionButton tone="outline" className="hm-new" onClick={onNew}>
+          <Icon name="plus" /> New round
+        </ActionButton>
+      )}
 
-      <section className="home-hero">
-        <p className="home-hello">
-          {greeting()}, {first}
-        </p>
-        <h1>Play Now!</h1>
-        <button className="btn home-new" onClick={onNew}>
-          <span aria-hidden="true">＋</span> New round
-        </button>
-      </section>
+      <InviteCards invites={status.invites} reload={reload} onOpenLeague={onOpenLeague} />
+      <ComingUp upcoming={status.upcoming} asking={status.rounds} reload={reload} onOpen={(id, eventId) => onOpenEvent(id, eventId, 'results')} />
 
-      <section className="home-group" aria-label="Your golf">
+      <section aria-label="Your competitions">
+        <SectionHead>Your competitions</SectionHead>
         <LeagueDropdowns leagues={leagues} onOpen={onOpenLeague} onCreate={onCreateLeague} />
-        <Dropdown id="casual" title="Casual rounds" count={rounds === null ? null : rounds.length}>
+        <Dropdown id="casual" title="Casual rounds" value={rounds?.length ? 'View history' : null} count={rounds?.length === 0 ? 0 : null}>
           {rounds === null && <p className="hg-empty">Loading…</p>}
-          {rounds?.length === 0 && <p className="hg-empty">No rounds yet. Tap New round to tee it up.</p>}
+          {rounds?.length === 0 && <p className="hg-empty">No rounds yet. Start one and it will be kept here.</p>}
           {rounds?.map((r) => {
             const done = r.players.length ? r.course.holes.filter((_, h) => r.players.every((p) => r.scores[p.id]?.[h] != null)).length : 0;
             return (

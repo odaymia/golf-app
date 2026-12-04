@@ -38,6 +38,7 @@ struct LeaderboardAttributes: ActivityAttributes {
     var key: String
     var title: String
     var subtitle: String
+    var scoreLabel: String?
 }
 
 /// The app's web view, with our own plugins registered.
@@ -108,7 +109,8 @@ public class LiveLeaderboardPlugin: CAPPlugin, CAPBridgedPlugin {
         let attributes = LeaderboardAttributes(
             key: key,
             title: call.getString("title") ?? "Scribble Golf Club",
-            subtitle: call.getString("subtitle") ?? ""
+            subtitle: call.getString("subtitle") ?? "",
+            scoreLabel: call.getString("scoreLabel")
         )
         let content = ActivityContent(state: state, staleDate: nil)
         do {
@@ -222,7 +224,7 @@ enum LiveLeaderboardDemo {
                 LeaderboardAttributes.Row(pos: "4", name: "Dave K.", score: "+2", thru: "7", me: false, extra: "-$8"),
             ]
             let state = LeaderboardAttributes.ContentState(rows: rows, status: "Live", myPos: "T2", myScore: "E", myThru: "7")
-            let attributes = LeaderboardAttributes(key: "c:demo", title: "Steele Canyon", subtitle: "Casual round")
+            let attributes = LeaderboardAttributes(key: "c:demo", title: "Steele Canyon", subtitle: "Casual round", scoreLabel: "Gross")
             _ = try? Activity.request(attributes: attributes, content: ActivityContent(state: state, staleDate: nil), pushType: nil)
             return
         }
@@ -234,7 +236,7 @@ enum LiveLeaderboardDemo {
             LeaderboardAttributes.Row(pos: "T3", name: "Sam O.", score: "E", thru: "10", me: false),
         ]
         let state = LeaderboardAttributes.ContentState(rows: rows, status: "Live", myPos: "T3", myScore: "E", myThru: "12")
-        let attributes = LeaderboardAttributes(key: "demo", title: "Thanksgiving Cup", subtitle: "Round 1 · Steele Canyon")
+        let attributes = LeaderboardAttributes(key: "demo", title: "Scribble Classic", subtitle: "Round 1 · Steele Canyon", scoreLabel: "Net")
         _ = try? Activity.request(attributes: attributes, content: ActivityContent(state: state, staleDate: nil), pushType: nil)
     }
 }

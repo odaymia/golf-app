@@ -1,3 +1,4 @@
+import { Icon } from '../ui.jsx';
 import { useRef, useState } from 'react';
 import { likePost, unlikePost, deletePost, reportPost, blockUser, savePost, unsavePost } from '../../lib/social.js';
 import { countLabel, timeAgoLong } from '../../lib/socialFormat.js';
@@ -172,12 +173,12 @@ export default function PostCard({ post, meId, nav, onChanged, onDeleted }) {
 
       {post.locked && (
         <button className="post-locked" onClick={() => nav('user', { userId: post.userId })}>
-          <span className="lock-icon" aria-hidden="true">🔒</span>
+          <span className="lock-icon" aria-hidden="true"><Icon name="lock" size={30} /></span>
           <strong>For subscribers</strong>
           <span>Subscribe to {post.author.username ? `@${post.author.username}` : 'this instructor'} to see this post</span>
         </button>
       )}
-      {post.audience === 'subscribers' && !post.locked && <p className="subs-only-tag">🔒 Subscribers only</p>}
+      {post.audience === 'subscribers' && !post.locked && <p className="subs-only-tag">Subscribers only</p>}
       {post.media.length > 0 && (
         <div className="post-media">
           <div

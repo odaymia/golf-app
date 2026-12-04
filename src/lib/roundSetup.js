@@ -1,5 +1,5 @@
 // Pure helpers for building a round from the setup screen. No React here.
-import { dollarsToCents } from './games/money.js';
+import { dollarsToCents, formatMoney } from './games/money.js';
 import { defaultStablefordScoring, normalizeScoring } from './games/stableford.js';
 
 // A typical stroke-index layout: odd numbers on the front, even on the back.
@@ -82,34 +82,41 @@ export function matchupsFor(players, format, teams) {
 export const GAME_INFO = {
   nassau: {
     name: 'Nassau',
+    blurb: 'Front 9, back 9, and all 18.',
     rules:
       'Three matches: front 9, back 9, and all 18. Win more holes than the other side to win each one. A press is a new match that starts mid-nine; auto-press starts one whenever the latest match goes 2 down.',
   },
   skins: {
     name: 'Skins',
+    blurb: 'Lowest score on a hole, all alone, wins it.',
     rules:
       'Lowest score on a hole, all alone, wins the skin. If two or more tie for low, the skin carries to the next hole. Each skin is paid by every other player.',
   },
   match: {
     name: 'Match play',
+    blurb: 'Win the most holes.',
     rules: 'Win holes, not strokes. Whoever wins more holes wins the match.',
   },
   stroke: {
     name: 'Stroke play',
+    blurb: 'Lowest total score.',
     rules: 'Lowest total score wins. You collect from every player you beat; ties push.',
   },
   stableford: {
     name: 'Stableford',
+    blurb: 'Points on every hole. Most points wins.',
     rules:
       'Points for every hole instead of strokes: bogey 1, par 2, birdie 3, eagle 4 (or your own points). Most points wins. Play it every player for themselves or as 2 vs 2 teams.',
   },
   wolf: {
     name: 'Wolf',
+    blurb: 'Pick a partner each hole, or go it alone.',
     rules:
       'The wolf rotates each hole (player order). The wolf picks a partner after tee shots, or goes Lone Wolf (2× against all three) or Blind Wolf before anyone hits (3×). Low ball wins the hole.',
   },
   vegas: {
     name: 'Vegas',
+    blurb: 'Two-player team numbers, low score first.',
     rules:
       'Teams of two put their scores together, low first: a 4 and a 5 is 45. Lower number wins the difference in points. Make a birdie and the other team has to flip their number (45 becomes 54).',
   },
@@ -179,6 +186,58 @@ export function gameLimitText(type) {
   if (min === max) return `needs ${min} players`;
   if (max >= ANY) return `needs ${min}+ players`;
   return `${min}–${max} players`;
+}
+
+const money = (dollars) => formatMoney(dollarsToCents(dollars));
+
+// What a game is set to, in a line or two of plain words (round setup's
+// collapsed games and its review). Only says what applies to this group.
+export function gameSettingsText(type, s, playerCount) {
+  const teams = playerCount === 4 && s.format === 'teams';
+  const basis = s.net ? 'Net' : 'Gross';
+  const byPlace = `${money(s.stake)} entry · paid by place`;
+  switch (type) {
+    case 'nassau':
+      return [
+        `${basis} · ${teams ? '2 vs 2' : playerCount > 2 ? 'everyone vs everyone' : '1 vs 1'}`,
+        `${money(s.stake)} per match · ${Number(s.autoPress) ? `press when ${s.autoPress} down` : 'manual presses'}`,
+      ];
+    case 'match':
+      return [
+        `${basis} · ${teams ? '2 vs 2' : playerCount > 2 ? 'everyone vs everyone' : '1 vs 1'}`,
+        `${money(s.stake)} per match${teams && s.split?.length ? ` · ${s.split.length} stretches` : ''}`,
+      ];
+    case 'skins':
+      return [
+        `Lowest ${basis.toLowerCase()} score wins`,
+        [s.mode === 'pot' ? `${money(s.buyIn)} buy-in` : `${money(s.stake)} per skin`, s.carryover ? 'Ties carry over' : 'No carryovers', s.validate && 'Must validate'].filter(Boolean).join(' · '),
+      ];
+    case 'stroke':
+      return [`Lowest ${basis.toLowerCase()} total wins`, s.mode === 'places' ? byPlace : s.mode === 'perStroke' ? `${money(s.stake)} per stroke` : `${money(s.stake)} per player beaten`];
+    case 'stableford':
+      return [
+        `${basis} points · ${teams ? `2 vs 2, ${s.teamScore === 'aggregate' ? 'both balls count' : 'best ball'}` : 'every player'}`,
+        s.mode === 'places' && !teams ? byPlace : s.mode === 'perPoint' ? `${money(s.stake)} per point` : `${money(s.stake)} per player ${teams ? 'to the winning team' : 'beaten'}`,
+      ];
+    case 'wolf':
+      return [`${basis} · ${money(s.stake)} per hole`, `Lone wolf ${s.loneMult}× · blind wolf ${s.blindMult}×`];
+    case 'vegas':
+      return [`${basis} · 2 vs 2`, `${money(s.stake)} per point · ${s.birdieFlip ? 'birdie flips' : 'no birdie flip'}`];
+    default:
+      return [];
+  }
+}
+
+// Stakes that aren't a number (or are negative), in plain English.
+export function gameProblems(settings, playerCount) {
+  return Object.keys(GAME_INFO)
+    .filter((type) => settings[type]?.on && gameAvailable(type, playerCount))
+    .filter((type) => {
+      const s = settings[type];
+      const v = String(type === 'skins' && s.mode === 'pot' ? s.buyIn : s.stake).trim();
+      return v !== '' && !(Number(v) >= 0);
+    })
+    .map((type) => `${GAME_INFO[type].name}: the amount should be a number like 5 or 2.50.`);
 }
 
 // Payout by place: percent per place (1st, 2nd, 3rd...), default 50/30/20.

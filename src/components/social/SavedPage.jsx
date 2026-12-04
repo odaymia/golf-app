@@ -1,3 +1,4 @@
+import { Icon } from '../ui.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { createFolder, deleteFolder, getFolder, listFolderPosts, listFolders, listSaved, renameFolder } from '../../lib/social.js';
 import PostGrid from './PostGrid.jsx';
@@ -85,7 +86,7 @@ function FolderTile({ name, count, covers, onOpen }) {
         {covers.slice(0, 4).map((src, i) => (
           <img key={i} src={src} alt="" loading="lazy" />
         ))}
-        {covers.length === 0 && <span className="folder-empty">🔖</span>}
+        {covers.length === 0 && <span className="folder-empty"><Icon name="bookmark" size={30} /></span>}
       </span>
       <strong>{name}</strong>
       {count != null && <em>{count === 1 ? '1 post' : `${count} posts`}</em>}

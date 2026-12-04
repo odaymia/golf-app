@@ -154,7 +154,7 @@ Actions). A failing test blocks the deploy.
   often after the keyboard, so `position: fixed; bottom: 0` bars float
   mid-screen): `lib/viewportFix.js` (tested) measures where bottom: 0
   lands against `visualViewport` and sets `--vv-shift`; `.bottom-nav` and
-  `.keypad` add it as translateY. 0 everywhere else and while typing; held
+  `.dock` add it as translateY. 0 everywhere else and while typing; held
   still while the page bounces. `html, body { overscroll-behavior-y: none }`
   turns off the rubber-band past the top/bottom (it dragged the menu).
 - Crashes: `ErrorBoundary` (main.jsx) shows Reload / Go to home screen
@@ -235,7 +235,8 @@ src/
                     Setup (+ CourseSearch), Play (Score/Money/Card tabs), Settle,
                     League -> LeagueHome / LeagueEvent / LeagueBuilder,
                     TournamentBoard, MatchCard, useLiveRefresh,
-                    ScoreTable (+ MatchDetail), ScoreKeypad + useKeypad,
+                    ScoreTable (+ MatchDetail), ScoreEntryParts + useScorePad,
+                    PlayerScorecard, LeagueScore, RoundReview, ui.jsx,
                     PairingsEditor (+ TeeSheet, MyTeeTime),
                     controls.jsx (Switch, Toggle, Seg, OptionCards)
   components/instructor/  InstructorSetup (teach), InstructorCard (profile:
@@ -709,30 +710,16 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   tournament round's Enter scores (`League` `start`/`onPlace`). A
   remembered round that's gone falls back to the league page.
 - Score entry layout (no date line, tee time or team board; those are on
-  Results): green hole bar (‹ prev / Hole n, course name, par, stroke index,
-  tee / next ›), hole buttons (big rounded squares, 9 per row), then one row per player: name (playing
-  handicap), score box (stroke dots), this hole's Pts (Stableford) or net,
-  and the running total (points, or to par). Rows keep teammates together
+  Results): see "Look and feel" → Scoring. Rows keep teammates together
   (Ryder Cup: first side then second; else by side in their match, then
-  team), in paired order. Tapping a score box opens a
-  keypad fixed at the bottom (1–9, Clear, 0, ✕ to hide; Undo changes /
-  Save scores) and scrolls that row above it; the
-  active score box shows a cursor, a digit enters it and moves to the next
-  player (a 1 waits for 0–5 to make 10–15, with a hint above the keypad; the last player keeps the
-  cursor). With the keypad closed, Next hole / Review round shows. Undo changes puts the hole
-  back as it was when opened. Keypad Clear really blanks a box (sent as
-  blank, not refilled from the official card). **Clear hole n** (under the
-  rows when the hole has a score) wipes that hole for the group on every
-  phone via `clearHole` -> `clear_hole()`; other phones drop a number they
-  last sent once the server has none (Enter scores refreshes every 20 s).
-  Save scores sends now and, once everyone
-  has a score, goes to the next hole (last hole: the round review).
-- Leaderboards (round Results and stroke/Stableford `TournamentBoard`)
-  use `Leaderboard.jsx`: home club under each name (`homeCourses` in
-  social.js), tap a row (or Expand all) for `PlayerCard`: tee/slope/rating, par,
-  stroke index, score (circles/boxes, stroke dots), Stableford pts,
-  Out/In/Tot/Net. Multi-round boards add Today + R1..Rn; their cards show
-  the latest round with scores.
+  team), in paired order. **Clear hole n** (⋯ menu) wipes that hole for the
+  group on every phone via `clearHole` -> `clear_hole()`; other phones drop a
+  number they last sent once the server has none (Enter scores refreshes
+  every 20 s).
+- Leaderboards (round Results and stroke/Stableford `TournamentBoard`) use
+  `Leaderboard.jsx`: home club (`homeCourses` in social.js) or the team's
+  players under each name, plus each round's score on multi-round boards; tap
+  a row for `PlayerScorecard` (pick the round and, for a team, the player).
 - End of round review (`RoundReview` in LeagueEvent): after the last hole,
   "Review round" (or "Card" anytime) shows the group's full scorecard
   (birdies circled, bogeys boxed, Out/In, totals and to par, match results);
@@ -846,13 +833,13 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   `results`, `sideScores` and `running` (league/event.js and
   games/match.js) for it.
 - One score entry everywhere (league, tournament and casual `Play`):
-  `ScoreKeypad.jsx` (HoleBar, HoleDots, ScoreBox, Keypad) + `useKeypad.js`
-  (typing logic).
+  `ScoreEntryParts.jsx` (HoleHead, HoleStrip, ScoreLine, ScorePad) +
+  `useScorePad.js`.
 
 ## Social feed
 
-- Bottom tab bar (`BottomNav`): Golf (rounds/leagues/tournaments), Feed, +
-  (new post), Profile. Social screens live in `components/social/` under
+- Bottom tab bar (`BottomNav`): Golf (rounds/leagues/tournaments), Feed,
+  Profile; + (new post) is on Feed and Profile. Social screens live in `components/social/` under
   `Social.jsx`, which keeps its own back stack.
 - Layout (Instagram-like, our own icons/brand; styles in the "Social feed
   layout" block at the end of src/styles.css): the Feed has a slim pinned
@@ -1083,27 +1070,45 @@ slopes. Turning it back on would mean searching it in courseSearch.js.
 
 ## Look and feel
 
-Home screen (Home.jsx, first thing everyone sees): compact header (logo,
-your name/index + avatar), today's cards (HomeLeagueCards), a green hero
-card ("Good morning, Omar" / Play Now! / + New round),
-one "Your golf" card with Tournaments, Leagues and Casual rounds as
-dropdown rows (`Dropdown.jsx`: title and count, no icons; open/closed remembered on the
-phone; lists + "+ Create…" inside), then "Have an invite code?" (JoinCode
-in LeaguesSection.jsx, with `useMyLeagues` and `LeagueDropdowns`).
+Redesign (Dec 2026): a modern digital scorecard. Almost-white paper, pine
+text, confident sans headings, fine dividers, few cards, minimal shadows, and
+a handful of pen marks (circle, underline). No scenic banners, gradients or
+emojis; handwriting only in the logo (`public/logo.png`).
 
-Modern refresh (Nov 2026): the "Modern refresh" block at the end of
-src/styles.css layers on top of the vintage styles: pinned translucent top
-bars, borderless cards with soft shadows, flat rounded buttons, soft-fill
-inputs with a green focus ring, iOS-style segmented controls (white thumb),
-bottom sheets with a grab handle, sans-serif UI headings (Fraunces kept for
-display: hero, big numbers, money). Delete that block to go back.
-
-Vintage clubhouse style, inspired by classic golf brands and Augusta (no
-other brand's names or marks): aged cream paper (#f4eedf), logo green
-#065025 with deep green #033a1a, flag-yellow gold #d9b04a, a touch of azalea
-#b8466f, red for under par. Headlines in Fraunces (serif), labels and UI in
-Montserrat, both self-hosted via @fontsource (Latin only) so they work
-offline. The homepage centerpiece is a hand-operated-style leaderboard.
+- Tokens (top of src/styles.css): paper #F7F8F4, surface #FFFFFF, pine
+  #182E29 (text, main buttons), cobalt #355FEA (links, focus, selected),
+  citron #DDF49B (only on dark pine, plus the lock-screen "you" row), divider
+  #DFE5DE, secondary #5B6B65. Muted red only for negative money, always with
+  a minus sign. Color never carries meaning alone.
+- Type: Bricolage Grotesque for page titles and section heads, Manrope for
+  everything else (all numbers, tabular), self-hosted (`src/fonts.js`).
+- Shared pieces: `components/ui.jsx` (AppHeader, PageTitle, TextTabs,
+  ActionButton, MoreMenu, StatRow, TransferRow, Disclosure, SectionHead,
+  StateNote, LivePill, YouChip, Icon, PenCircle/PenLine) with styles in
+  `src/scorecard.css`, loaded after styles.css. Number and place wording in
+  `lib/display.js` (tested). Use these before writing new styles.
+- Bottom menu: Golf, Feed, Profile. New posts start from the + on Feed and
+  Profile; rounds from Golf.
+- Home: today's round on a pine panel (HomeHero, `lib/homeRound.js`, tested:
+  hole, score, position), New round, Coming up, Your competitions
+  (dropdowns), invite code.
+- New round: three steps (Course, Players, Games; `components/setup/`);
+  going back keeps everything.
+- Scores / Money / Card are three views of one round, casual
+  (`Play` + `Settle`) and league/tournament (`LeagueScore`, `FoursomeGames`,
+  `RoundReview`), under the same header and tabs.
+- Scoring: one hole, a row per player (gross box, net, round total) and
+  buttons 3-7 plus More (1-15, Clear). A score moves to the next player who
+  needs one (`useScorePad.js`, `lib/scorePad.js`, tested). The chip says
+  Saved only once the save worked (casual: IndexedDB; league: the server, or
+  "On this phone" offline, or "Not saved" + Try again when refused). Undo puts
+  the hole back as it was when opened.
+- Money order: status, your result, everyone's net, who pays whom, breakdown.
+  "Final settlement" only on a finished round; "Done" only closes the view.
+- Leaderboards are rows (`Leaderboard.jsx`); tapping one opens
+  `PlayerScorecard` over it (front/back nine, gross, net, subtotals of holes
+  played, handicap details), and Back returns to the same scroll spot.
+- The website homepage keeps its own styles (src/site/).
 
 ## Rules
 

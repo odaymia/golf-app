@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestRecap, rateCourse, myCourseRating, resolveCourseKey, courseCandidates } from '../lib/courseRatings.js';
 import { RATING_CATEGORIES, rateableKey } from '../lib/roundRecap.js';
+import { Disclosure } from './ui.jsx';
 import { aiRecapAllowed, setAiRecapAllowed, AI_RECAP_DISCLOSURE } from '../lib/aiConsent.js';
 
 // The AI round recap card. Asks once per phone before anything goes to the
@@ -11,7 +12,7 @@ import { aiRecapAllowed, setAiRecapAllowed, AI_RECAP_DISCLOSURE } from '../lib/a
 export function RoundRecap({ facts, recap, onRecap, opts }) {
   return (
     <section className="card recap-card">
-      <h3>🎙️ Round recap</h3>
+      <h3>Round recap</h3>
       <RecapBody facts={facts} recap={recap} onRecap={onRecap} opts={opts} auto />
     </section>
   );
@@ -24,9 +25,7 @@ export function PlayerRecaps({ facts, saved = {}, onSaved, optsFor = () => ({}) 
   const players = facts.players.filter((p) => p.holesPlayed > 0);
   if (players.length < 2) return null;
   return (
-    <section className="card recap-card player-recaps">
-      <h3>Your own recap</h3>
-      <p className="hint">Tap your name for a recap of just your round.</p>
+    <Disclosure title="Your own recap" sub="One player’s round at a time" className="player-recaps">
       <ul className="player-recap-list">
         {players.map((p) => (
           <li key={p.name}>
@@ -47,7 +46,7 @@ export function PlayerRecaps({ facts, saved = {}, onSaved, optsFor = () => ({}) 
           </li>
         ))}
       </ul>
-    </section>
+    </Disclosure>
   );
 }
 
@@ -243,7 +242,7 @@ export function RateCourse({ course, rated, onRated }) {
   if (status === 'done') {
     return (
       <section className="card rate-card">
-        <p className="share-status">Thanks for rating {courseName} ✓</p>
+        <p className="share-status">Thanks for rating {courseName}.</p>
         <button className="btn btn-ghost full" onClick={() => setStatus('idle')}>
           Change my rating
         </button>

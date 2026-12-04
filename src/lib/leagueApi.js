@@ -380,10 +380,14 @@ function withQueued(data) {
 // Save one member's card. Always lands in the queue first, then sends.
 // gross: the official card; mine (optional): this scorekeeper's own numbers,
 // kept separately so two scorekeepers can be compared.
-// Returns { sent: boolean }.
+// Returns { sent: boolean, refused?: message }: refused when the server said
+// no (round marked final, not your group), so the score is not saved.
+const refused = new Map(); // "event:member" -> why its last card was refused
 export async function saveScore(leagueId, eventId, memberId, gross, mine = null) {
   const q = queue();
-  q[`${eventId}:${memberId}`] = {
+  const key = `${eventId}:${memberId}`;
+  refused.delete(key);
+  q[key] = {
     league_id: leagueId,
     event_id: eventId,
     member_id: memberId,
@@ -394,7 +398,7 @@ export async function saveScore(leagueId, eventId, memberId, gross, mine = null)
   write(QUEUE, q);
   try {
     await flushScores();
-    return { sent: true };
+    return refused.has(key) ? { sent: false, refused: refused.get(key) } : { sent: true };
   } catch {
     return { sent: false };
   }
@@ -442,6 +446,7 @@ export async function flushScores() {
     } catch (e) {
       if (e.offline) throw e;
       console.warn('Score refused', e.message);
+      refused.set(`${r.event_id}:${r.member_id}`, e.message);
     }
     // Drop only this version; a newer edit made meanwhile stays queued.
     const now = queue();
@@ -470,7 +475,7 @@ if (typeof window !== 'undefined') {
 //   today:   rounds today they're in (Tee off)
 // Fails soft to nothing (offline, or supabase/invites.sql not run yet).
 export async function homeLeagueStatus(userId, today) {
-  const empty = { invites: [], rounds: [], today: [] };
+  const empty = { invites: [], rounds: [], today: [], upcoming: [] };
   if (!userId) return empty;
   try {
     let mine = await call(supabase.from('league_members').select('id, league_id, invite_status, role, plays').eq('user_id', userId))
@@ -501,6 +506,7 @@ export async function homeLeagueStatus(userId, today) {
     })();
     const todayRounds = [];
     const rounds = [];
+    const upcoming = [];
     for (const e of rows) {
       const m = memberIn(e.leagueId);
       if (!m || pendingLeagues.has(e.leagueId)) continue;
@@ -511,8 +517,10 @@ export async function homeLeagueStatus(userId, today) {
       } else if (e.date > today && e.date <= weekOut && inGroup(e, m.id) && e.rsvp?.[m.id] === undefined) {
         rounds.push({ leagueId: e.leagueId, leagueName: league.name, event: e, memberId: m.id });
       }
+      // Every future round I'm in (a round nobody's grouped in yet is everyone's).
+      if (e.date > today && (!grouped || inGroup(e, m.id))) upcoming.push({ leagueId: e.leagueId, leagueName: league.name, event: e, memberId: m.id });
     }
-    return { invites, rounds: rounds.slice(0, 3), today: todayRounds };
+    return { invites, rounds: rounds.slice(0, 3), today: todayRounds, upcoming };
   } catch {
     return empty;
   }

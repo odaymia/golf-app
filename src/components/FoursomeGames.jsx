@@ -3,8 +3,9 @@ import { computeFoursomeGames, groupKey, holeChoices, newSet, normalizeSet, sets
 import { loadEventGames, saveGroupGames } from '../lib/leagueApi.js';
 import { GAME_INFO } from '../lib/roundSetup.js';
 import GamePicker from './GamePicker.jsx';
-import MoneyView, { Payments, Totals } from './MoneyView.jsx';
+import { GameBreakdown, MyResult, Payments, Totals } from './MoneyView.jsx';
 import { gameTitle } from './gameSummary.js';
+import { ActionButton, PageTitle, SectionHead, StateNote } from './ui.jsx';
 import { AddToTab } from './RunningTabs.jsx';
 import { tabRows } from '../lib/tab.js';
 
@@ -18,7 +19,7 @@ const holesText = (s, n) => (s.from === 1 && s.to === n ? `All ${n} holes` : `Ho
 // players: my foursome [{ id, name, index }] in score-entry order; field:
 // everyone in the round (incl. my foursome); scores: { id: gross[] } for the
 // field; indexes / handicap: this round's.
-export default function FoursomeGames({ event, players, field = players, scores, indexes, handicap, meId, onBack }) {
+export default function FoursomeGames({ event, players, field = players, scores, indexes, handicap, meId }) {
   const n = event.course.holes.length;
   const myIds = useMemo(() => players.map((p) => p.id), [players]);
   const key = groupKey(myIds);
@@ -27,7 +28,6 @@ export default function FoursomeGames({ event, players, field = players, scores,
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // a set being added or changed
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(null);
 
   useEffect(() => {
     let live = true;
@@ -84,28 +84,48 @@ export default function FoursomeGames({ event, players, field = players, scores,
     );
   }
 
-  return (
-    <section className="foursome-games">
-      <div className="fg-head">
-        <button className="btn btn-ghost" onClick={onBack}>
-          ‹ Scores
-        </button>
-        <h3>Side games</h3>
-        <span />
-      </div>
-      <p className="hint">
-        Games on any holes you like, with anyone playing this round, played off everyone’s scores. They don’t change the
-        leaderboard. Scribble never holds or moves money.
-      </p>
-      {error && <div className="card warn-box">{error}</div>}
-      {sets === null && <p className="muted center">Loading…</p>}
+  const me = inMoney.find((p) => p.userId && p.userId === meId);
+  const several = result.sets.length > 1;
+  const left = result.sets.filter((x) => !x.computed.finished).length;
 
+  return (
+    <section className="money">
+      {error && (
+        <div className="card warn-box" role="alert">
+          {error}
+        </div>
+      )}
+      {sets === null && <StateNote kind="loading" title="Loading side games…" />}
       {result.sets.length > 0 && (
-        <section className="card settle-card">
-          <h3>{allDone ? 'Who pays who' : 'If it ended now'}</h3>
-          <Payments players={inMoney} payments={result.payments} />
+        <>
+          <PageTitle
+            sub={
+              <>
+                {allDone ? 'Side games complete' : `In progress · ${left} of ${result.sets.length} set${result.sets.length === 1 ? '' : 's'} still being played`}
+                <br />
+                {event.course.name}
+              </>
+            }
+          >
+            {allDone ? 'Settle up' : 'Money so far'}
+          </PageTitle>
+          {me && (
+            <MyResult
+              name={me.name}
+              cents={result.totals[me.id]}
+              final={allDone}
+              parts={result.sets.flatMap((x) =>
+                x.set.players.includes(me.id)
+                  ? x.computed.games.map((g) => ({ label: `${gameTitle(g.game)}${several ? ` (${x.set.from}–${x.set.to})` : ''}`, cents: g.balances[me.id] }))
+                  : [],
+              )}
+            />
+          )}
           <Totals players={inMoney} totals={result.totals} />
-        </section>
+          <SectionHead sub={allDone ? 'Final settlement' : 'If the round stopped now'}>Who pays whom</SectionHead>
+          <Payments players={inMoney} payments={result.payments} />
+          <p className="hint">Fewest payments to square everyone up. Scribble never holds or moves money.</p>
+        </>
       )}
       {/* Running tab: each set goes on once (sets can be shared by two foursomes). */}
       {allDone && (
@@ -126,49 +146,43 @@ export default function FoursomeGames({ event, players, field = players, scores,
         const sameAsUs = names.length === players.length && players.every((p) => set.players.includes(p.id));
         const games = Object.keys(GAME_INFO).filter((t) => set.settings[t]?.on);
         return (
-          <section key={set.id} className="card fg-set">
-            <div className="fg-set-head">
-              <div>
-                <strong>{holesText(set, n)}</strong>
-                <span className="muted small">
-                  {' '}
-                  · {ran ? ran.computed.games.map((g) => gameTitle(g.game)).join(', ') : games.map((t) => GAME_INFO[t].name).join(', ') || 'No games on'}
-                </span>
-                {!sameAsUs && <p className="muted small fg-who">{names.join(', ')}</p>}
-                {!own && (
-                  <p className="muted small fg-who">
-                    Set up by {owner.split(',').map(nameOf).map((x) => x.split(' ')[0]).join(', ')}
-                  </p>
-                )}
-              </div>
-              {own && (
-                <button className="btn btn-ghost btn-small" onClick={() => setEditing(structuredClone(set))}>
-                  Edit
-                </button>
-              )}
-            </div>
-            {ran && (
-              <>
-                <button className="link small-link" onClick={() => setOpen(open === set.id ? null : set.id)}>
-                  {open === set.id ? 'Hide details' : `Details · thru ${ran.computed.holesComplete} of ${set.to - set.from + 1}`}
-                </button>
-                {open === set.id && <MoneyView round={ran.round} computed={ran.computed} />}
-              </>
+          <section key={set.id}>
+            <SectionHead
+              sub={[
+                ran && `${ran.computed.holesComplete} of ${set.to - set.from + 1} holes scored`,
+                !sameAsUs && names.join(', '),
+                !own && `set up by ${owner.split(',').map(nameOf).map((x) => x.split(' ')[0]).join(', ')}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              action={
+                own && (
+                  <button className="text-btn" onClick={() => setEditing(structuredClone(set))} aria-label={`Edit side games on ${holesText(set, n).toLowerCase()}`}>
+                    Edit
+                  </button>
+                )
+              }
+            >
+              {visible.length > 1 || set.from !== 1 || set.to !== n ? holesText(set, n) : 'Game breakdown'}
+            </SectionHead>
+            {ran ? (
+              <GameBreakdown round={ran.round} computed={ran.computed} meId={me && set.players.includes(me.id) ? me.id : null} />
+            ) : (
+              <p className="hint">{games.map((t) => GAME_INFO[t].name).join(', ') || 'No games on'}</p>
             )}
           </section>
         );
       })}
 
-      {sets !== null && (
-        <button className="btn btn-primary btn-xl" onClick={() => setEditing(newSet(players, n))}>
-          + Add side games
-        </button>
-      )}
       {visible.length === 0 && sets !== null && (
-        <p className="hint center">
-          Mix it up: skins on the back nine with the group behind you, a Nassau on all 18, Wolf on the holes after the
-          scramble. Each set of games can cover different holes and players.
-        </p>
+        <PageTitle sub="Skins on the back nine, a Nassau on all 18, Wolf after the scramble: each set of games can cover different holes and players. They’re played off everyone’s scores and don’t change the leaderboard.">
+          Side games
+        </PageTitle>
+      )}
+      {sets !== null && (
+        <ActionButton tone={visible.length ? 'outline' : 'pine'} onClick={() => setEditing(newSet(players, n))}>
+          {visible.length ? 'Add more side games' : 'Add side games'}
+        </ActionButton>
       )}
     </section>
   );
@@ -189,13 +203,15 @@ function SetEditor({ event, players, others = [], set: initial, busy, error, onC
   const anyOn = Object.keys(GAME_INFO).some((t) => set.settings[t]?.on);
   return (
     <section className="foursome-games">
-      <div className="fg-head">
-        <button className="btn btn-ghost" onClick={onCancel}>
-          ‹ Back
-        </button>
-        <h3>Side games</h3>
-        <span />
-      </div>
+      <SectionHead
+        action={
+          <button className="text-btn" onClick={onCancel}>
+            Cancel
+          </button>
+        }
+      >
+        {onDelete ? 'Edit side games' : 'New side games'}
+      </SectionHead>
 
       <section className="card">
         <h3>Which holes?</h3>
@@ -267,9 +283,9 @@ function SetEditor({ event, players, others = [], set: initial, busy, error, onC
       <GamePicker settings={set.settings} setSettings={setSettings} players={inPlayers} holeCount={count} allowSplit={false} />
 
       {error && <div className="card error-box">{error}</div>}
-      <button className="btn btn-primary btn-xl" disabled={busy || inPlayers.length < 2 || !anyOn} onClick={() => onSave(set)}>
+      <ActionButton disabled={busy || inPlayers.length < 2 || !anyOn} onClick={() => onSave(set)}>
         {busy ? 'Saving…' : !anyOn ? 'Turn on a game' : 'Save side games'}
-      </button>
+      </ActionButton>
       {onDelete && (
         <button className="btn btn-ghost full" disabled={busy} onClick={() => confirm('Remove these side games?') && onDelete()}>
           Remove these side games

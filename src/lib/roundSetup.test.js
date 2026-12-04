@@ -12,6 +12,8 @@ import {
   usesTeams,
   gameAvailable,
   gameLimitText,
+  gameProblems,
+  gameSettingsText,
   MAX_PLAYERS,
 } from './roundSetup.js';
 import { computeRound } from './games/round.js';
@@ -170,5 +172,24 @@ describe('buildGames', () => {
     expect(r.games).toHaveLength(7);
     expect(r.payments).toEqual([]);
     expect(r.holesComplete).toBe(0);
+  });
+});
+
+describe('plain-word game settings', () => {
+  it('says what applies to the group', () => {
+    const s = defaultSettings();
+    expect(gameSettingsText('nassau', s.nassau, 4)).toEqual(['Net · 2 vs 2', '$5 per match · press when 2 down']);
+    expect(gameSettingsText('nassau', { ...s.nassau, format: 'each', autoPress: 0 }, 4)).toEqual(['Net · everyone vs everyone', '$5 per match · manual presses']);
+    expect(gameSettingsText('skins', s.skins, 4)).toEqual(['Lowest net score wins', '$1 per skin · Ties carry over']);
+    expect(gameSettingsText('skins', { ...s.skins, mode: 'pot', net: false, carryover: false, validate: true }, 6)).toEqual(['Lowest gross score wins', '$10 buy-in · No carryovers · Must validate']);
+    expect(gameSettingsText('stroke', { ...s.stroke, mode: 'places', stake: 20 }, 5)[1]).toBe('$20 entry · paid by place');
+  });
+  it('catches amounts that are not numbers, only for games being played', () => {
+    const s = defaultSettings();
+    s.nassau = { ...s.nassau, on: true, stake: '5x' };
+    s.wolf = { ...s.wolf, on: true, stake: 'abc' };
+    expect(gameProblems(s, 3)).toEqual(['Nassau: the amount should be a number like 5 or 2.50.']);
+    s.nassau.stake = '2.50';
+    expect(gameProblems(s, 3)).toEqual([]);
   });
 });

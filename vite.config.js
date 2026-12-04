@@ -37,8 +37,8 @@ export default defineConfig(({ mode }) => {
         name: 'Scribble Golf Club',
         short_name: 'Scribble',
         description: 'Score your round and settle up your side games.',
-        theme_color: '#065025',
-        background_color: '#f6f7f2',
+        theme_color: '#f7f8f4',
+        background_color: '#f7f8f4',
         display: 'standalone',
         orientation: 'portrait',
         // The home-screen icon opens the app, not the website.

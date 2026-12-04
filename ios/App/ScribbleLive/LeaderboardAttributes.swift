@@ -33,4 +33,5 @@ struct LeaderboardAttributes: ActivityAttributes {
     var key: String
     var title: String       // "Thanksgiving Cup"
     var subtitle: String    // "Round 1 · Steele Canyon"
+    var scoreLabel: String? // the score column: "Net", "Gross", "Pts", "Match"
 }

@@ -2,15 +2,12 @@ import './polyfills.js'; // first: fallbacks for older phones
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
-import '@fontsource/fraunces/latin-600.css';
-import '@fontsource/fraunces/latin-500-italic.css';
-import '@fontsource/montserrat/latin-500.css';
-import '@fontsource/montserrat/latin-600.css';
-import '@fontsource/montserrat/latin-700.css';
+import './fonts.js';
 import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { installViewportFix } from './lib/viewportFix.js';
 import './styles.css';
+import './scorecard.css';
 
 // A home-screen app on iPhone is usually resumed, not relaunched, so it would
 // keep running an old version. Check for a new one whenever it comes back to

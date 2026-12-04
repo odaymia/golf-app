@@ -147,6 +147,14 @@ export function normalizeSettings(s) {
   return out;
 }
 
+// The one line under a league's name: "Net Stableford · Season points".
+export function shortFormat(s) {
+  if (s.unit === 'ryder') return `${s.sides[0]} vs ${s.sides[1]} · ${s.net ? 'net' : 'gross'} match play`;
+  const how = `${s.net ? 'Net' : 'Gross'} ${s.scoring === 'stableford' ? 'Stableford' : SCORING[s.scoring].label.toLowerCase()}`;
+  const teams = s.unit === 'teams' ? `${s.teamSize}-player teams` : null;
+  return [how, teams, s.kind === 'tournament' ? null : s.season === 'points' ? 'Season points' : SEASONS[s.season].label].filter(Boolean).join(' · ');
+}
+
 export function describeLeague(s) {
   const who =
     s.unit === 'ryder' ? `Ryder Cup: ${s.sides[0]} vs ${s.sides[1]}` : s.unit === 'teams' ? `${s.teamSize}-player teams` : 'Single players';

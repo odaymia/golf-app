@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { joinLeague, listMyLeagues } from '../lib/leagueApi.js';
 import { describeLeague, leagueSettings } from '../lib/league/format.js';
 import Dropdown from './Dropdown.jsx';
+import { Icon } from './ui.jsx';
 
 // My leagues and tournaments (null while loading), with their settings.
 export function useMyLeagues() {
@@ -14,7 +15,7 @@ export function useMyLeagues() {
   return leagues;
 }
 
-// Tournaments and Leagues rows for the home screen's "Your golf" card.
+// Tournaments and Leagues rows for the home screen.
 export function LeagueDropdowns({ leagues, onOpen, onCreate }) {
   const tournaments = (leagues ?? []).filter((l) => l.s.kind === 'tournament');
   const regular = (leagues ?? []).filter((l) => l.s.kind !== 'tournament');
@@ -32,9 +33,7 @@ export function LeagueDropdowns({ leagues, onOpen, onCreate }) {
             </strong>
             <span>{describeLeague(l.s)}</span>
           </span>
-          <span className="hg-go" aria-hidden="true">
-            ›
-          </span>
+          <Icon name="next" size={18} />
         </button>
       ))}
     </>
@@ -60,6 +59,7 @@ export function LeagueDropdowns({ leagues, onOpen, onCreate }) {
 // Join a league or tournament with its code: your reserved spot if you're
 // playing, otherwise you follow along (supabase/join_code.sql).
 export function JoinCode({ profile, onOpen }) {
+  const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState('');
@@ -77,11 +77,18 @@ export function JoinCode({ profile, onOpen }) {
     }
   }
 
+  if (!open)
+    return (
+      <button className="hm-join" onClick={() => setOpen(true)}>
+        <Icon name="ticket" size={28} /> <span>Join with a code</span>
+      </button>
+    );
   return (
     <section className="home-join">
-      <p>Have an invite code?</p>
+      <p>Enter the 6-character code for the league or tournament.</p>
       <form className="join-row" onSubmit={join}>
         <input
+          autoFocus
           value={code}
           placeholder="ABC123"
           autoCapitalize="characters"

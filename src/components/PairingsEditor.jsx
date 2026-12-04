@@ -276,7 +276,7 @@ export function TeeSheet({ event, members, meId }) {
   const sheet = normalizeTeeSheet(event.teeSheet);
   const name = (id) => members.find((m) => m.id === id)?.name ?? '?';
   return (
-    <section className="card">
+    <section className="card plain">
       <h3>{sheet.mode === 'shotgun' ? `Shotgun start · ${formatTime(sheet.start)}` : 'Tee times'}</h3>
       <ul className="lines tee-lines">
         {rows.map((r) => (

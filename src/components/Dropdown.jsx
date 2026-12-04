@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Icon } from './ui.jsx';
 
 // A row that opens and closes from its heading (home screen "Your golf"
-// card). Remembers open/closed on this phone per `id`; shows a count.
-export default function Dropdown({ id, title, icon = null, count = null, defaultOpen = false, children }) {
+// competitions). Remembers open/closed on this phone per `id`; shows a count
+// or a few words (value).
+export default function Dropdown({ id, title, value = null, count = null, defaultOpen = false, children }) {
   const key = `scribble:open:${id}`;
   const [open, setOpen] = useState(() => {
     try {
@@ -24,16 +26,10 @@ export default function Dropdown({ id, title, icon = null, count = null, default
   return (
     <div className={`dropdown ${open ? 'open' : ''}`}>
       <button className="dropdown-head" onClick={toggle} aria-expanded={open}>
-        {icon && (
-          <span className="dropdown-icon" aria-hidden="true">
-            {icon}
-          </span>
-        )}
         <span className="dropdown-title">{title}</span>
         {count != null && <span className="dropdown-count">{count}</span>}
-        <span className="dropdown-chev" aria-hidden="true">
-          ›
-        </span>
+        {value && !open && <span className="dropdown-value">{value}</span>}
+        <Icon name="next" />
       </button>
       {open && <div className="dropdown-body">{children}</div>}
     </div>

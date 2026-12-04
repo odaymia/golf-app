@@ -1,3 +1,4 @@
+import { Icon } from '../ui.jsx';
 import { useEffect, useState } from 'react';
 import { signOut } from '../../lib/account.js';
 import { DEFAULT_PRIVACY, getPrivacy, savePrivacy } from '../../lib/social.js';
@@ -8,7 +9,7 @@ import { aiRecapAllowed, setAiRecapAllowed } from '../../lib/aiConsent.js';
 import BillingSettings from './BillingSettings.jsx';
 import { plansLive } from '../../lib/plans.js';
 
-// The settings menu (☰ on your profile): sections of rows like other social
+// The settings menu (on your profile): sections of rows like other social
 // apps; each row opens its own page.
 export default function Settings({ user, profile, onSaved, onBack, onOpenSocial }) {
   const [page, setPage] = useState('menu');
@@ -96,23 +97,22 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
       </div>
 
       <Group title="How others see you">
-        <Row icon="🔒" label="Account privacy" value={privacy ? (privacy.isPrivate ? 'Private' : 'Public') : ''} onClick={() => setPage('privacy')} />
-        <Row icon="💬" label="Messages" value={privacy ? label[privacy.allowMessages] : ''} onClick={() => setPage('messages')} />
-        <Row icon="🗨️" label="Comments" value={privacy ? label[privacy.allowComments] : ''} onClick={() => setPage('comments')} />
-        <Row icon="⛳" label="Handicap index" value={privacy ? (privacy.shareHandicap ? 'Shared' : 'Hidden') : ''} onClick={() => setPage('handicap')} />
-        <Row icon="♡" label="Likes" value={privacy ? (privacy.hideLikeCounts ? 'Counts hidden' : 'Counts shown') : ''} onClick={() => setPage('likes')} />
-        <Row icon="⛔" label="Blocked accounts" onClick={() => setPage('blocked')} />
+        <Row label="Account privacy" value={privacy ? (privacy.isPrivate ? 'Private' : 'Public') : ''} onClick={() => setPage('privacy')} />
+        <Row label="Messages" value={privacy ? label[privacy.allowMessages] : ''} onClick={() => setPage('messages')} />
+        <Row label="Comments" value={privacy ? label[privacy.allowComments] : ''} onClick={() => setPage('comments')} />
+        <Row label="Handicap index" value={privacy ? (privacy.shareHandicap ? 'Shared' : 'Hidden') : ''} onClick={() => setPage('handicap')} />
+        <Row label="Likes" value={privacy ? (privacy.hideLikeCounts ? 'Counts hidden' : 'Counts shown') : ''} onClick={() => setPage('likes')} />
+        <Row label="Blocked accounts" onClick={() => setPage('blocked')} />
       </Group>
 
       <Group title="Notifications">
-        <Row icon="🔔" label="Notifications" value={privacy ? notifySummary(privacy.notify) : ''} onClick={() => setPage('notifications')} />
+        <Row label="Notifications" value={privacy ? notifySummary(privacy.notify) : ''} onClick={() => setPage('notifications')} />
       </Group>
 
       <Group title="Golf">
-        <Row icon="⛳" label="Golf profile" value="Name, handicap, home course" onClick={() => setPage('golf')} />
-        <Row icon="👥" label="My players" value="People you play with" onClick={() => setPage('players')} />
+        <Row label="Golf profile" value="Name, handicap, home course" onClick={() => setPage('golf')} />
+        <Row label="My players" value="People you play with" onClick={() => setPage('players')} />
         <Row
-          icon="🎙️"
           label="AI round recaps"
           value={aiOk ? 'Allowed' : 'Ask first'}
           onClick={() => {
@@ -124,13 +124,12 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
             } else setNote('After your next round, the recap card asks before anything is sent to the AI.');
           }}
         />
-        {plansLive() && <Row icon="💳" label="Plan & billing" value="Club plan, receipts" onClick={() => setPage('billing')} />}
+        {plansLive() && <Row label="Plan & billing" value="Club plan, receipts" onClick={() => setPage('billing')} />}
       </Group>
 
       <Group title="Your activity">
-        <Row icon="🔖" label="Saved" onClick={() => onOpenSocial('saved')} />
+        <Row label="Saved" onClick={() => onOpenSocial('saved')} />
         <Row
-          icon="🕘"
           label="Clear search history"
           onClick={() => {
             if (!confirm('Clear your search history?')) return;
@@ -141,15 +140,15 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
       </Group>
 
       <Group title="Support and about">
-        <Row icon="✉️" label="Report a problem" href="mailto:support@scribblegolfclub.com?subject=Problem%20in%20Scribble%20Golf%20Club" />
-        <Row icon="📄" label="Terms of use" href="https://scribblegolfclub.com/terms/" />
-        <Row icon="🛡️" label="Privacy policy" href="https://scribblegolfclub.com/privacy/" />
+        <Row label="Report a problem" href="mailto:support@scribblegolfclub.com?subject=Problem%20in%20Scribble%20Golf%20Club" />
+        <Row label="Terms of use" href="https://scribblegolfclub.com/terms/" />
+        <Row label="Privacy policy" href="https://scribblegolfclub.com/privacy/" />
       </Group>
 
       <Group title="Account">
         <p className="settings-signed-in muted small">Signed in as {user.email}</p>
-        <Row icon="↪" label="Sign out" onClick={() => confirm('Sign out of Scribble Golf Club?') && signOut()} />
-        <Row icon="🗑" label="Delete account" danger onClick={() => setPage('delete')} />
+        <Row label="Sign out" onClick={() => confirm('Sign out of Scribble Golf Club?') && signOut()} />
+        <Row label="Delete account" danger onClick={() => setPage('delete')} />
       </Group>
       {note && <p className="share-status">{note}</p>}
       <p className="muted small center settings-version">Scribble Golf Club</p>
@@ -171,17 +170,12 @@ function Group({ title, children }) {
   );
 }
 
-function Row({ icon, label, value, onClick, href, danger }) {
+function Row({ label, value, onClick, href, danger }) {
   const inner = (
     <>
-      <span className="settings-icon" aria-hidden="true">
-        {icon}
-      </span>
       <span className="settings-label">{label}</span>
       {value && <span className="settings-value">{value}</span>}
-      <span className="settings-chev" aria-hidden="true">
-        ›
-      </span>
+      <Icon name="next" size={18} className="settings-chev" />
     </>
   );
   return href ? (

@@ -4,7 +4,9 @@ import CoursePicker from './CoursePicker.jsx';
 import AddMembers from './AddMembers.jsx';
 import { myTeeTime } from '../lib/league/pairings.js';
 import { roundToPlay } from '../lib/league/groups.js';
-import { describeLeague } from '../lib/league/format.js';
+import { shortFormat } from '../lib/league/format.js';
+import { orderEvents } from '../lib/league/season.js';
+import { placeText, pointsText, shortDate } from '../lib/display.js';
 import { useLeagueComputed } from './useLeagueComputed.js';
 import { leagueInviteText } from '../lib/appLinks.js';
 import { addMember, addToField, createEvent, inviteLink, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
@@ -16,11 +18,8 @@ import { courseProblems, formatIndex, parseIndex } from '../lib/roundSetup.js';
 import { Seg } from './controls.jsx';
 import FollowButton, { useFollowStates } from './FollowButton.jsx';
 import TournamentBoard from './TournamentBoard.jsx';
-import { PayoutsBoard, SavedPayoutsEditor } from './Payouts.jsx';
-
-const fmtPts = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ''));
-const fmtDate = (d) =>
-  d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+import { PayoutsRow } from './Payouts.jsx';
+import { ActionButton, AppHeader, Icon, LivePill, MoreMenu, PageTitle, SectionHead, StateNote, TextTabs, YouChip } from './ui.jsx';
 
 export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat, onBack }) {
   const computed = useLeagueComputed(data);
@@ -38,6 +37,13 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
   const playTee = playRound ? (myTeeTime(playRound, me?.id)?.label ?? null) : null;
 
   const viewer = me?.role === 'viewer';
+  const { settings } = computed;
+  const tournament = settings.kind === 'tournament';
+  const planned = Math.max(settings.rounds ?? 1, events.length);
+  // The next round to point at: mine to play, else the next one scheduled.
+  const nextRound = playRound ?? orderEvents(events).find((e) => e.status !== 'final' && (e.date ?? '') >= today) ?? null;
+  const live = events.some((e) => e.status !== 'final' && Object.values(computed.results[e.id]?.players ?? {}).some((p) => p.thru > 0));
+  const started = playRound && me && (computed.results[playRound.id]?.players[me.id]?.thru ?? 0) > 0;
   // One link for everyone: players get their spot, anyone else follows along.
   async function share() {
     const text = leagueInviteText(league.name, league.code, inviteLink(league.code));
@@ -51,135 +57,151 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
       // share sheet dismissed
     }
   }
+  const [copied, setCopied] = useState(false);
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(league.code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard blocked; the code is on screen
+    }
+  };
+  const leave = async () => {
+    if (!confirm(`Stop watching ${league.name}?`)) return;
+    await stopWatching(league.id).catch(() => {});
+    onBack();
+  };
+  const dock = tournament && playRound && tab === 'standings';
 
   return (
-    <div className="screen">
-      <div className="topbar">
-        <button className="btn btn-ghost" onClick={onBack}>
-          ‹ Home
-        </button>
-        <h1>{league.name}</h1>
-        {isAdmin ? (
-          <button className="btn btn-ghost" onClick={onEditFormat}>
-            Format
-          </button>
-        ) : (
-          <span />
-        )}
-      </div>
-      <p className="muted center">{describeLeague(computed.settings)}</p>
+    <div className={`screen lh ${dock ? 'has-dock' : ''}`}>
+      <AppHeader
+        layout="split"
+        back={{ label: 'Golf', onClick: onBack }}
+        action={
+          <>
+            {!tournament && !viewer && (
+              <button className="text-btn" onClick={share}>
+                Invite
+              </button>
+            )}
+            {(tournament || viewer || isAdmin) && (
+              <MoreMenu
+                label={`${tournament ? 'Tournament' : 'League'} options`}
+                items={[
+                  (tournament || viewer) && { label: viewer ? 'Share' : 'Invite players', onClick: share },
+                  isAdmin && { label: 'Edit format and settings', onClick: onEditFormat },
+                  viewer && { label: 'Stop watching', danger: true, onClick: leave },
+                ]}
+              />
+            )}
+          </>
+        }
+      />
+      <PageTitle
+        aside={tournament && live ? <LivePill /> : null}
+        sub={[tournament && (playRound ?? nextRound) && `${(playRound ?? nextRound).name}${planned > 1 ? ` of ${planned}` : ''}`, shortFormat(settings)].filter(Boolean).join(' · ')}
+      >
+        {league.name}
+      </PageTitle>
       {data.offline && <div className="card warn-box">No connection: showing the last copy on this phone.</div>}
       {data.pending > 0 && (
-        <div className="card warn-box">{data.pending} score card(s) saved on this phone, waiting for signal to send.</div>
-      )}
-
-      {playRound && (
-        <button className="card play-now" onClick={() => onOpenEvent(playRound.id, 'score')}>
-          <span className="play-now-icon" aria-hidden="true">
-            ▶
-          </span>
-          <span className="play-now-text">
-            <strong>Play {playRound.name}</strong>
-            <span>
-              {[playRound.date === today ? 'Today' : fmtDate(playRound.date), playRound.course?.name, playTee].filter(Boolean).join(' · ')}
-            </span>
-          </span>
-          <span className="play-now-go" aria-hidden="true">
-            ›
-          </span>
-        </button>
-      )}
-
-      {viewer ? (
-        <div className="card watching">
-          <p>
-            👀 <strong>You’re following along.</strong> Scores and standings update live as the players enter them. Playing
-            in this? Ask the organizer to add you to the field.
-          </p>
-          <div className="watching-actions">
-            <button className="btn btn-ghost outline" onClick={() => share()}>
-              Share
-            </button>
-            <button
-              className="btn btn-ghost"
-              onClick={async () => {
-                if (!confirm(`Stop watching ${league.name}?`)) return;
-                await stopWatching(league.id).catch(() => {});
-                onBack();
-              }}
-            >
-              Stop watching
-            </button>
-          </div>
+        <div className="card warn-box">
+          {data.pending} score card{data.pending === 1 ? '' : 's'} saved on this phone, waiting for signal to send.
         </div>
-      ) : (
-        <div className="card invite">
+      )}
+      {viewer && (
+        <p className="watch-note">
+          <strong>You’re following along.</strong> Playing in this? Ask the organizer to add you to the field.
+        </p>
+      )}
+
+      {nextRound && (!tournament || !playRound) && (
+        <section className="panel on-pine next-round">
           <div>
-            <span className="muted">Invite code</span>
-            <strong className="code">{league.code}</strong>
+            <p className="eyebrow">
+              {nextRound.name} · {nextRound.date === today ? 'Today' : shortDate(nextRound.date)}
+            </p>
+            <h2>{nextRound.course?.name}</h2>
+            {playTee && !started && <span>Your tee time: {playTee}</span>}
           </div>
-          <button className="btn btn-primary" onClick={() => share()}>
-            Invite
+          <button className="btn citron-btn" onClick={() => onOpenEvent(nextRound.id, playRound ? 'score' : 'results')}>
+            {started ? 'Back to round' : 'Open round'}
           </button>
-        </div>
+        </section>
       )}
 
-      {isAdmin && <PlanCard data={data} reload={reload} />}
-
-      <div className="tabs wide-tabs" role="tablist">
-        {[
+      <TextTabs
+        label={tournament ? 'Tournament' : 'League'}
+        tabs={[
           ...(ryderSetup ? [['setup', 'Set up']] : []),
-          ['standings', computed.settings.kind === 'tournament' ? 'Leaderboard' : 'Standings'],
+          ['standings', tournament ? (ryderSetup ? 'Board' : 'Leaderboard') : 'Standings'],
           ['rounds', 'Rounds'],
-          ['members', computed.settings.kind === 'tournament' ? 'Players' : 'Members'],
-        ].map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-            {label}
-          </button>
-        ))}
-      </div>
+          ['members', tournament ? 'Players' : 'Members'],
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
-      {tab === 'setup' && ryderSetup && (
-        <RyderSetup data={data} computed={computed} me={me} reload={reload} onOpenEvent={onOpenEvent} />
-      )}
+      {tab === 'setup' && ryderSetup && <RyderSetup data={data} computed={computed} me={me} reload={reload} onOpenEvent={onOpenEvent} />}
       {tab === 'standings' &&
-        (computed.settings.kind === 'tournament' ? (
+        (tournament ? (
           <TournamentBoard computed={computed} data={data} reload={reload} onOpenEvent={onOpenEvent} isAdmin={isAdmin} meId={me?.id} />
         ) : (
           <>
-            {computed.settings.scoring !== 'match' && isAdmin && (
-              <SavedPayoutsEditor title="Season payouts" data={data} settings={computed.settings} entrants={computed.standings.length} reload={reload} />
-            )}
-            {computed.settings.scoring !== 'match' && (
-              <PayoutsBoard
-                title="Season payouts"
-                config={computed.settings.payouts}
-                rows={computed.standings.map((r) => ({ key: r.key, name: r.name, position: (r.played ?? 1) > 0 ? r.position : null }))}
-                final={false}
-                people={computed.settings.unit === 'individual'}
-                meKey={me?.id}
-              />
-            )}
-            <Standings computed={computed} events={events} />
+            <Standings computed={computed} events={events} members={members} meId={me?.id} title="Season standings" />
+            <PayoutsRow
+              title="Season payouts"
+              data={data}
+              settings={settings}
+              entrants={computed.standings.length}
+              rows={computed.standings.map((r) => ({ key: r.key, name: r.name, position: (r.played ?? 1) > 0 ? r.position : null }))}
+              final={false}
+              meKey={me?.id}
+              isAdmin={isAdmin}
+              reload={reload}
+            />
           </>
         ))}
-      {tab === 'rounds' && (
-        <Rounds data={data} computed={computed} isAdmin={isAdmin} meId={me?.id} reload={reload} onOpenEvent={onOpenEvent} />
-      )}
+      {tab === 'rounds' && <Rounds data={data} computed={computed} isAdmin={isAdmin} meId={me?.id} reload={reload} onOpenEvent={onOpenEvent} />}
       {tab === 'members' && <Members data={data} computed={computed} me={me} isAdmin={isAdmin} reload={reload} />}
+      {tab !== 'setup' && !viewer && (
+        <div className="code-row">
+          <span>Invite code</span>
+          <strong>{league.code}</strong>
+          <button className="icon-btn cobalt" onClick={copyCode} aria-label={copied ? 'Invite code copied' : 'Copy invite code'}>
+            <Icon name={copied ? 'check' : 'copy'} />
+          </button>
+        </div>
+      )}
       {members.length < 2 && tab !== 'members' && tab !== 'setup' && (
-        <p className="hint center">
-          Invite players with the code above, or add them under {computed.settings.kind === 'tournament' ? 'Players' : 'Members'}.
-        </p>
+        <p className="hint">Invite players with this code, or add them under {tournament ? 'Players' : 'Members'}.</p>
+      )}
+      {tab === 'standings' && isAdmin && <PlanCard data={data} reload={reload} />}
+
+      {dock && (
+        <div className="dock">
+          {!started && (
+            <p className="dock-note">
+              {[playRound.date === today ? 'Today' : shortDate(playRound.date), playRound.course?.name, playTee && `your tee time is ${playTee}`].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <ActionButton arrow onClick={() => onOpenEvent(playRound.id, 'score')}>
+            {started ? 'Back to my round' : `Play ${playRound.name}`}
+          </ActionButton>
+        </div>
       )}
     </div>
   );
 }
 
-export function Standings({ computed, events }) {
+export function Standings({ computed, events, members = [], meId = null, title }) {
   const { settings, standings } = computed;
   const finals = events.filter((e) => e.status === 'final').length;
-  if (!standings.length) return <p className="muted center">No players yet.</p>;
+  if (!standings.length) return <StateNote title="No players yet">Standings start once players join.</StateNote>;
+  const myKey = settings.unit === 'individual' ? meId : members.find((m) => m.id === meId)?.team;
+  const places = standings.map((r) => r.position);
   const cols =
     settings.season === 'ryder'
       ? [['cup', 'Points']]
@@ -188,13 +210,13 @@ export function Standings({ computed, events }) {
             ['w', 'W'],
             ['l', 'L'],
             ['t', 'T'],
-            ['points', 'Pts'],
+            ['points', 'Points'],
           ]
         : settings.season === 'cumulative'
           ? settings.scoring === 'stableford'
             ? [
                 ['played', 'Rds'],
-                ['total', 'Pts'],
+                ['total', 'Points'],
               ]
             : [
                 ['played', 'Rds'],
@@ -202,36 +224,39 @@ export function Standings({ computed, events }) {
               ]
           : [
               ['played', 'Rds'],
-              ['points', 'Pts'],
+              ['points', 'Points'],
             ];
+  const after =
+    (finals === 0 ? 'Fills in as rounds are marked final' : `After ${finals} completed round${finals > 1 ? 's' : ''}`) + (settings.bestOf ? ` · best ${settings.bestOf} weeks count` : '');
   return (
-    <section className="card">
-      <table className="standings">
+    <section className="season">
+      {title ? <SectionHead sub={after}>{title}</SectionHead> : <p className="hint">{after}</p>}
+      <table className={`season-table cols-${cols.length}`}>
         <thead>
           <tr>
-            <th />
-            <th className="left">{settings.unit === 'individual' ? 'Player' : settings.unit === 'ryder' ? 'Side' : 'Team'}</th>
+            <th scope="col">Rank</th>
+            <th scope="col">{settings.unit === 'individual' ? 'Player' : settings.unit === 'ryder' ? 'Side' : 'Team'}</th>
             {cols.map(([, label]) => (
-              <th key={label}>{label}</th>
+              <th scope="col" key={label}>
+                {label}
+              </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {standings.map((r, i) => (
-            <tr key={r.key}>
-              <td className="pos">{standings.some((o, j) => j !== i && o.position === r.position) ? `T${r.position}` : r.position}</td>
-              <td className="left">{r.name}</td>
+          {standings.map((r) => (
+            <tr key={r.key} className={r.key === myKey ? 'mine' : ''}>
+              <td>{placeText(r.position, places)}</td>
+              <th scope="row">
+                {r.name} {r.key === myKey && <em className="you-text">{settings.unit === 'individual' ? 'You' : 'Your team'}</em>}
+              </th>
               {cols.map(([k]) => (
-                <td key={k}>{r[k] == null ? '–' : typeof r[k] === 'number' ? fmtPts(r[k]) : r[k]}</td>
+                <td key={k}>{pointsText(r[k])}</td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="hint">
-        {finals === 0 ? 'Standings fill in as rounds are marked final.' : `After ${finals} final round${finals > 1 ? 's' : ''}.`}
-        {settings.bestOf ? ` Best ${settings.bestOf} weeks count.` : ''}
-      </p>
     </section>
   );
 }
@@ -239,35 +264,42 @@ export function Standings({ computed, events }) {
 function Rounds({ data, computed, isAdmin, meId, reload, onOpenEvent }) {
   const [adding, setAdding] = useState(false);
   const { events } = data;
+  const tournament = computed.settings.kind === 'tournament';
   return (
-    <>
-      {events.length === 0 && <p className="muted center">No rounds scheduled yet.</p>}
-      <ul className="round-list">
+    <section className="rounds">
+      {events.length === 0 && <StateNote title="No rounds scheduled yet">{isAdmin ? 'Add the first one to get going.' : 'The commissioner adds them here.'}</StateNote>}
+      <ul className="hm-others">
         {events.map((ev) => {
           const r = computed.results[ev.id];
-          const leader =
-            r.board[0]?.name ??
-            (r.matches.length ? `${r.matches.filter((m) => m.result).length}/${r.matches.length} matches done` : null);
+          const scored = Object.values(r.players).some((p) => p.thru > 0);
+          const progress = r.board[0]
+            ? `${r.board.filter((e) => e.position === r.board[0].position).length > 1 ? 'Tied lead' : ev.status === 'final' ? 'Winner' : 'Leader'}: ${r.board[0].name}`
+            : r.matches.length
+              ? `${r.matches.filter((m) => m.result).length} of ${r.matches.length} matches done`
+              : null;
           const tee = ev.status !== 'final' && meId ? myTeeTime(ev, meId) : null;
+          const d = ev.date ? new Date(`${ev.date}T12:00:00`) : null;
           return (
-            <li key={ev.id} className="card round-item">
-              <button className="round-open" onClick={() => onOpenEvent(ev.id)}>
-                <strong>
-                  {ev.name}
-                  {computed.settings.kind === 'tournament' && (
-                    <span className="muted small"> of {Math.max(computed.settings.rounds, events.length)}</span>
-                  )}
-                  {ev.tier === 'major' && computed.settings.season === 'points' && <span className="major-tag">Major</span>}
-                </strong>
-                <span className="muted">
-                  {fmtDate(ev.date)} · {ev.course.name}
-                  {ev.course.tee?.name ? ` (${ev.course.tee.name})` : ''}
+            <li key={ev.id}>
+              <button className="up-row" onClick={() => onOpenEvent(ev.id)}>
+                <span className="up-date" aria-hidden="true">
+                  <span>{d ? d.toLocaleDateString(undefined, { month: 'short' }) : 'Date'}</span>
+                  <b>{d ? d.getDate() : '–'}</b>
                 </span>
-                {tee?.label && <span className="round-tee">Your tee time: {tee.label}</span>}
-                <span className={`badge ${ev.status === 'final' ? 'final' : ''}`}>
-                  {ev.status === 'final' ? 'Final' : 'Open'}
-                  {leader && r.board.length ? ` · leader ${leader}` : leader ? ` · ${leader}` : ''}
+                <span className="up-text">
+                  <strong>
+                    {ev.name}
+                    {tournament && Math.max(computed.settings.rounds, events.length) > 1 && ` of ${Math.max(computed.settings.rounds, events.length)}`}
+                    {ev.tier === 'major' && computed.settings.season === 'points' && <span className="major-tag">Major</span>}
+                  </strong>
+                  <span>
+                    {ev.course.name}
+                    {ev.course.tee?.name ? ` · ${ev.course.tee.name} tees` : ''}
+                  </span>
+                  {tee?.label && <span className="round-tee">Your tee time: {tee.label}</span>}
+                  <span>{[ev.status === 'final' ? 'Final' : scored ? 'In progress' : 'Not started', progress].filter(Boolean).join(' · ')}</span>
                 </span>
+                <Icon name="next" size={20} />
               </button>
             </li>
           );
@@ -280,7 +312,7 @@ function Rounds({ data, computed, isAdmin, meId, reload, onOpenEvent }) {
             leagueId={data.league.id}
             usesTiers={computed.settings.season === 'points'}
             count={events.length}
-            label={computed.settings.kind === 'tournament' ? 'Round' : 'Week'}
+            label={tournament ? 'Round' : 'Week'}
             onDone={async (ev) => {
               setAdding(false);
               await reload();
@@ -288,11 +320,11 @@ function Rounds({ data, computed, isAdmin, meId, reload, onOpenEvent }) {
             }}
           />
         ) : (
-          <button className="btn btn-primary btn-xl" onClick={() => setAdding(true)}>
-            + Add round
-          </button>
+          <ActionButton tone={events.length ? 'outline' : 'pine'} onClick={() => setAdding(true)}>
+            Add round
+          </ActionButton>
         ))}
-    </>
+    </section>
   );
 }
 
@@ -435,12 +467,8 @@ function Members({ data, computed, me, isAdmin, reload }) {
       {groups
         .filter(([, list]) => list.length || usesTeams)
         .map(([title, list]) => (
-          <section key={title || 'all'} className="card">
-            {title && (
-              <h3>
-                {title} <span className="muted">({list.length})</span>
-              </h3>
-            )}
+          <section key={title || 'all'} className="people">
+            {title && <SectionHead sub={`${list.length} player${list.length === 1 ? '' : 's'}`}>{title}</SectionHead>}
             {list.length === 0 && <p className="muted">Nobody yet.</p>}
             <ul className="saved-players">
               {list.map((m) => (
@@ -458,11 +486,10 @@ function Members({ data, computed, me, isAdmin, reload }) {
                     }
                   >
                     <strong>
-                      {m.name}
-                      {m.id === me?.id ? ' (you)' : ''}
-                      {m.role === 'commissioner' ? ' · commissioner' : ''}
+                      {m.name} {m.id === me?.id && <YouChip />}
                     </strong>
                     <span className="muted">
+                      {m.role === 'commissioner' ? 'Commissioner · ' : ''}
                       {m.index == null ? 'No index' : `Index ${formatIndex(m.index)}`}
                       {m.userId ? (m.pending ? ' · waiting to accept' : '') : m.inviteEmail ? ' · invited, waiting to join' : ' · needs an account'}
                     </span>
@@ -598,9 +625,7 @@ function Members({ data, computed, me, isAdmin, reload }) {
                 }}
               />
             ) : (
-              <button className="btn btn-primary btn-xl" onClick={() => setAdding(true)}>
-                + Add Scribble members
-              </button>
+              <ActionButton onClick={() => setAdding(true)}>Add Scribble members</ActionButton>
             )}
             <button className="btn btn-ghost outline full invite-email-btn" onClick={() => setEditing({ ...blankMember })}>
               Invite someone by email
@@ -647,8 +672,8 @@ function NotPlaying({ data, me, isAdmin, reload }) {
     : [];
   if (!meAdmin && !organizers.length && !watchers.length) return null;
   return (
-    <section className="card">
-      <h3>Not playing</h3>
+    <section className="people">
+      <SectionHead>Not playing</SectionHead>
       {meAdmin && (
         <>
           <div className="toggle">
@@ -684,7 +709,7 @@ function NotPlaying({ data, me, isAdmin, reload }) {
       )}
       <p className="muted small">
         {watchers.length
-          ? `👀 Watching (${watchers.length})`
+          ? `Watching (${watchers.length})`
           : 'Nobody watching yet. Anyone who enters the code without a spot in the field follows along here.'}
       </p>
       {watchers.length > 0 && (

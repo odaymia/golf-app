@@ -140,7 +140,7 @@ export default function NewPost({ meId, onPosted, onCancel }) {
       </section>
 
       <section className="card">
-        <h3>📍 Tag a course</h3>
+        <h3>Tag a course</h3>
         {course ? (
           <div className="tagged">
             <div>
@@ -175,7 +175,7 @@ export default function NewPost({ meId, onPosted, onCancel }) {
             value={audience}
             options={[
               ['public', 'Everyone'],
-              ['subscribers', '🔒 Subscribers only'],
+              ['subscribers', 'Subscribers only'],
             ]}
             onChange={setAudience}
           />

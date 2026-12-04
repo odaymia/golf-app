@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listFeed } from '../../lib/social.js';
 import { unreadCount } from '../../lib/messages.js';
+import { Icon, Logo, TextTabs } from '../ui.jsx';
 import PostCard from './PostCard.jsx';
 import { useUnreadNotifications } from '../useUnreadNotifications.js';
 
 // The feed: everyone's posts ("For you") or people you follow, under a
-// slim pinned bar (logo; search, notifications, messages).
+// slim pinned bar (logo; new post, search, notifications, messages).
 export default function Feed({ meId, nav }) {
   const [mode, setMode] = useState('all');
   const [posts, setPosts] = useState(null);
@@ -52,8 +53,11 @@ export default function Feed({ meId, nav }) {
     <div className="screen feed-screen">
       <header className="feed-bar">
         <div className="feed-bar-row">
-          <img className="feed-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="Scribble Golf Club" />
+          <Logo />
           <div className="feed-icons">
+            <button className="feed-icon" onClick={() => nav('new')} aria-label="New post">
+              <Icon name="plus" size={27} />
+            </button>
             <button className="feed-icon" onClick={() => nav('search')} aria-label="Search golfers, courses, posts">
               <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="1.9" />
@@ -74,16 +78,15 @@ export default function Feed({ meId, nav }) {
             </button>
           </div>
         </div>
-        <div className="feed-tabs" role="tablist">
-          {[
+        <TextTabs
+          label="Feed"
+          value={mode}
+          onChange={setMode}
+          tabs={[
             ['all', 'For you'],
             ['following', 'Following'],
-          ].map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={mode === k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>
-              {label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
       </header>
       {error && <div className="card warn-box">{error}</div>}
       {posts === null && <p className="muted center">Loading…</p>}
@@ -93,7 +96,7 @@ export default function Feed({ meId, nav }) {
           <p className="muted">
             {mode === 'following'
               ? 'Follow golfers from their profiles, or check For you.'
-              : 'Be the first: tap + to share a photo or video from your round.'}
+              : 'Be the first: share a photo or video from your round.'}
           </p>
           <button className="btn btn-primary" onClick={() => nav('new')}>
             Share a post

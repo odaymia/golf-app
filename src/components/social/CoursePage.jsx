@@ -34,7 +34,7 @@ export default function CoursePage({ course, meId, nav, back }) {
         <button className="btn btn-ghost" onClick={back}>
           ‹ Back
         </button>
-        <h1>📍 Course</h1>
+        <h1>Course</h1>
         <span />
       </div>
       <section className="course-head">
@@ -80,7 +80,7 @@ function CourseMap({ course }) {
     <div className="course-map">
       {embed && <iframe title={`Map of ${course.name}`} src={embed} loading="lazy" />}
       <a className="btn btn-ghost outline" href={maps} target="_blank" rel="noreferrer">
-        📍 Open in Maps
+        Open in Maps
       </a>
       {embed && <p className="hint">Map © OpenStreetMap contributors</p>}
     </div>

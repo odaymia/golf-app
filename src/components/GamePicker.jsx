@@ -1,11 +1,6 @@
-import {
-  gameAvailable,
-  GAME_INFO,
-  teamOptions,
-  usesTeams,
-  gameLimitText,
-} from '../lib/roundSetup.js';
-import { Switch, Toggle } from './controls.jsx';
+import { useState } from 'react';
+import { gameAvailable, gameLimitText, gameSettingsText, GAME_INFO, teamOptions } from '../lib/roundSetup.js';
+import { FormRow, PickerRow, Seg, Switch, SwitchRow } from './controls.jsx';
 import StablefordScoring from './StablefordScoring.jsx';
 import SplitEditor from './SplitEditor.jsx';
 import { PlacesPicker } from './Payouts.jsx';
@@ -14,142 +9,237 @@ import { defaultSplit } from '../lib/league/ryder.js';
 // Casual split match: best ball, then combined, then singles.
 const splitDefault = (n) => defaultSplit(n).map((x, i) => ({ ...x, format: ['fourball', 'shamble', 'singles'][i] ?? 'singles' }));
 
-// The games list (+ Teams for 2 vs 2 games), shared by casual round setup
-// and foursome side games in league/tournament rounds.
+// The games, each with a switch; a game that's on shows its settings (one
+// game open at a time, the others as a line of plain words with Edit).
+// Shared by casual round setup and foursome side games in league and
+// tournament rounds.
 // settings: roundSetup defaultSettings() shape; players: [{ id, name }].
 // holeCount: holes these games cover (Nassau needs all 18).
 export default function GamePicker({ settings, setSettings, players, holeCount = 18, allowSplit = true }) {
-  const named = players;
-  const teams = teamOptions(named);
-  const showTeams = teams.length > 0 && usesTeams(settings, players.length);
+  const [openGame, setOpenGame] = useState(null);
+  const teams = teamOptions(players);
   const setGame = (type, field, value) => setSettings((s) => ({ ...s, [type]: { ...s[type], [field]: value } }));
   return (
-    <>
-      <section className="card">
-        <h2>Games</h2>
-        {Object.keys(GAME_INFO).map((type) => {
-          const available = gameAvailable(type, players.length) && (type !== 'nassau' || holeCount === 18);
-          const s = settings[type];
-          return (
-            <div key={type} className={`game ${s.on && available ? 'on' : ''} ${available ? '' : 'disabled'}`}>
-              <div className="game-head">
-                <div>
-                  <strong>{GAME_INFO[type].name}</strong>
-                  {!available && <span className="muted"> · {type === 'nassau' && holeCount !== 18 ? 'needs all 18 holes' : gameLimitText(type)}</span>}
-                </div>
-                <Switch
-                  label={`Play ${GAME_INFO[type].name}`}
-                  checked={s.on && available}
-                  disabled={!available}
-                  onChange={(v) => setGame(type, 'on', v)}
-                />
+    <div className="games">
+      {Object.keys(GAME_INFO).map((type) => {
+        const available = gameAvailable(type, players.length) && (type !== 'nassau' || holeCount === 18);
+        const s = settings[type];
+        const on = s.on && available;
+        const open = on && openGame === type;
+        return (
+          <section key={type} className={`gm ${on ? 'on' : ''} ${available ? '' : 'disabled'}`} aria-label={GAME_INFO[type].name}>
+            <div className="gm-head">
+              <div className="gm-text">
+                <h2>{GAME_INFO[type].name}</h2>
+                {(!on || open) && (
+                  <p>{available ? GAME_INFO[type].blurb : type === 'nassau' && holeCount !== 18 ? 'Needs all 18 holes' : sentence(gameLimitText(type))}</p>
+                )}
               </div>
-              {s.on && available && (
-                <div className="game-body">
-                  <p className="rules">{GAME_INFO[type].rules}</p>
-                  <GameOptions type={type} s={s} set={(f, v) => setGame(type, f, v)} playerCount={players.length} holeCount={holeCount} allowSplit={allowSplit} />
-                </div>
-              )}
+              <Switch
+                label={`Play ${GAME_INFO[type].name}`}
+                checked={on}
+                disabled={!available}
+                onChange={(v) => {
+                  setGame(type, 'on', v);
+                  setOpenGame(v ? type : null);
+                }}
+              />
             </div>
-          );
-        })}
-      </section>
-
-      {showTeams && (
-        <section className="card">
-          <h2>Teams</h2>
-          <p className="hint">Who plays together in your 2 vs 2 games.</p>
-          <div className="stack">
-            {teams.map(([a, b], i) => (
-              <button
-                key={i}
-                className={`option ${settings.teamsIndex === i ? 'on' : ''}`}
-                onClick={() => setSettings((s) => ({ ...s, teamsIndex: i }))}
-              >
-                {names(named, a)} <em>vs</em> {names(named, b)}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-    </>
+            {on && !open && (
+              <div className="gm-sum">
+                <p>
+                  {gameSettingsText(type, s, players.length).map((line) => (
+                    <span key={line}>{line}</span>
+                  ))}
+                </p>
+                <button className="text-btn" onClick={() => setOpenGame(type)} aria-label={`Edit ${GAME_INFO[type].name}`}>
+                  Edit
+                </button>
+              </div>
+            )}
+            {open && (
+              <div className="gm-panel">
+                <GameOptions
+                  type={type}
+                  s={s}
+                  set={(f, v) => setGame(type, f, v)}
+                  playerCount={players.length}
+                  holeCount={holeCount}
+                  allowSplit={allowSplit}
+                  teamsPicker={
+                    teams.length > 0 && (
+                      <TeamsPicker teams={teams} players={players} value={settings.teamsIndex} onChange={(i) => setSettings((x) => ({ ...x, teamsIndex: i }))} />
+                    )
+                  }
+                />
+                <details className="gm-rules">
+                  <summary>How {GAME_INFO[type].name} works</summary>
+                  <p>{GAME_INFO[type].rules}</p>
+                </details>
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
-function names(players, ids) {
-  return ids.map((id) => players.find((p) => p.id === id)?.name).join(' & ');
+const sentence = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const firstName = (players, id) => players.find((p) => p.id === id)?.name.split(' ')[0] ?? '?';
+export const teamsText = (players, [a, b]) => [a, b].map((t) => t.map((id) => firstName(players, id)).join(' + '));
+
+// "Alex + Mike vs Dave + Sam  Edit". The same teams play every 2 vs 2 game.
+function TeamsPicker({ teams, players, value, onChange }) {
+  const [editing, setEditing] = useState(false);
+  const [a, b] = teamsText(players, teams[value] ?? teams[0]);
+  if (!editing)
+    return (
+      <div className="teams-now">
+        <span>
+          {a} <em>vs</em> {b}
+        </span>
+        <button className="text-btn" onClick={() => setEditing(true)} aria-label="Edit teams">
+          Edit
+        </button>
+      </div>
+    );
+  return (
+    <div className="stack teams-edit">
+      {teams.map((t, i) => {
+        const [x, y] = teamsText(players, t);
+        return (
+          <button
+            key={i}
+            className={`option ${value === i ? 'on' : ''}`}
+            aria-pressed={value === i}
+            onClick={() => {
+              onChange(i);
+              setEditing(false);
+            }}
+          >
+            {x} <em>vs</em> {y}
+          </button>
+        );
+      })}
+      <p className="hint">These teams play all your 2 vs 2 games.</p>
+    </div>
+  );
 }
 
-function GameOptions({ type, s, set, playerCount, holeCount = 18, allowSplit = true }) {
+function GameOptions({ type, s, set, playerCount, holeCount, allowSplit, teamsPicker }) {
+  const four = playerCount === 4;
+  const teamStableford = type === 'stableford' && s.format === 'teams' && four;
+  // Paying by place (stroke play, or Stableford every player for themselves).
+  const byPlace = s.mode === 'places' && (type === 'stroke' || (type === 'stableford' && !teamStableford));
+  const pot = type === 'skins' && s.mode === 'pot';
   const stakeLabel = {
-    nassau: 'Per match (front / back / 18)',
-    skins: s.mode === 'pot' ? 'Buy-in per player' : 'Per skin, from each player',
+    nassau: 'Per match',
+    skins: pot ? 'Buy-in per player' : 'Per skin',
     match: 'Per match',
-    stroke: s.mode === 'places' ? 'Entry per player' : s.mode === 'perStroke' ? 'Per stroke' : 'Per player you beat',
-    stableford:
-      s.mode === 'places' && !(s.format === 'teams' && playerCount === 4)
-        ? 'Entry per player'
-        : s.mode === 'perPoint'
-          ? 'Per point'
-          : s.format === 'teams' && playerCount === 4
-            ? 'Per player, to the winning team'
-            : 'Per player you beat',
+    stroke: byPlace ? 'Entry per player' : s.mode === 'perStroke' ? 'Per stroke' : 'Per player you beat',
+    stableford: byPlace ? 'Entry per player' : s.mode === 'perPoint' ? 'Per point' : teamStableford ? 'Per player' : 'Per player you beat',
     wolf: 'Per hole',
     vegas: 'Per point',
   }[type];
-  // Paying by place (stroke play, or Stableford every player for themselves).
-  const byPlace = s.mode === 'places' && (type === 'stroke' || (type === 'stableford' && !(s.format === 'teams' && playerCount === 4)));
+  const stakeNote = {
+    nassau: 'The front, the back and the 18 each pay this.',
+    skins: pot ? 'Everyone puts in the buy-in; the pot is split by skins won. Good for big groups.' : 'From each other player.',
+    stableford: teamStableford && s.mode !== 'perPoint' ? 'To the winning team.' : null,
+  }[type];
+  const setMode = (mode) => {
+    set('mode', mode);
+    if (mode === 'places' && (Number(s.stake) || 0) < 5) set('stake', 20); // an entry, not a per-point stake
+  };
+  const entry = Number(s.stake) || 0;
   return (
-    <div className="options">
-      <label className="field money">
-        <span>{stakeLabel}</span>
-        <div className="money-input">
-          <span>$</span>
-          {type === 'skins' && s.mode === 'pot' ? (
-            <input inputMode="decimal" value={s.buyIn} onChange={(e) => set('buyIn', e.target.value)} />
-          ) : (
-            <input inputMode="decimal" value={s.stake} onChange={(e) => set('stake', e.target.value)} />
-          )}
-        </div>
-      </label>
+    <>
       {type === 'skins' && (
-        <div className="seg wide">
-          <button className={s.mode !== 'pot' ? 'on' : ''} onClick={() => set('mode', 'perSkin')}>
-            Pay per skin
-          </button>
-          <button className={s.mode === 'pot' ? 'on' : ''} onClick={() => set('mode', 'pot')}>
-            Pot (buy-in)
-          </button>
-        </div>
-      )}
-      {type === 'skins' && s.mode === 'pot' && (
-        <p className="hint">Everyone puts in the buy-in; the pot is split by skins won. Good for big groups.</p>
-      )}
-      <div className="seg wide">
-        <button className={s.net ? 'on' : ''} onClick={() => set('net', true)}>
-          Net
-        </button>
-        <button className={!s.net ? 'on' : ''} onClick={() => set('net', false)}>
-          Gross
-        </button>
-      </div>
-      {(type === 'nassau' || type === 'match') && playerCount === 4 && (
-        <div className="seg wide">
-          <button className={s.format === 'teams' ? 'on' : ''} onClick={() => set('format', 'teams')}>
-            2 vs 2 teams
-          </button>
-          <button className={s.format === 'each' ? 'on' : ''} onClick={() => set('format', 'each')}>
-            Everyone vs everyone
-          </button>
-        </div>
-      )}
-      {type === 'match' && allowSplit && playerCount === 4 && s.format === 'teams' && (
-        <>
-          <Toggle
-            label="Split the round (different formats over different holes)"
-            checked={!!s.split}
-            onChange={(v) => set('split', v ? splitDefault(holeCount) : null)}
+        <FormRow label="Payout">
+          <Seg
+            value={pot ? 'pot' : 'perSkin'}
+            options={[
+              ['perSkin', 'Per skin'],
+              ['pot', 'Pot'],
+            ]}
+            onChange={(v) => set('mode', v)}
           />
+        </FormRow>
+      )}
+      {type === 'stroke' && (
+        <FormRow label="Payout" wide>
+          <Seg
+            value={s.mode}
+            options={[
+              ['perOpponent', 'Per player beaten'],
+              ['perStroke', 'Per stroke'],
+              ['places', 'By place'],
+            ]}
+            onChange={setMode}
+          />
+        </FormRow>
+      )}
+      <FormRow label={stakeLabel} note={stakeNote}>
+        <label className="amount">
+          <span aria-hidden="true">$</span>
+          <input
+            inputMode="decimal"
+            aria-label={`${GAME_INFO[type].name}: ${stakeLabel.toLowerCase()}, dollars`}
+            value={pot ? s.buyIn : s.stake}
+            onChange={(e) => set(pot ? 'buyIn' : 'stake', e.target.value)}
+          />
+        </label>
+      </FormRow>
+      <FormRow label="Scoring">
+        <Seg
+          value={!!s.net}
+          options={[
+            [true, 'Net'],
+            [false, 'Gross'],
+          ]}
+          onChange={(v) => set('net', v)}
+        />
+      </FormRow>
+      {(type === 'nassau' || type === 'match') && four && (
+        <FormRow label="Teams" wide note={s.format === 'teams' && teamsPicker}>
+          <Seg
+            value={s.format}
+            options={[
+              ['teams', '2 vs 2'],
+              ['each', 'Everyone vs everyone'],
+            ]}
+            onChange={(v) => set('format', v)}
+          />
+        </FormRow>
+      )}
+      {type === 'stableford' && four && (
+        <FormRow label="Teams" wide note={s.format === 'teams' && teamsPicker}>
+          <Seg
+            value={s.format}
+            options={[
+              ['teams', '2 vs 2'],
+              ['each', 'Every player'],
+            ]}
+            onChange={(v) => set('format', v)}
+          />
+        </FormRow>
+      )}
+      {type === 'vegas' && <FormRow label="Teams" note={teamsPicker} />}
+      {teamStableford && (
+        <FormRow label="Team score" wide>
+          <Seg
+            value={s.teamScore}
+            options={[
+              ['bestBall', 'Best ball'],
+              ['aggregate', 'Both balls count'],
+            ]}
+            onChange={(v) => set('teamScore', v)}
+          />
+        </FormRow>
+      )}
+      {type === 'match' && allowSplit && four && s.format === 'teams' && (
+        <>
+          <SwitchRow label="Split the round" note="Different formats over different holes." checked={!!s.split} onChange={(v) => set('split', v ? splitDefault(holeCount) : null)} />
           {s.split && (
             <SplitEditor
               segs={s.split}
@@ -162,100 +252,50 @@ function GameOptions({ type, s, set, playerCount, holeCount = 18, allowSplit = t
         </>
       )}
       {type === 'nassau' && (
-        <label className="field">
-          <span>Auto press</span>
-          <select value={s.autoPress} onChange={(e) => set('autoPress', Number(e.target.value))}>
-            <option value={0}>Off (manual presses only)</option>
-            <option value={2}>When 2 down</option>
-            <option value={3}>When 3 down</option>
-          </select>
-        </label>
+        <PickerRow
+          label="Auto press"
+          value={s.autoPress}
+          onChange={(v) => set('autoPress', v)}
+          options={[
+            [0, 'Off'],
+            [2, 'When 2 down'],
+            [3, 'When 3 down'],
+          ]}
+          note={Number(s.autoPress) ? null : 'You can still press by hand while you play.'}
+        />
       )}
       {type === 'skins' && (
         <>
-          <Toggle label="Carryovers" checked={s.carryover} onChange={(v) => set('carryover', v)} />
-          <Toggle
-            label="Validate (winner must tie or win the next hole)"
-            checked={s.validate}
-            onChange={(v) => set('validate', v)}
-          />
+          <SwitchRow label="Ties carry over" checked={s.carryover} onChange={(v) => set('carryover', v)} />
+          <SwitchRow label="Validate skins" note="The winner must tie or win the next hole." checked={s.validate} onChange={(v) => set('validate', v)} />
         </>
       )}
-      {type === 'stroke' && (
-        <div className="seg wide">
-          <button className={s.mode === 'perOpponent' ? 'on' : ''} onClick={() => set('mode', 'perOpponent')}>
-            Per player beaten
-          </button>
-          <button className={s.mode === 'perStroke' ? 'on' : ''} onClick={() => set('mode', 'perStroke')}>
-            Per stroke
-          </button>
-          <button className={s.mode === 'places' ? 'on' : ''} onClick={() => {
-                set('mode', 'places');
-                if ((Number(s.stake) || 0) < 5) set('stake', 20); // an entry, not a per-point bet
-              }}>
-            By place
-          </button>
+      {type === 'stableford' && (
+        <FormRow label="Payout" wide>
+          <Seg
+            value={byPlace ? 'places' : s.mode === 'perPoint' ? 'perPoint' : 'perOpponent'}
+            options={[['perPoint', 'Per point'], ['perOpponent', teamStableford ? 'Winner takes stake' : 'Per player beaten'], ...(teamStableford ? [] : [['places', 'By place']])]}
+            onChange={setMode}
+          />
+        </FormRow>
+      )}
+      {byPlace && (
+        <div className="gm-more">
+          <PlacesPicker places={s.places ?? [50, 30, 20]} onChange={(next) => set('places', next)} purse={Math.round(entry * 100) * playerCount} />
+          <p className="hint">
+            Everyone puts in ${entry}: {playerCount} × ${entry} = ${entry * playerCount} pot, paid by place. {type === 'stroke' ? 'Lowest total wins.' : 'Most points wins.'} Ties split the
+            places they cover.
+          </p>
         </div>
       )}
       {type === 'stableford' && (
-        <>
-          {playerCount === 4 && (
-            <div className="seg wide">
-              <button className={s.format === 'each' ? 'on' : ''} onClick={() => set('format', 'each')}>
-                Every player
-              </button>
-              <button className={s.format === 'teams' ? 'on' : ''} onClick={() => set('format', 'teams')}>
-                2 vs 2 teams
-              </button>
-            </div>
-          )}
-          {s.format === 'teams' && playerCount === 4 && (
-            <>
-              <div className="seg wide">
-                <button className={s.teamScore === 'bestBall' ? 'on' : ''} onClick={() => set('teamScore', 'bestBall')}>
-                  Best ball
-                </button>
-                <button className={s.teamScore === 'aggregate' ? 'on' : ''} onClick={() => set('teamScore', 'aggregate')}>
-                  Both balls count
-                </button>
-              </div>
-              <p className="hint">Pick the teams under Teams, below the games.</p>
-            </>
-          )}
-          <div className="seg wide">
-            <button className={s.mode === 'perPoint' ? 'on' : ''} onClick={() => set('mode', 'perPoint')}>
-              Per point
-            </button>
-            <button className={s.mode === 'perOpponent' ? 'on' : ''} onClick={() => set('mode', 'perOpponent')}>
-              {s.format === 'teams' && playerCount === 4 ? 'Winner takes stake' : 'Per player beaten'}
-            </button>
-            {!(s.format === 'teams' && playerCount === 4) && (
-              <button className={s.mode === 'places' ? 'on' : ''} onClick={() => {
-                set('mode', 'places');
-                if ((Number(s.stake) || 0) < 5) set('stake', 20); // an entry, not a per-point bet
-              }}>
-                By place
-              </button>
-            )}
-          </div>
+        <details className="gm-rules">
+          <summary>Points per score</summary>
           <StablefordScoring value={s.scoring} net={s.net} onChange={(v) => set('scoring', v)} />
-        </>
+        </details>
       )}
-      {byPlace && (
-        <>
-          <PlacesPicker places={s.places ?? [50, 30, 20]} onChange={(next) => set('places', next)} purse={Math.round((Number(s.stake) || 0) * 100) * playerCount} />
-          <p className="hint">
-            Everyone puts in ${Number(s.stake) || 0}: {playerCount} × ${Number(s.stake) || 0} = ${(Number(s.stake) || 0) * playerCount} pot, paid by place.{' '}
-            {type === 'stroke' ? 'Lowest total wins.' : 'Most points wins.'} Ties split the places they cover.
-          </p>
-        </>
-      )}
-      {type === 'wolf' && (
-        <p className="hint">Wolf order is the player order above. Lone wolf 2×, blind wolf 3×.</p>
-      )}
-      {type === 'vegas' && (
-        <Toggle label="Birdie flips the other team" checked={s.birdieFlip} onChange={(v) => set('birdieFlip', v)} />
-      )}
-    </div>
+      {type === 'wolf' && <FormRow label="Order" note="The wolf goes around in player order. Lone wolf pays 2×, blind wolf 3×." />}
+      {type === 'vegas' && <SwitchRow label="Birdie flips the other team" checked={s.birdieFlip} onChange={(v) => set('birdieFlip', v)} />}
+    </>
   );
 }

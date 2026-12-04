@@ -169,7 +169,7 @@ export function useChatUnread(leagueId, meUserId, open) {
 // The "Chat" button for a top bar, with a dot for unread messages.
 export function ChatButton({ unread, onClick }) {
   return (
-    <button className="btn btn-ghost chat-btn" onClick={onClick} aria-label={unread ? 'Chat, new messages' : 'Chat'}>
+    <button className="text-btn chat-btn" onClick={onClick} aria-label={unread ? 'Chat, new messages' : 'Chat'}>
       Chat
       {unread && <i className="chat-dot" aria-hidden="true" />}
     </button>

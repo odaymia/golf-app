@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { computeRound } from '../lib/games/round.js';
-import { cardFromRows, casualRows, eventRows, pushLeaderboard, syncLiveLeaderboard } from '../lib/liveActivity.js';
+import { cardFromRows, cardScoreLabel, casualRows, eventRows, pushLeaderboard, syncLiveLeaderboard } from '../lib/liveActivity.js';
 
 // While a league/tournament round you're playing in is open in the iPhone
 // app, keep its lock-screen leaderboard up to date (every time the round's
@@ -19,6 +19,7 @@ export function useLiveLeaderboard(data, event, computed, me) {
       key: event.id,
       title: data.league.name,
       subtitle: [event.name, event.course?.name].filter(Boolean).join(' · '),
+      scoreLabel: cardScoreLabel(settings),
       board,
       status: event.status === 'final' ? 'Final' : 'Live',
     });
@@ -46,6 +47,7 @@ export function useCasualLiveLeaderboard(round, userId) {
       key: `c:${round.id}`,
       title: round.course?.name ?? 'Casual round',
       subtitle: 'Casual round',
+      scoreLabel: 'Gross',
       board: cardFromRows(rows, [me?.id]),
       status,
     });

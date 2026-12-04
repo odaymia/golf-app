@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Icon } from '../ui.jsx';
 import { startDM } from '../../lib/messages.js';
 import { getInstructor } from '../../lib/instructors.js';
 import InstructorCard from '../instructor/InstructorCard.jsx';
@@ -130,11 +131,14 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
           <span />
         )}
         <h1>
-          {profile?.isPrivate && <span className="lock-mark" aria-label="Private account">🔒 </span>}
+          {profile?.isPrivate && <span className="lock-mark" role="img" aria-label="Private account"><Icon name="lock" size={17} /></span>}
           {profile?.username ? `@${profile.username}` : mine ? 'Profile' : profile?.displayName || 'Profile'}
         </h1>
         {mine ? (
           <span className="topbar-actions">
+            <button className="bell-btn" onClick={() => nav('new')} aria-label="New post">
+              <Icon name="plus" size={25} />
+            </button>
             <button className="bell-btn" onClick={() => nav('activity')} aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}>
               <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
                 <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
@@ -200,10 +204,10 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
                     nav('course', { course: { key: profile.homeCourseKey, name: profile.homeCourse, place: profile.homeCoursePlace } })
                   }
                 >
-                  ⛳ {profile.homeCourse}
+                  {profile.homeCourse}
                 </button>
               ) : (
-                <span className="muted">⛳ {profile.homeCourse}</span>
+                <span className="muted">{profile.homeCourse}</span>
               ))}
             {profile.bio && <p>{profile.bio}</p>}
           </section>
@@ -242,7 +246,7 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
           </div>
           {lockedPrivate ? (
             <section className="private-note">
-              <span aria-hidden="true">🔒</span>
+              <Icon name="lock" size={30} />
               <strong>This account is private</strong>
               <p className="muted">
                 {stats?.followState === 'pending'
@@ -272,7 +276,7 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
             <PostGrid
               posts={posts}
               onOpen={(p) => nav('posts', { posts, startId: p.id, title: profile?.username ? `@${profile.username}` : 'Posts' })}
-              empty={mine ? 'Share your first round: tap + below.' : 'No posts yet.'}
+              empty={mine ? 'Share your first round: tap + above.' : 'No posts yet.'}
             />
           )}
           {mine && !teach && (

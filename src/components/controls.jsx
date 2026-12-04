@@ -62,7 +62,7 @@ export function Seg({ value, options, onChange, wide = true }) {
   return (
     <div className={`seg ${wide ? 'wide' : ''}`}>
       {options.map(([v, label]) => (
-        <button key={String(v)} type="button" className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
+        <button key={String(v)} type="button" aria-pressed={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
           {label}
         </button>
       ))}
@@ -82,5 +82,47 @@ export function OptionCards({ value, options, onChange, only }) {
         </button>
       ))}
     </div>
+  );
+}
+
+// One setting on a line: its name, then its control. wide = control goes
+// under the name. note: a small line under both.
+export function FormRow({ label, note, wide = false, children }) {
+  return (
+    <div className={`fr ${wide ? 'wide' : ''}`}>
+      <div className="fr-main">
+        <span className="fr-label">{label}</span>
+        <div className="fr-control">{children}</div>
+      </div>
+      {note && <div className="fr-note">{note}</div>}
+    </div>
+  );
+}
+
+// A setting picked from a list, reading as "When 2 down ›". options: [[value, label], ...]
+export function PickerRow({ label, value, options, onChange, note }) {
+  return (
+    <FormRow label={label} note={note}>
+      <span className="pick">
+        <select aria-label={label} value={value} onChange={(e) => onChange(options.find(([v]) => String(v) === e.target.value)[0])}>
+          {options.map(([v, text]) => (
+            <option key={String(v)} value={v}>
+              {text}
+            </option>
+          ))}
+        </select>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    </FormRow>
+  );
+}
+
+export function SwitchRow({ label, checked, onChange, note }) {
+  return (
+    <FormRow label={label} note={note}>
+      <Switch checked={checked} onChange={onChange} label={label} />
+    </FormRow>
   );
 }

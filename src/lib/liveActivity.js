@@ -156,14 +156,18 @@ export function cardFromRows(rows, meIds, limit = 4) {
 export const lockScreenBoard = (board, meIds, { stableford = false, limit = 4 } = {}) =>
   cardFromRows(boardRows(board, { stableford }), meIds, limit);
 
+// The card's score column heading.
+export const cardScoreLabel = (settings) =>
+  settings.scoring === 'match' ? 'Match' : settings.scoring === 'stableford' ? 'Points' : settings.net ? 'Net' : 'Gross';
+
 // What was last sent per card, so unchanged boards aren't sent again.
 const last = new Map();
 
 // Start or update a card. key: the league round's id, or "c:<roundId>" for
 // a casual round. status 'Final' ends it (the final board stays 30 min).
-export async function syncLiveLeaderboard({ key, title, subtitle, board, status = 'Live' }) {
+export async function syncLiveLeaderboard({ key, title, subtitle, scoreLabel, board, status = 'Live' }) {
   if (!liveLeaderboardSupported() || !board) return;
-  const payload = { key, title, subtitle, status, ...board };
+  const payload = { key, title, subtitle, scoreLabel, status, ...board };
   const sig = JSON.stringify(payload);
   if (last.get(key) === sig) return;
   last.set(key, sig);

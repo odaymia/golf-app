@@ -20,7 +20,7 @@ export default function HomeCoursePicker({ value, onChange, disabled }) {
     return (
       <div className="tagged home-course">
         <div>
-          <strong>⛳ {value.name}</strong>
+          <strong>{value.name}</strong>
           {value.place && <span className="muted">{value.place}</span>}
         </div>
         <button type="button" className="btn btn-ghost btn-small" onClick={() => onChange(null)} disabled={disabled}>

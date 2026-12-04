@@ -3,6 +3,7 @@ import { formatMoney } from '../lib/games/money.js';
 import { settle } from '../lib/games/settle.js';
 import { Switch } from './controls.jsx';
 import { useState } from 'react';
+import { Disclosure, SectionHead, TransferRow } from './ui.jsx';
 import { updateLeague } from '../lib/leagueApi.js';
 
 // The split: preset chips plus a percent box per place (with the dollars
@@ -114,9 +115,9 @@ export function PayoutsBoard({ config, rows, final, people = true, meKey, title 
     }
   }
   return (
-    <section className="card payouts">
-      <h3>{title}</h3>
-      <p className="muted small">
+    <section className="payouts">
+      {title && <SectionHead>{title}</SectionHead>}
+      <p className="hint">
         Purse {formatMoney(r.purse)}
         {r.fromEntries ? ` · ${rows.length} × ${formatMoney(r.entry)} entry` : ' · fixed purse'} · {final ? 'Final' : 'If it ended now'}
       </p>
@@ -135,12 +136,10 @@ export function PayoutsBoard({ config, rows, final, people = true, meKey, title 
       )}
       {payments.length > 0 && (
         <>
-          <h3 className="pairings-sub">{final ? 'Settle up' : 'Settle up if it ended now'}</h3>
-          <ul className="lines side-pay">
+          <SectionHead sub={final ? 'Final settlement' : 'If it ended now'}>Who pays whom</SectionHead>
+          <ul className="transfers">
             {payments.map((p, i) => (
-              <li key={i}>
-                <strong>{name(p.from)}</strong> pays <strong>{name(p.to)}</strong> {formatMoney(p.cents)}
-              </li>
+              <TransferRow key={i} from={name(p.from)} to={name(p.to)} amount={formatMoney(p.cents)} />
             ))}
           </ul>
           <p className="hint">Everyone&apos;s entry is netted against what they win. Pay each other directly (cash, Venmo).</p>
@@ -189,5 +188,19 @@ export function SavedPayoutsEditor({ data, settings, entrants, reload, title = '
         </button>
       )}
     </section>
+  );
+}
+
+// Season / tournament payouts as one row to open: who's in the money, and
+// for the commissioner the setup. Members see nothing while it's off.
+export function PayoutsRow({ title, data, settings, entrants, rows, final, meKey, isAdmin, reload }) {
+  const cfg = normalizePayouts(settings.payouts);
+  if (settings.scoring === 'match' || (!cfg.on && !isAdmin)) return null;
+  const people = settings.unit === 'individual';
+  return (
+    <Disclosure className="payouts-row" title={title} value={cfg.on ? `${formatMoney(purseCents(cfg, rows.length))} purse` : 'Off'}>
+      <PayoutsBoard title={null} config={settings.payouts} rows={rows} final={final} people={people} meKey={meKey} />
+      {isAdmin && <SavedPayoutsEditor title={title} data={data} settings={settings} entrants={entrants} reload={reload} />}
+    </Disclosure>
   );
 }

@@ -124,3 +124,20 @@ export function gameLines(result, players) {
 // A split match's stretch: "Holes 1–6 · Best ball".
 const STRETCH_WORDS = { fourball: 'Best ball', shamble: 'Combined', singles: 'Singles' };
 export const stretchLabel = (m) => `Holes ${m.range[0] + 1}–${m.range[1] + 1} · ${STRETCH_WORDS[m.format] ?? m.format}`;
+
+// "Net · 2 vs 2", "Gross · $1 per skin": how a game in a round is set up.
+// (Stakes were fixed at tee-off; cents.)
+export function gameSub(game, playerCount) {
+  const basis = game.net ? 'Net' : 'Gross';
+  const teams = game.teams || game.matchups?.some(([a]) => a.length > 1);
+  const how = {
+    nassau: teams ? '2 vs 2' : playerCount > 2 ? 'everyone vs everyone' : '1 vs 1',
+    match: teams ? '2 vs 2' : playerCount > 2 ? 'everyone vs everyone' : '1 vs 1',
+    skins: game.mode === 'pot' ? `${formatMoney(game.buyIn)} buy-in` : `${formatMoney(game.stake ?? 0)} per skin`,
+    stroke: game.mode === 'places' ? `${formatMoney(game.stake)} entry` : `${formatMoney(game.stake ?? 0)} per ${game.mode === 'perStroke' ? 'stroke' : 'player beaten'}`,
+    stableford: game.mode === 'places' ? `${formatMoney(game.stake)} entry` : teams ? '2 vs 2' : `${formatMoney(game.stake ?? 0)} per ${game.mode === 'perPoint' ? 'point' : 'player beaten'}`,
+    wolf: `${formatMoney(game.stake ?? 0)} per hole`,
+    vegas: `${formatMoney(game.stake ?? 0)} per point`,
+  }[game.type];
+  return [basis, how].filter(Boolean).join(' · ');
+}

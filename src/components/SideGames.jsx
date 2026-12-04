@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { computeSideGames, normalizeSideGames, anySideGames } from '../lib/league/sideGames.js';
-import { formatMoney } from '../lib/games/money.js';
 import { Switch } from './controls.jsx';
+import { Payments, Totals } from './MoneyView.jsx';
 import { PayoutsEditor } from './Payouts.jsx';
+import { Disclosure, SectionHead } from './ui.jsx';
 
 const NAMES = { skins: 'Skins', stableford: 'Stableford points', stroke: 'Stroke play' };
 const HELP = {
@@ -171,17 +172,18 @@ export function SideGamesBoard({ event, members, scores, indexes, handicap, meId
   }
   if (!result) return null;
   const name = (id) => result.players.find((p) => p.id === id)?.name ?? '?';
-  const rows = [...result.players].sort((a, b) => result.totals[b.id] - result.totals[a.id]);
   const skins = result.games.find((g) => g.game.type === 'skins');
   const holes = event.course.holes.length;
+  const done = result.holesComplete === holes;
+  const players = [...result.players].sort((a, b) => result.totals[b.id] - result.totals[a.id]);
 
   return (
-    <section className="card side-games">
-      <h3>Side games</h3>
-      <p className="muted small">
-        {result.games.map((g) => NAMES[g.game.type]).join(' · ')} · {result.players.length} players ·{' '}
-        {result.holesComplete === holes ? 'Final' : `${result.holesComplete} of ${holes} holes counted so far`}
-      </p>
+    <section className="side-games">
+      <SectionHead
+        sub={`${result.games.map((g) => NAMES[g.game.type]).join(' · ')} · ${result.players.length} players · ${done ? 'final' : `${result.holesComplete} of ${holes} holes counted so far`}`}
+      >
+        Round side games
+      </SectionHead>
       {skins && Object.values(skins.won ?? {}).some((n) => n > 0) && (
         <p className="side-skins">
           <strong>Skins:</strong>{' '}
@@ -193,29 +195,12 @@ export function SideGamesBoard({ event, members, scores, indexes, handicap, meId
           {skins.carry > 0 && <span className="muted"> · {skins.carry} carrying</span>}
         </p>
       )}
-      <ul className="side-money">
-        {rows.map((p) => {
-          const c = result.totals[p.id];
-          return (
-            <li key={p.id} className={p.id === meId ? 'mine' : ''}>
-              <span>{p.name}</span>
-              <strong className={c > 0 ? 'up' : c < 0 ? 'down' : ''}>{c === 0 ? 'Even' : `${c > 0 ? '+' : '−'}${formatMoney(Math.abs(c))}`}</strong>
-            </li>
-          );
-        })}
-      </ul>
+      <Totals players={players} totals={result.totals} meId={meId} />
       {result.payments.length > 0 && (
-        <>
-          <h3 className="pairings-sub">{result.holesComplete === holes ? 'Settle up' : 'If it ended now'}</h3>
-          <ul className="lines side-pay">
-            {result.payments.map((p, i) => (
-              <li key={i}>
-                <strong>{name(p.from)}</strong> pays <strong>{name(p.to)}</strong> {formatMoney(p.cents)}
-              </li>
-            ))}
-          </ul>
-          <p className="hint">Pay each other directly (cash, Venmo). Scribble never holds money.</p>
-        </>
+        <Disclosure title="Who pays whom" sub={done ? 'Final settlement' : 'If the round stopped now'} value={`${result.payments.length} payment${result.payments.length === 1 ? '' : 's'}`}>
+          <Payments players={result.players} payments={result.payments} />
+          <p className="hint">Pay each other directly. Scribble never holds money.</p>
+        </Disclosure>
       )}
     </section>
   );

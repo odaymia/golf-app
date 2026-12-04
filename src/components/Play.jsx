@@ -1,25 +1,80 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { computeRound } from '../lib/games/round.js';
 import { segmentForHole } from '../lib/games/nassau.js';
 import { wolfForHole } from '../lib/games/wolf.js';
-import MoneyView, { Totals } from './MoneyView.jsx';
+import { cardTotals, toParText } from '../lib/display.js';
+import Settle from './Settle.jsx';
 import Scorecard from './Scorecard.jsx';
-import { nameMap } from './gameSummary.js';
+import { nameMap, stretchLabel } from './gameSummary.js';
 import MatchCard from './MatchCard.jsx';
-import { stretchLabel } from './gameSummary.js';
-import { HoleBar, HoleDots, Keypad, ScoreBox } from './ScoreKeypad.jsx';
-import { useKeypad } from './useKeypad.js';
+import { HoleHead, HoleStrip, ScoreBox, ScoreHead, ScoreLine, ScorePad } from './ScoreEntryParts.jsx';
+import { useScorePad } from './useScorePad.js';
+import { AppHeader, SectionHead, StatusChip, TextTabs } from './ui.jsx';
 import { myGroupIds, roundGroups } from '../lib/casualSync.js';
 import { pendingCount, QUEUE_EVENT } from '../lib/casualRounds.js';
 
-export default function Play({ round, setRound, meId, onSettle, onHome }) {
-  const [tab, setTab] = useState('score');
+const TABS = [
+  ['score', 'Scores'],
+  ['money', 'Money'],
+  ['card', 'Card'],
+];
+
+// A casual round: Scores, Money and Card, one round behind all three.
+// saveState: 'saving' | 'saved' | 'error' (this phone's storage, from App).
+export default function Play({ round, setRound, meId, start = 'score', onTab = () => {}, onHome, saveState = 'saved', onRetry }) {
+  const [tab, setTabState] = useState(start);
+  const setTab = (t) => {
+    setTabState(t);
+    onTab(t);
+    window.scrollTo(0, 0);
+  };
   const computed = useMemo(() => computeRound(round), [round]);
   const hole = round.currentHole ?? 1;
-  const h = hole - 1;
-  const info = round.course.holes[h];
-  const names = nameMap(round.players);
   const last = round.course.holes.length;
+  const update = (fn) => setRound((r) => fn(structuredClone(r)));
+  const goTo = (n) =>
+    update((r) => {
+      r.currentHole = Math.min(last, Math.max(1, n));
+      return r;
+    });
+
+  return (
+    <div className="screen play">
+      <AppHeader back={{ label: 'Golf', onClick: onHome }} title="Casual round" />
+      <TextTabs tabs={TABS} value={tab} onChange={setTab} label="Round" />
+      {saveState === 'error' && (
+        <div className="card error-box" role="alert">
+          Your last change isn’t saved on this phone yet. Keep the app open and try again.
+          <button className="btn btn-ghost outline" onClick={onRetry}>
+            Save again
+          </button>
+        </div>
+      )}
+      {tab === 'score' && (
+        <Scores round={round} computed={computed} meId={meId} hole={hole} last={last} update={update} goTo={goTo} saveState={saveState} onMoney={() => setTab('money')} />
+      )}
+      {tab === 'money' && (
+        <Settle round={round} setRound={setRound} computed={computed} meId={meId} onScores={() => setTab('score')} onCard={() => setTab('card')} onHome={onHome} />
+      )}
+      {tab === 'card' && (
+        <Scorecard
+          round={round}
+          computed={computed}
+          onPickHole={(n) => {
+            goTo(n);
+            setTab('score');
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Scores({ round, computed, meId, hole, last, update, goTo, saveState, onMoney }) {
+  const h = hole - 1;
+  const holes = round.course.holes;
+  const info = holes[h];
+  const names = nameMap(round.players);
   // Shared rounds: I keep score only for my own foursome; the other groups
   // score on their phones (shown read-only). Side games count everyone.
   const mine = myGroupIds(round, meId);
@@ -38,270 +93,173 @@ export default function Play({ round, setRound, meId, onSettle, onHome }) {
   }, []);
   const pending = round.shared ? pendingCount(round.id) : 0;
 
-  const update = (fn) => setRound((r) => fn(structuredClone(r)));
-  const keypad = useKeypad(hole);
-  const goTo = (n) =>
-    update((r) => {
-      r.currentHole = Math.min(last, Math.max(1, n));
-      return r;
-    });
-  // This hole's scores as they were when it opened, for Undo changes.
-  const snap = useRef({ hole: null, values: {} });
+  const at = (id, i = h) => round.scores[id][i] ?? null;
+  // This hole's scores as they were when it opened, for Undo.
+  const [snap, setSnap] = useState({ hole: null, values: {} });
   useEffect(() => {
-    snap.current = { hole, values: Object.fromEntries(myPlayers.map((p) => [p.id, round.scores[p.id][hole - 1]])) };
+    setSnap({ hole, values: Object.fromEntries(myPlayers.map((p) => [p.id, at(p.id)])) });
+    setNote('');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the hole changes
   }, [hole]);
+  const changed = snap.hole === hole && Object.entries(snap.values).some(([id, v]) => at(id) !== v);
+  const [note, setNote] = useState('');
 
-  function setScore(id, value) {
+  const setScore = (id, value) => {
+    setNote('');
     update((r) => {
       r.scores[id][h] = value == null ? null : Math.max(1, Math.min(15, value));
       return r;
     });
-  }
-
-  function updateGame(gameId, fn) {
+  };
+  const updateGame = (gameId, fn) =>
     update((r) => {
       r.games = r.games.map((g) => (g.id === gameId ? fn(g) : g));
       return r;
     });
-  }
 
+  const pad = useScorePad(hole)(
+    myPlayers.map((p) => p.id),
+    setScore,
+    { hasScore: (id) => at(id) != null },
+  );
+  const active = round.players.find((p) => p.id === pad.activeKey);
+  const missing = myPlayers.filter((p) => at(p.id) == null);
   const wolf = round.games.find((g) => g.type === 'wolf');
   const nassau = round.games.find((g) => g.type === 'nassau');
-  const holeScored = myPlayers.every((p) => round.scores[p.id][h] != null);
-  const wolfMissing = wolf && !wolf.decisions[hole];
-  const kp = keypad(
-    myPlayers.map((p) => p.id),
-    (id, v) => setScore(id, v),
-  );
-  const go = (n) => {
-    kp.close();
-    goTo(n);
-  };
+
   const undo = () => {
-    if (snap.current.hole !== hole) return;
-    const vals = snap.current.values;
     update((r) => {
-      for (const id of Object.keys(vals)) r.scores[id][h] = vals[id] ?? null;
+      for (const [id, v] of Object.entries(snap.values)) r.scores[id][h] = v;
       return r;
     });
-    kp.close();
+    pad.reset();
+    setNote('');
   };
   const save = () => {
-    if (holeScored && hole < last) return go(hole + 1);
-    kp.close();
+    if (hole === last) return onMoney();
+    if (missing.length) {
+      pad.focus(missing[0].id);
+      return setNote(`${missing.map((p) => p.name).join(', ')} still ${missing.length === 1 ? 'needs' : 'need'} a score on hole ${hole}.`);
+    }
+    goTo(hole + 1);
   };
-  // Gross to par so far, for the Total column.
-  const toPar = (id) => {
-    let t = 0;
-    let any = false;
-    round.scores[id].forEach((g, i) => {
-      if (g == null) return;
-      any = true;
-      t += g - round.course.holes[i].par;
-    });
-    return any ? (t === 0 ? 'E' : t > 0 ? `+${t}` : String(t)) : '–';
+
+  const line = (p, readOnly = false) => {
+    const g = at(p.id);
+    const strokes = computed.strokes[p.id][h];
+    return (
+      <ScoreLine
+        key={p.id}
+        name={p.name}
+        // Off the low man, this is a game handicap, not their full one.
+        meta={`${round.handicap?.offLow ? 'Gets' : 'Playing'} ${computed.playing[p.id]}`}
+        active={!readOnly && p.id === pad.activeKey}
+        box={<ScoreBox value={g} strokes={strokes} active={!readOnly && p.id === pad.activeKey} label={p.name} readOnly={readOnly} onClick={() => pad.focus(p.id)} />}
+        net={g == null ? '–' : g - strokes}
+        total={toParText(cardTotals(holes, round.scores[p.id]).grossToPar)}
+      />
+    );
   };
+
+  const status =
+    saveState === 'error' ? (
+      <StatusChip tone="bad">Not saved</StatusChip>
+    ) : saveState === 'saving' ? (
+      <StatusChip>Saving…</StatusChip>
+    ) : myPlayers.some((p) => at(p.id) != null) ? (
+      <StatusChip tone={pending ? 'quiet' : 'good'}>{pending ? 'On this phone' : 'Saved'}</StatusChip>
+    ) : null;
 
   return (
-    <div className="screen play">
-      <div className="topbar">
-        <button className="btn btn-ghost" onClick={onHome}>
-          ‹ Rounds
-        </button>
-        <div className="tabs" role="tablist">
-          {[
-            ['score', 'Score'],
-            ['money', 'Money'],
-            ['card', 'Card'],
-          ].map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <button className="btn btn-ghost" onClick={onSettle}>
-          Settle
-        </button>
-      </div>
+    <>
+      <HoleHead hole={hole} count={last} info={info} tee={round.tee?.name} course={round.course.name} onGo={goTo} />
+      <HoleStrip count={last} hole={hole} done={(i) => myPlayers.every((p) => at(p.id, i) != null)} onGo={goTo} />
 
-      {tab === 'money' && <MoneyView round={round} computed={computed} />}
-      {tab === 'card' && (
-        <Scorecard
-          round={round}
-          computed={computed}
-          onPickHole={(n) => {
-            goTo(n);
-            setTab('score');
-          }}
-        />
+      {wolf && <WolfPicks wolf={wolf} hole={hole} names={names} updateGame={updateGame} />}
+
+      <ScoreHead note="Round = gross to par" />
+      {myPlayers.map((p) => line(p))}
+
+      {computed.games
+        .filter((g) => g.game.type === 'match')
+        .flatMap((g) => g.matchups)
+        // A split match shows the stretch being played on this hole.
+        .filter((m) => !m.range || (h >= m.range[0] && h <= m.range[1]))
+        .map((m, i) => (
+          <MatchCard key={i} names={m.sides.map((side) => side.map((id) => names[id]).join(' & '))} status={m.status} label={m.range ? stretchLabel(m) : null} compact />
+        ))}
+      {nassau && <PressPanel nassau={nassau} hole={hole} names={names} updateGame={updateGame} computed={computed} mine={mine} />}
+
+      {otherGroups.map((g) => (
+        <section key={g.n} className="other-group">
+          <ScoreHead name={`Group ${g.n}`} />
+          {g.ids.map((id) => line(round.players.find((x) => x.id === id), true))}
+        </section>
+      ))}
+      {otherGroups.length > 0 && <p className="hint">Each group keeps its own score on its own phone. Their scores show up here as they go.</p>}
+      {pending > 0 && (
+        <p className="hint sync-pending" role="status">
+          Saved on this phone. {pending === 1 ? '1 change' : `${pending} changes`} will send when there's signal.
+        </p>
       )}
 
-      {tab === 'score' && (
-        <>
-          <HoleBar hole={hole} count={last} info={info} tee={round.tee?.name} course={round.course.name} onGo={go} />
-          <HoleDots
-            count={last}
-            hole={hole}
-            done={(i) => myPlayers.every((p) => round.scores[p.id][i] != null)}
-            onGo={go}
-          />
-
-          {wolf && (
-            <section className="card wolf-card">
-              <div className="wolf-title">
-                🐺 <strong>{names[wolfForHole(wolf.order, hole)]}</strong> is the wolf
-              </div>
-              <div className="wolf-picks">
-                {wolf.order
-                  .filter((id) => id !== wolfForHole(wolf.order, hole))
-                  .map((id) => (
-                    <WolfButton key={id} wolf={wolf} hole={hole} choice={{ partner: id }} updateGame={updateGame}>
-                      + {names[id]}
-                    </WolfButton>
-                  ))}
-                <WolfButton wolf={wolf} hole={hole} choice={{ lone: true }} updateGame={updateGame}>
-                  Lone {wolf.loneMult}×
-                </WolfButton>
-                <WolfButton wolf={wolf} hole={hole} choice={{ blind: true }} updateGame={updateGame}>
-                  Blind {wolf.blindMult}×
-                </WolfButton>
-              </div>
-            </section>
-          )}
-
-          {computed.games
-            .filter((g) => g.game.type === 'match')
-            .flatMap((g) => g.matchups)
-            // A split match shows the stretch being played on this hole.
-            .filter((m) => !m.range || (h >= m.range[0] && h <= m.range[1]))
-            .map((m, i) => (
-              <MatchCard
-                key={i}
-                names={m.sides.map((side) => side.map((id) => names[id]).join(' & '))}
-                status={m.status}
-                label={m.range ? stretchLabel(m) : null}
-                compact
-              />
-            ))}
-          <div className="gg-table">
-            <div className="gg-head">
-              <span>Player</span>
-              <span>Score</span>
-              <span>Net</span>
-              <span>Total</span>
-            </div>
-            {myPlayers.map((p) => {
-              const sc = round.scores[p.id][h];
-              const strokes = computed.strokes[p.id][h];
-              const t = toPar(p.id);
-              return (
-                <div key={p.id} className="gg-row">
-                  <div className="gg-name">
-                    <strong>
-                      {p.name}
-                      <span className="gg-hcp"> ({computed.playing[p.id]})</span>
-                    </strong>
-                  </div>
-                  <ScoreBox
-                    value={sc}
-                    par={info.par}
-                    strokes={strokes}
-                    active={p.id === kp.activeKey}
-                    label={`${p.name} score`}
-                    onClick={() => kp.focus(p.id)}
-                  />
-                  <span className="gg-pts">{sc != null && strokes !== 0 ? sc - strokes : ''}</span>
-                  <span className={`gg-total ${t.startsWith('-') ? 'under' : ''}`}>{t}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          {otherGroups.map((g) => (
-            <div key={g.n} className="gg-table other-group">
-              <div className="gg-head">
-                <span>Group {g.n}</span>
-                <span>Score</span>
-                <span>Net</span>
-                <span>Total</span>
-              </div>
-              {g.ids.map((id) => {
-                const p = round.players.find((x) => x.id === id);
-                const sc = round.scores[id][h];
-                const strokes = computed.strokes[id][h];
-                const t = toPar(id);
-                return (
-                  <div key={id} className="gg-row">
-                    <div className="gg-name">
-                      <strong>
-                        {p.name}
-                        <span className="gg-hcp"> ({computed.playing[id]})</span>
-                      </strong>
-                    </div>
-                    <ScoreBox value={sc} par={info.par} strokes={strokes} label={`${p.name} score`} readOnly />
-                    <span className="gg-pts">{sc != null && strokes !== 0 ? sc - strokes : ''}</span>
-                    <span className={`gg-total ${t.startsWith('-') ? 'under' : ''}`}>{t}</span>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-          {otherGroups.length > 0 && (
-            <p className="hint other-groups-hint">Each group keeps its own score on its own phone. Their scores show up here as they go.</p>
-          )}
-          {pending > 0 && (
-            <p className="hint sync-pending" role="status">
-              Saved on this phone. {pending === 1 ? '1 change' : `${pending} changes`} will send when there's signal.
+      <ScorePad
+        pad={pad}
+        name={active?.name}
+        hole={hole}
+        value={active ? at(active.id) : null}
+        status={status}
+        note={
+          note ? (
+            <p className="pad-note" role="alert">
+              {note}
             </p>
-          )}
-
-          {nassau && (
-            <PressPanel nassau={nassau} hole={hole} names={names} updateGame={updateGame} computed={computed} mine={mine} />
-          )}
-
-          {!kp.open && (
-            <div className="sticky-bottom bottom-bar">
-              <Totals players={round.players} totals={computed.totals} />
-              {hole < last ? (
-                <button className="btn btn-primary btn-xl" onClick={() => go(hole + 1)} disabled={!holeScored}>
-                  {holeScored ? (wolfMissing ? 'Next hole (no wolf pick)' : `Next: hole ${hole + 1}`) : 'Enter every score'}
-                </button>
-              ) : (
-                <button className="btn btn-primary btn-xl" onClick={onSettle}>
-                  {computed.finished ? 'Finish & settle up' : `Settle up (thru ${computed.holesComplete})`}
-                </button>
-              )}
-            </div>
-          )}
-          <Keypad kp={kp} onUndo={undo} onSave={save} saveLabel={holeScored && hole < last ? 'Save scores' : 'Done'} />
-        </>
-      )}
-    </div>
+          ) : wolf && !missing.length && !wolf.decisions[hole] ? (
+            <p className="pad-note">No wolf pick on this hole yet.</p>
+          ) : null
+        }
+        canUndo={changed}
+        onUndo={undo}
+        saveLabel={hole === last ? (computed.finished ? 'Settle up' : 'See the money') : missing.length || changed ? 'Save hole' : 'Next hole'}
+        onSave={save}
+      />
+    </>
   );
 }
 
-function WolfButton({ wolf, hole, choice, updateGame, children }) {
+function WolfPicks({ wolf, hole, names, updateGame }) {
+  const leader = wolfForHole(wolf.order, hole);
   const current = wolf.decisions[hole];
-  const on =
-    current &&
-    ((choice.partner && current.partner === choice.partner) ||
-      (choice.lone && current.lone) ||
-      (choice.blind && current.blind));
+  const options = [
+    ...wolf.order.filter((id) => id !== leader).map((id) => ({ choice: { partner: id }, label: `With ${names[id]}`, on: current?.partner === id })),
+    { choice: { lone: true }, label: `Lone ${wolf.loneMult}×`, on: !!current?.lone },
+    { choice: { blind: true }, label: `Blind ${wolf.blindMult}×`, on: !!current?.blind },
+  ];
   return (
-    <button
-      className={`chip big ${on ? 'on' : ''}`}
-      onClick={() =>
-        updateGame(wolf.id, (g) => {
-          const decisions = { ...g.decisions };
-          if (on) delete decisions[hole];
-          else decisions[hole] = choice;
-          return { ...g, decisions };
-        })
-      }
-    >
-      {children}
-    </button>
+    <section className="wolf">
+      <p>
+        <strong>{names[leader]}</strong> is the wolf
+      </p>
+      <div className="chips">
+        {options.map((o) => (
+          <button
+            key={o.label}
+            className={`chip ${o.on ? 'on' : ''}`}
+            aria-pressed={o.on}
+            onClick={() =>
+              updateGame(wolf.id, (g) => {
+                const decisions = { ...g.decisions };
+                if (o.on) delete decisions[hole];
+                else decisions[hole] = o.choice;
+                return { ...g, decisions };
+              })
+            }
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -310,29 +268,25 @@ function PressPanel({ nassau, hole, names, updateGame, computed, mine }) {
   const segStart = segment === 'front' ? 1 : 10;
   if (hole === segStart) return null; // a press on the first hole of a nine is just the main bet
   const result = computed.games.find((g) => g.game.id === nassau.id);
+  // Presses only for matches my foursome is in.
+  const matches = nassau.matchups.map(([a, b], mi) => ({ a, b, mi })).filter(({ a, b }) => [...a, ...b].some((id) => mine.includes(id)));
+  if (!matches.length) return null;
   return (
-    <section className="card">
-      <h3>Press ({segment === 'front' ? 'front 9' : 'back 9'}) starting this hole</h3>
+    <section className="press">
+      <SectionHead sub={`A new ${segment === 'front' ? 'front 9' : 'back 9'} match starting on hole ${hole}`}>Press</SectionHead>
       <div className="stack">
-        {nassau.matchups.map(([a, b], mi) => {
-          // Presses only for matches my foursome is in.
-          if (![...a, ...b].some((id) => mine.includes(id))) return null;
+        {matches.map(({ a, b, mi }) => {
           const label = `${a.map((id) => names[id]).join(' & ')} vs ${b.map((id) => names[id]).join(' & ')}`;
-          const exists = (nassau.presses ?? []).some(
-            (p) => p.matchup === mi && p.segment === segment && p.hole === hole,
-          );
-          const autoHere = result?.matchups[mi].segments
-            .find((s) => s.key === segment)
-            ?.bets.some((bet) => bet.auto && bet.hole === hole);
+          const exists = (nassau.presses ?? []).some((p) => p.matchup === mi && p.segment === segment && p.hole === hole);
+          const autoHere = result?.matchups[mi].segments.find((s) => s.key === segment)?.bets.some((bet) => bet.auto && bet.hole === hole);
           return (
             <button
               key={mi}
               className={`option ${exists ? 'on' : ''}`}
+              aria-pressed={exists}
               onClick={() =>
                 updateGame(nassau.id, (g) => {
-                  const presses = (g.presses ?? []).filter(
-                    (p) => !(p.matchup === mi && p.segment === segment && p.hole === hole),
-                  );
+                  const presses = (g.presses ?? []).filter((p) => !(p.matchup === mi && p.segment === segment && p.hole === hole));
                   if (!exists) presses.push({ matchup: mi, segment, hole });
                   return { ...g, presses };
                 })
