@@ -85,6 +85,28 @@ export function defaultSplit(n = 18) {
   ];
 }
 
+// The usual ways to split a round: two 9-hole, three 6-hole or six 3-hole
+// matches (18 holes), or 9 holes as three 3s. [parts, holes each]
+export const splitShapes = (n = 18) => [2, 3, 6].filter((parts) => n % parts === 0 && n / parts >= 3).map((parts) => [parts, n / parts]);
+const COUNT = { 2: 'Two', 3: 'Three', 6: 'Six' };
+export const shapeName = (parts, size) => `${COUNT[parts]} ${size}-hole matches`;
+
+// Split holes 1..n evenly. Formats already picked stay, in order; new
+// stretches take ones not used yet from `fill`, then go round again.
+export function splitInto(segs, n, parts, fill = ['scramble', 'fourball', 'singles', 'shamble', 'foursomes']) {
+  const size = n / parts;
+  const used = segs.slice(0, parts).map((x) => x.format);
+  for (let i = used.length; i < parts; i++) used.push(fill.find((f) => !used.includes(f)) ?? fill[i % fill.length]);
+  return used.map((format, i) => ({ from: i * size + 1, to: (i + 1) * size, format, points: segs[i]?.points ?? 1 }));
+}
+
+// "Six 3-hole matches" when the stretches are one of the usual shapes, else null.
+export function splitShape(segs) {
+  const n = segs.at(-1)?.to ?? 0;
+  const hit = splitShapes(n).find(([parts, size]) => segs.length === parts && segs.every((x, i) => x.from === i * size + 1));
+  return hit ? shapeName(...hit) : null;
+}
+
 export function parseSplit(text, n = 18) {
   if (!isSplit(text)) return null;
   const segs = text

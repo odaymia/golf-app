@@ -44,7 +44,14 @@ begin
              at time zone 'America/Los_Angeles')::date as day,
            r.created_at as at, h.n::int as hole, (h.v->>'par')::int as par,
            case when jsonb_typeof(e.value) = 'number' then (e.value #>> '{}')::int end as gross,
-           false as one_ball,
+           -- a split match's scramble and alternate shot holes
+           exists (
+             select 1
+             from jsonb_array_elements(coalesce(r.setup->'games', '[]'::jsonb)) g
+             cross join lateral jsonb_array_elements(case when jsonb_typeof(g->'segments') = 'array' then g->'segments' else '[]'::jsonb end) sg
+             where g->>'type' = 'match' and sg->>'format' in ('scramble', 'foursomes')
+               and h.n between (sg->>'from')::int and (sg->>'to')::int
+           ) as one_ball,
            exists (select 1 from casual_entries f where f.round_id = r.id and f.key = 'status' and f.value = '"final"'::jsonb) as final
     from casual_round_players p
     join casual_rounds r on r.id = p.round_id

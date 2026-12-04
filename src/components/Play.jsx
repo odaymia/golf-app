@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { computeRound } from '../lib/games/round.js';
 import { segmentForHole } from '../lib/games/nassau.js';
+import { teamBallAt } from '../lib/games/match.js';
 import { wolfForHole } from '../lib/games/wolf.js';
 import { cardTotals, pointsText, toParText } from '../lib/display.js';
 import Settle from './Settle.jsx';
 import EndRound from './EndRound.jsx';
 import Scorecard from './Scorecard.jsx';
+import { SPLIT_WORDS } from '../lib/roundSetup.js';
 import { gameLines, nameMap, stretchLabel } from './gameSummary.js';
 import MatchCard from './MatchCard.jsx';
 import { HoleHead, HoleStrip, ScoreBox, ScoreHead, ScoreLine, ScorePad } from './ScoreEntryParts.jsx';
@@ -143,10 +145,25 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
   const changed = snap.hole === hole && Object.entries(snap.values).some(([id, v]) => at(id) !== v);
   const [note, setNote] = useState('');
 
-  const setScore = (id, value) => {
+  // One row per player, or per team on a one-ball hole of a split match
+  // (scramble, alternate shot): the team's score goes on both partners' cards.
+  const rowsFor = (players) => {
+    const rows = [];
+    for (const p of players) {
+      if (rows.some((r) => r.ids.includes(p.id))) continue;
+      const ball = teamBallAt(computed.games, p.id, h);
+      const ids = ball ? ball.match.sides[ball.side] : [p.id];
+      rows.push({ key: ids.join('+'), ids, name: ids.map((id) => names[id]).join(' & '), ball });
+    }
+    return rows;
+  };
+  const rows = rowsFor(myPlayers);
+  const teamHole = rows.some((r) => r.ball);
+
+  const setScore = (key, value) => {
     setNote('');
     update((r) => {
-      r.scores[id][h] = value == null ? null : Math.max(1, Math.min(15, value));
+      for (const id of key.split('+')) r.scores[id][h] = value == null ? null : Math.max(1, Math.min(15, value));
       return r;
     });
   };
@@ -157,12 +174,12 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
     });
 
   const pad = useScorePad(hole)(
-    myPlayers.map((p) => p.id),
+    rows.map((r) => r.key),
     setScore,
-    { hasScore: (id) => at(id) != null },
+    { hasScore: (key) => at(key.split('+')[0]) != null },
   );
-  const active = round.players.find((p) => p.id === pad.activeKey);
-  const missing = myPlayers.filter((p) => at(p.id) == null);
+  const active = rows.find((r) => r.key === pad.activeKey);
+  const missing = rows.filter((r) => at(r.ids[0]) == null);
   const wolf = round.games.find((g) => g.type === 'wolf');
   const nassau = round.games.find((g) => g.type === 'nassau');
   // Stableford on: the last two columns are points, like league rounds.
@@ -179,7 +196,7 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
   const save = () => {
     if (hole === last) return canEnd ? onEnd() : onMoney();
     if (missing.length) {
-      pad.focus(missing[0].id);
+      pad.focus(missing[0].key);
       return setNote(`${missing.map((p) => p.name).join(', ')} still ${missing.length === 1 ? 'needs' : 'need'} a score on hole ${hole}.`);
     }
     goTo(hole + 1);
@@ -205,6 +222,25 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
     );
   };
 
+  // A team's one ball: gross and net, with the team's strokes.
+  const teamLine = (r) => {
+    const g = at(r.ids[0]);
+    const { match, side } = r.ball;
+    const strokes = match.teamStrokes[side][h];
+    const on = r.key === pad.activeKey;
+    return (
+      <ScoreLine
+        key={r.key}
+        name={r.name}
+        meta={`${SPLIT_WORDS[match.format]}: one team score`}
+        active={on}
+        box={<ScoreBox value={g} strokes={strokes} active={on} label={r.name} onClick={() => pad.focus(r.key)} />}
+        net={g == null ? '–' : g - strokes}
+        total="–"
+      />
+    );
+  };
+
   const status =
     saveState === 'error' ? (
       <StatusChip tone="bad">Not saved</StatusChip>
@@ -221,8 +257,8 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
 
       {wolf && <WolfPicks wolf={wolf} hole={hole} names={names} updateGame={updateGame} />}
 
-      <ScoreHead note={stableford ? 'Round = Stableford points so far' : 'Round = gross to par'} second={stableford ? 'Points' : 'Net'} />
-      {myPlayers.map((p) => line(p))}
+      <ScoreHead name={teamHole ? 'Team' : 'Player'} note={stableford ? 'Round = Stableford points so far' : teamHole ? null : 'Round = gross to par'} second={stableford ? 'Points' : 'Net'} />
+      {rows.map((r) => (r.ball ? teamLine(r) : line(round.players.find((p) => p.id === r.ids[0]))))}
       {stableford?.teamTotals && (
         <p className="hint">
           Stableford teams: <strong>{gameLines(stableford, round.players)[0].text}</strong>
@@ -257,7 +293,7 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
         name={active?.name}
         hole={hole}
         par={round.course.holes[hole - 1].par}
-        value={active ? at(active.id) : null}
+        value={active ? at(active.ids[0]) : null}
         status={status}
         note={
           note ? (

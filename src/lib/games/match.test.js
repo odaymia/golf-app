@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { holeResults, matchStatus, describeMatch, scoreMatchPlay, matchSummary } from './match.js';
+import { holeResults, matchStatus, describeMatch, scoreMatchPlay, matchSummary, teamBallAt } from './match.js';
+import { computeRound } from './round.js';
 import { makeCtx, matchCard, parCard, sum } from './test-helpers.js';
 
 const status = (seq) => {
@@ -197,10 +198,76 @@ describe('split match: different formats over different holes', () => {
     expect(r.balances).toEqual({ a: 500, b: 500, c: -500, d: -500 });
   });
 
-  it('ignores segments for anything but 2 vs 2', () => {
-    const ctx = makeCtx(['a', 'b'], matchCard('a================='));
+  it('1 vs 1: every stretch is a singles match', () => {
+    const ctx = makeCtx(['a', 'b'], matchCard('a=====b=====a====='));
     const r = scoreMatchPlay(ctx, { net: false, stake: 1000, matchups: [[['a'], ['b']]], segments });
-    expect(r.matchups).toHaveLength(1);
+    expect(r.matchups.map((m) => [m.format, m.range, m.status.winner])).toEqual([
+      ['singles', [0, 5], 0],
+      ['singles', [6, 11], 1],
+      ['singles', [12, 17], 0],
+    ]);
     expect(r.balances).toEqual({ a: 1000, b: -1000 });
+  });
+
+  describe('one ball per team (scramble, alternate shot)', () => {
+    const six = ['scramble', 'fourball', 'singles', 'shamble', 'foursomes', 'fourball'].map((format, i) => ({ from: i * 3 + 1, to: i * 3 + 3, format }));
+    const players = [8, 16, 10, 24].map((index, i) => ({ id: ids[i], name: ids[i], index }));
+    const holes = Array.from({ length: 18 }, (_, i) => ({ par: 4, hcp: i + 1 }));
+    // Course handicap = index on a 72 / 113 par 72.
+    const play = (scores, { offLow = true, net = true } = {}) =>
+      computeRound({
+        course: { holes },
+        tee: { rating: 72, slope: 113 },
+        players,
+        handicap: { allowance: 100, offLow },
+        games: [{ id: 'match', type: 'match', net, stake: 500, matchups: [[['a', 'b'], ['c', 'd']]], segments: six }],
+        scores: Object.fromEntries(ids.map((id) => [id, holes.map((_, h) => scores[id]?.[h] ?? null)])),
+      });
+
+    it('six 3-hole matches, each its own format', () => {
+      const r = play({});
+      expect(r.games[0].matchups.map((m) => [m.format, m.range[0] + 1, m.range[1] + 1, !!m.teamBall])).toEqual([
+        ['scramble', 1, 3, true],
+        ['fourball', 4, 6, false],
+        ['singles', 7, 9, false],
+        ['singles', 7, 9, false],
+        ['shamble', 10, 12, false],
+        ['foursomes', 13, 15, true],
+        ['fourball', 16, 18, false],
+      ]);
+    });
+
+    it('uses the team handicap, worked out before strokes off the low man', () => {
+      // Scramble: 35% of 8 + 15% of 16 = 5.2 -> 5; 35% of 10 + 15% of 24 = 7.1 -> 7.
+      // Alternate shot: (8 + 16) / 2 = 12; (10 + 24) / 2 = 17.
+      const total = (m) => m.teamStrokes.map((s) => s.reduce((x, y) => x + y, 0));
+      const off = play({}).games[0].matchups.filter((m) => m.teamBall);
+      expect(off.map(total)).toEqual([[0, 2], [0, 5]]);
+      const full = play({}, { offLow: false }).games[0].matchups.filter((m) => m.teamBall);
+      expect(full.map(total)).toEqual([[5, 7], [12, 17]]);
+      expect(play({}, { net: false }).games[0].matchups.filter((m) => m.teamBall).map(total)).toEqual([[0, 0], [0, 0]]);
+    });
+
+    it('counts the team’s score once and pays both partners', () => {
+      // Holes 1 and 2: both teams make 4; c & d get a stroke on each, so they win 2 & 1.
+      const r = play({ a: [4, 4], b: [4, 4], c: [4, 4], d: [4, 4] });
+      const m = r.games[0].matchups[0];
+      expect(m.sideScores.map((s) => s.slice(0, 3))).toEqual([[4, 4, null], [3, 3, null]]);
+      expect(m.text).toBe('2 & 1');
+      expect(r.totals).toEqual({ a: -500, b: -500, c: 500, d: 500 });
+    });
+
+    it('a score on only one partner’s card still counts for the team', () => {
+      const r = play({ a: [3], d: [5] }, { net: false });
+      expect(r.games[0].matchups[0].results[0]).toBe(1);
+      expect(sum(r.totals)).toBe(0);
+    });
+
+    it('knows which team’s ball a player is on, hole by hole', () => {
+      const { games } = play({});
+      expect(teamBallAt(games, 'd', 1)).toMatchObject({ side: 1, match: { format: 'scramble' } });
+      expect(teamBallAt(games, 'a', 3)).toBe(null);
+      expect(teamBallAt(games, 'a', 14)).toMatchObject({ side: 0, match: { format: 'foursomes' } });
+    });
   });
 });

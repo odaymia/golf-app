@@ -37,11 +37,15 @@ export function coursePar(holes) {
 export function buildContext(round) {
   const holes = round.course.holes;
   const playing = playingHandicaps(round.players, round.tee, coursePar(holes), round.handicap);
+  // Before strokes off the low man: team handicaps (scramble) start from these.
+  const full = playingHandicaps(round.players, round.tee, coursePar(holes), { ...round.handicap, offLow: false });
   return {
     players: round.players,
     holes,
     gross: round.scores,
     playing,
+    full,
+    offLow: !!round.handicap?.offLow,
     strokes: strokeTable(playing, holes),
   };
 }

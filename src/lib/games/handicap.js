@@ -51,3 +51,11 @@ export function strokeTable(playing, holes) {
   }
   return table;
 }
+
+// Team handicap for one-ball formats, from the players' playing handicaps:
+// scramble 35% of the lower + 15% of the higher; foursomes half the total.
+export function teamHandicap(format, handicaps) {
+  const [lo, hi] = [...handicaps].sort((x, y) => x - y);
+  if (format === 'scramble') return Math.round(0.35 * lo + 0.15 * (hi ?? lo));
+  return Math.round(((lo ?? 0) + (hi ?? 0)) / 2);
+}

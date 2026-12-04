@@ -4,6 +4,7 @@ import { stablefordPoints, naturalBonus, holeStableford, rank, awardPoints, comp
 import { standings, computeLeague, roundRobinWeek } from './season.js';
 import { indexesByEvent, playingHandicap } from './leagueHandicap.js';
 import {
+  ballsCounted,
   defaultLeagueSettings,
   leagueSettings,
   normalizeSettings,
@@ -11,7 +12,9 @@ import {
   presetTable,
   seasonOptions,
   scoringOptions,
+  shortFormat,
   tableForTier,
+  teamScoreOptions,
 } from './format.js';
 
 const course = { holes: PARS.map((par, i) => ({ par, hcp: HCPS[i] })), tee: { rating: 72, slope: 113 } };
@@ -205,6 +208,49 @@ describe('team events', () => {
       ['Eagles', 142, -2],
       ['Hawks', 145, 1],
     ]);
+  });
+
+  it('best 2 and best 3 of a team of 4, net and Stableford', () => {
+    const fours = Array.from({ length: 8 }, (_, i) => ({ ...members[0], id: `p${i}`, name: `P${i}`, team: i < 4 ? 'Eagles' : 'Hawks' }));
+    const scores = Object.fromEntries(fours.map((m) => [m.id, card()]));
+    // Hole 1 (par 4): Eagles 3, 3, 4, 7; Hawks 3, 4, 4, 4.
+    scores.p0 = card({ 1: 3 });
+    scores.p1 = card({ 1: 3 });
+    scores.p3 = card({ 1: 7 });
+    scores.p4 = card({ 1: 3 });
+    const run = (teamScore, extra = {}, who = scores) =>
+      Object.fromEntries(
+        computeEvent({ settings: settings({ kind: 'tournament', unit: 'teams', teamSize: 4, net: false, teamScore, ...extra }), event: { course }, members: fours, scores: who }).board.map((e) => [e.key, e.toPar ?? e.value]),
+      );
+    expect(run('bestBall')).toEqual({ Eagles: -1, Hawks: -1 });
+    expect(run('best2')).toEqual({ Eagles: -2, Hawks: -1 });
+    expect(run('best3')).toEqual({ Eagles: -2, Hawks: -1 });
+    expect(run('aggregate')).toEqual({ Eagles: 1, Hawks: -1 });
+    // Stableford: the most points. Par is 2 a ball.
+    expect(run('best2', { scoring: 'stableford' })).toEqual({ Eagles: 18 * 4 + 2, Hawks: 18 * 4 + 1 });
+    // Nothing for a hole until the whole team has a score on it.
+    expect(run('best2', {}, { ...scores, p3: card().map((g, i) => (i === 0 ? null : g)) }).Eagles).toBe(0);
+  });
+
+  it('best 3 with two players there: both count, ranked by score to par', () => {
+    const list = ['a', 'b', 'c', 'd', 'e'].map((id, i) => ({ ...members[0], id, name: id, team: i < 2 ? 'Short' : 'Full' }));
+    const r = computeEvent({
+      settings: settings({ unit: 'teams', teamSize: 4, net: false, teamScore: 'best3', pointsTable: [10, 5] }),
+      event: { course },
+      members: list,
+      scores: { a: card(), b: card(), c: card({ 1: 3 }), d: card(), e: card() },
+    });
+    expect(r.points).toEqual({ Full: 10, Short: 5 });
+  });
+
+  it('team score choices fit the team size', () => {
+    expect(teamScoreOptions(2).map((x) => x[1])).toEqual(['Best 1', 'All 2']);
+    expect(teamScoreOptions(4).map((x) => x[1])).toEqual(['Best 1', 'Best 2', 'Best 3', 'All 4']);
+    expect(teamScoreOptions(8).map((x) => x[1])).toEqual(['Best 1', 'Best 2', 'Best 3', 'Best 4', 'All 8']);
+    expect(ballsCounted('best3', 2)).toBe(2);
+    expect(leagueSettings({ teamScore: 'best2' }).teamScore).toBe('best2');
+    expect(leagueSettings({ teamScore: 'nonsense' }).teamScore).toBe('bestBall');
+    expect(shortFormat(leagueSettings({ kind: 'tournament', unit: 'teams', teamSize: 4, teamScore: 'best2' }))).toBe('Net stroke play · 4-player teams, best 2 count');
   });
 
   it('teams of 8: best ball and every ball, over two foursomes', () => {

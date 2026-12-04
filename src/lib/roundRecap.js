@@ -2,6 +2,8 @@
 // the AI recap (supabase/functions/round-recap). Pure: no React, network or
 // storage. Money arrives in integer cents and leaves as whole dollars text.
 
+import { ONE_BALL } from './games/match.js';
+
 const RESULT = (d) =>
   d <= -3 ? 'albatross' : d === -2 ? 'eagle' : d === -1 ? 'birdie' : d === 0 ? 'par' : d === 1 ? 'bogey' : d === 2 ? 'double' : 'triple+';
 
@@ -37,7 +39,7 @@ const dollars = (cents) => {
 
 // players: [{ name, card, strokes?, moneyCents? }]. Returns the facts object
 // the recap function reads, best round first (net when handicaps are used).
-export function recapFacts({ course, holes, players, net = false, games = [], matches = [], payments = [] }) {
+export function recapFacts({ course, holes, players, net = false, games = [], matches = [], payments = [], note = null }) {
   const rows = players.map((p) => {
     const st = playerStats(holes, p.card, p.strokes);
     const row = {
@@ -68,6 +70,7 @@ export function recapFacts({ course, holes, players, net = false, games = [], ma
     ...(games.length ? { games } : {}),
     ...(matches.length ? { matches } : {}),
     ...(payments.length ? { payments } : {}),
+    ...(note ? { note } : {}),
   };
 }
 
@@ -75,6 +78,7 @@ export function recapFacts({ course, holes, players, net = false, games = [], ma
 export function casualRecapFacts(round, computed, gameTitle) {
   const names = Object.fromEntries(round.players.map((p) => [p.id, p.name]));
   const hasMoney = computed.games.length > 0;
+  const shared = round.games.flatMap((g) => (g.segments ?? []).filter((x) => ONE_BALL.includes(x.format))).map((x) => `${x.from}-${x.to}`);
   return recapFacts({
     course: round.course.name,
     holes: round.course.holes,
@@ -85,6 +89,7 @@ export function casualRecapFacts(round, computed, gameTitle) {
       strokes: computed.strokes?.[p.id] ?? [],
       moneyCents: hasMoney ? computed.totals[p.id] ?? 0 : null,
     })),
+    note: shared.length ? `Holes ${shared.join(', ')} were one ball per team: both partners show the team's score there, so credit the team, not one player.` : null,
     games: computed.games.map((g) => gameTitle(g.game)),
     payments: computed.payments.map((x) => `${names[x.from]} pays ${names[x.to]} $${Math.round(x.cents / 100)}`),
   });

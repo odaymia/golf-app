@@ -16,6 +16,7 @@ import {
   gameSettingsText,
   MAX_PLAYERS,
 } from './roundSetup.js';
+import { splitInto } from './league/ryder.js';
 import { computeRound } from './games/round.js';
 
 const four = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase(), index: 10 }));
@@ -124,6 +125,29 @@ describe('buildGames', () => {
     expect(g.segments).not.toBe(s.match.split);
     s.match.format = 'each';
     expect(buildGames(s, four).find((x) => x.type === 'match').segments).toBeUndefined();
+  });
+
+  it('1 vs 1 splits into singles matches', () => {
+    const s = defaultSettings();
+    s.match.on = true;
+    s.match.split = splitInto([], 18, 6);
+    expect(buildGames(s, four.slice(0, 2))[0].segments.map((x) => [x.from, x.to, x.format])).toEqual([1, 4, 7, 10, 13, 16].map((f) => [f, f + 2, 'singles']));
+    expect(buildGames(s, four.slice(0, 3))[0].segments).toBeUndefined();
+    expect(gameProblems(s, 2)).toEqual([]);
+  });
+
+  it('one-ball holes can’t be mixed with games off each player’s own score', () => {
+    const s = defaultSettings();
+    s.match.on = true;
+    s.match.split = splitInto([], 18, 3); // scramble, four-ball, singles
+    expect(gameProblems(s, 4)).toEqual([]);
+    s.skins.on = true;
+    expect(gameProblems(s, 4)[0]).toMatch(/Skins can’t be played too/);
+    expect(gameProblems(s, 2)).toEqual([]); // 1 vs 1 plays them all as singles
+    s.match.split = splitInto([], 18, 3, ['fourball', 'shamble', 'singles']);
+    expect(gameProblems(s, 4)).toEqual([]);
+    expect(gameProblems(s, 4, 9)[0]).toMatch(/must end on hole 9/); // course changed to 9 holes
+    expect(gameSettingsText('match', s.match, 4)).toContain('Three 6-hole matches: Best ball, Combined, Singles');
   });
 
   it('defaults: no games until you pick them', () => {

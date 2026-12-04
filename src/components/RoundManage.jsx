@@ -175,7 +175,7 @@ export default function RoundManage({ data, event, computed, reload, onDeleted }
                 ))}
                 <button className={`option ${split ? 'on' : ''}`} onClick={() => changeFormat('split')} disabled={busy}>
                   Split round
-                  <span className="option-help">Different formats over different holes, e.g. 1–6 scramble, 7–12 best ball, 13–18 singles. Each stretch is its own match.</span>
+                  <span className="option-help">Three 6-hole matches, six 3-hole matches, or your own stretches of holes. Each one is its own match with its own format.</span>
                 </button>
               </div>
               {split && (

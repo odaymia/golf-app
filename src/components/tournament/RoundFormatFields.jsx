@@ -16,7 +16,7 @@ export default function RoundFormatFields({ value, n, disabled = false, onChange
                 {f.short}
               </option>
             ))}
-            <option value="split">Split round</option>
+            <option value="split">Split round (three 6s, six 3s…)</option>
           </select>
         </label>
         {format !== 'split' && (

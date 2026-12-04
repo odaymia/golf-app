@@ -1,5 +1,6 @@
 import { bestBall, holeCount, scoreFor } from './scores.js';
 import { emptyBalances, payTeamBet } from './money.js';
+import { strokesOnHole, teamHandicap } from './handicap.js';
 
 // Per-hole result between two sides (each side = 1 or 2 players, best ball):
 // 1 = side A won the hole, -1 = side B won, 0 = halved, null = not scored.
@@ -61,10 +62,36 @@ function sideLabel(ctx, side) {
 // Each matchup is worth `stake` per player to the side that's ahead.
 // Balances show where the money stands if the round ended now.
 //
-// Split match (2 vs 2 only): `segments: [{ from, to, format }]` (1-based,
-// inclusive) plays different formats over different holes, each its own
-// bet worth `stake`: 'fourball' (best ball), 'shamble' (both balls added)
-// or 'singles' (two bets: first vs first, second vs second).
+// Split match: `segments: [{ from, to, format }]` (1-based, inclusive) plays
+// different formats over different holes, each its own bet worth `stake`:
+// 'fourball' (best ball), 'shamble' (both balls added), 'singles' (two bets:
+// first vs first, second vs second), or one ball per team: 'scramble' and
+// 'foursomes' (alternate shot). 1 vs 1: every stretch is singles.
+// One-ball holes: the team's score is on both partners' cards and counts once,
+// with the team's own handicap (teamHandicap; off the lower team when the
+// round plays off the low man), as in leagues.
+export const ONE_BALL = ['scramble', 'foursomes'];
+
+// The two teams' strokes per hole on a one-ball stretch.
+function teamStrokes(ctx, sides, format) {
+  const base = ctx.full ?? ctx.playing ?? {};
+  const hcps = sides.map((side) => teamHandicap(format, side.map((id) => base[id] ?? 0)));
+  const low = ctx.offLow ? Math.min(...hcps) : 0;
+  return hcps.map((x) => ctx.holes.map((h) => strokesOnHole(x - low, h.hcp, ctx.holes.length)));
+}
+
+// The one-ball match a player is in on a hole (0-based) of a computed round,
+// as { match, side }, or null when everyone plays their own ball there.
+export function teamBallAt(games, id, h) {
+  for (const g of games)
+    for (const match of g.game?.type === 'match' ? g.matchups : []) {
+      if (!match.teamBall || h < match.range[0] || h > match.range[1]) continue;
+      const side = match.sides.findIndex((ids) => ids.includes(id));
+      if (side >= 0) return { match, side };
+    }
+  return null;
+}
+
 export function scoreMatchPlay(ctx, game) {
   const balances = emptyBalances(ctx.players.map((p) => p.id));
   const n = holeCount(ctx);
@@ -72,7 +99,13 @@ export function scoreMatchPlay(ctx, game) {
     const from = seg ? seg.from - 1 : 0;
     const to = seg ? seg.to - 1 : n - 1;
     const combined = seg?.format === 'shamble';
+    const teamBall = ONE_BALL.includes(seg?.format);
+    const strokes = teamBall ? (game.net ? teamStrokes(ctx, [a, b], seg.format) : [a, b].map(() => ctx.holes.map(() => 0))) : null;
     const sideScore = (side, h) => {
+      if (teamBall) {
+        const id = side.find((x) => ctx.gross[x]?.[h] != null);
+        return id == null ? null : ctx.gross[id][h] - strokes[side === a ? 0 : 1][h];
+      }
       if (!combined) return bestBall(ctx, side, h, game.net);
       let t = 0;
       for (const id of side) {
@@ -104,11 +137,13 @@ export function scoreMatchPlay(ctx, game) {
       text: describeMatch(status),
       format: seg?.format ?? (a.length === 1 ? 'singles' : 'fourball'),
       ...(seg ? { range: [from, to] } : {}),
+      ...(teamBall ? { teamBall: true, teamStrokes: strokes } : {}),
     };
   };
   const matchups = game.matchups.flatMap(([a, b]) => {
-    const segs = game.segments?.length && a.length === 2 && b.length === 2 ? game.segments : null;
+    const segs = game.segments?.length && a.length === b.length && a.length <= 2 ? game.segments : null;
     if (!segs) return [one(a, b, null)];
+    if (a.length === 1) return segs.map((seg) => one(a, b, { ...seg, format: 'singles' }));
     return segs.flatMap((seg) =>
       seg.format === 'singles' ? [one([a[0]], [b[0]], seg), one([a[1]], [b[1]], seg)] : [one(a, b, seg)],
     );

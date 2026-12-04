@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { gameAvailable, gameLimitText, gameSettingsText, GAME_INFO, teamOptions } from '../lib/roundSetup.js';
+import { gameAvailable, gameLimitText, gameSettingsText, GAME_INFO, SPLIT_WORDS, teamOptions } from '../lib/roundSetup.js';
 import { FormRow, PickerRow, Seg, Switch, SwitchRow } from './controls.jsx';
 import StablefordScoring from './StablefordScoring.jsx';
 import SplitEditor from './SplitEditor.jsx';
@@ -237,15 +237,19 @@ function GameOptions({ type, s, set, playerCount, holeCount, allowSplit, teamsPi
           />
         </FormRow>
       )}
-      {type === 'match' && allowSplit && four && s.format === 'teams' && (
+      {type === 'match' && allowSplit && (playerCount === 2 || (four && s.format === 'teams')) && (
         <>
-          <SwitchRow label="Split the round" note="Different formats over different holes." checked={!!s.split} onChange={(v) => set('split', v ? splitDefault(holeCount) : null)} />
+          <SwitchRow label="Split the round" note={four ? 'Three 6-hole or six 3-hole matches, each with its own format.' : 'Three 6-hole or six 3-hole matches.'} checked={!!s.split} onChange={(v) => set('split', v ? splitDefault(holeCount) : null)} />
           {s.split && (
             <SplitEditor
               segs={s.split}
               n={holeCount}
-              formats={['fourball', 'shamble', 'singles']}
-              hint={`Each stretch is its own $${s.stake || 0} match. A singles stretch is two matches: first player on each team vs each other, and second vs second.`}
+              formats={four ? Object.keys(SPLIT_WORDS) : []}
+              names={SPLIT_WORDS}
+              fill={['fourball', 'shamble', 'singles']}
+              hint={`Each stretch is its own $${s.stake || 0} match.${
+                four ? ' Singles is two matches: first player on each team vs each other, and second vs second. Scramble and alternate shot are one ball and one score per team.' : ''
+              }`}
               onChange={(next) => set('split', next)}
             />
           )}

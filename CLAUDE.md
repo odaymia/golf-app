@@ -345,12 +345,17 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
     balances = winnings − entry; nothing owed before a full hole. Setup:
     "By place" next to the other payout buttons (entry defaults to $20).
     Old rounds with a stand-alone `places` game still score (`scorePlaces`).
-  - Split match (casual, 2 vs 2 teams only): `game.segments`
-    `[{ from, to, format }]` (best ball 'fourball', combined 'shamble',
-    'singles'); each stretch is its own bet worth `stake`, a singles stretch
-    is two bets (first vs first, second vs second). Paid as of now like every
-    match. Setup: "Split the round" switch under Match play (2 vs 2 teams);
-    no scramble/alternate shot in casual rounds (scores are per player).
+  - Split match (casual, 2 vs 2 teams or 1 vs 1): `game.segments`
+    `[{ from, to, format }]`; each stretch is its own match worth `stake`, a
+    singles stretch is two (first vs first, second vs second). Paid as of now
+    like every match. Setup: "Split the round" under Match play, with Two 9s /
+    Three 6s / Six 3s. Formats: best ball 'fourball', combined 'shamble',
+    'singles', 'scramble', alternate shot 'foursomes'; 1 vs 1 is all singles.
+    Scramble / alternate shot are one ball (`teamBallAt` in games/match.js):
+    Play shows one row per team, the score goes on both partners' cards and
+    counts once, with the team handicap (`teamHandicap` in games/handicap.js)
+    off the lower team when playing off the low man. They can't be mixed with
+    other games in the same round (`gameProblems` in roundSetup.js says so).
 
 ## Shared casual rounds
 
@@ -443,7 +448,7 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
   unscored hole ends it); first time under 100/90/80/70 (course par 66+);
   where each ace, albatross and eagle was. Gross, from casual, league and
   tournament rounds that are final or that they finished; one-ball holes
-  (scramble, alternate shot) never count. `player_stats()` works it all out
+  (scramble, alternate shot; casual split matches too) never count. `player_stats()` works it all out
   and returns nothing when they've hidden it ("Show on my profile" on your
   Stats tab, also Settings → Stats; `privacy_settings.share_stats`), are
   private and I don't follow them, or either of us blocked the other; then
@@ -622,7 +627,11 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
 ## Leagues
 
 - `leagues.settings` (jsonb) holds the format; `normalizeSettings` fills
-  defaults and drops invalid combos. Units: individual / teams (2 or 4) /
+  defaults and drops invalid combos. `teamScore` (stroke/Stableford teams):
+  bestBall / best2 / best3 / best4 (the best N scores on each hole count;
+  `ballsCounted` caps N at the team size) / aggregate (everyone). With best 2
+  and up, finished rounds rank by score to par so a short team isn't favored.
+  Units: individual / teams (2, 4 or 8) /
   ryder (two named sides). Scoring: stroke / stableford / match, net or
   gross. Season: points (by finish, ties split, optional best-N weeks;
   FedEx Cup style: each round is `tier` regular or major, majors pay
@@ -768,7 +777,8 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   7–12, …). Score entry uses the match
   covering the current hole (team rows on one-ball stretches), and boards
   label each match "Holes 1–6 · Scramble"; its scorecard shows only those
-  holes. SplitEditor: each stretch is a card with format buttons (Ryder Cup
+  holes. SplitEditor: each stretch is a card with format buttons, or a
+  dropdown once there are more than three stretches (Ryder Cup
   shows "1 point" / "2 matches · 1 pt each"). Changing stretches after
   matches exist rebuilds them with the same pairs (`resplitMatchups`,
   tested; keeps swapped singles pairings; scores stay since they're per
@@ -785,8 +795,8 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   and the match board's Pts use them. No schema change. Team leagues: Manage's format list has "Split round" with the
   same `SplitEditor` (shared component); Add match / Auto-pair make the
   stretches' matches, ✕ removes a foursome's whole set, and `teeGroups`
-  keeps a set as one group. The editor has one-tap presets: Front 9 / back 9
-  and Three 6s (keeping the chosen formats). Match cards show only a stretch's holes
+  keeps a set as one group. The editor has one-tap presets: Two 9s,
+  Three 6s and Six 3s (`splitInto`, keeping the chosen formats). Match cards show only a stretch's holes
   (`MatchCard` `range`).
 - Play button (league/tournament home, `roundToPlay` in league/groups.js,
   tested): the round that's today (else the latest started, not final)

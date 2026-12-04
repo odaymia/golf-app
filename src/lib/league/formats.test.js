@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { PARS, HCPS } from '../games/test-helpers.js';
 import { computeEvent, matchFormat, teamHandicap } from './event.js';
 import { leagueSettings } from './format.js';
+import { parseSplit, splitInto, splitProblem, splitShape, splitShapes, splitText } from './ryder.js';
 
 const course = { holes: PARS.map((par, i) => ({ par, hcp: HCPS[i] })), tee: { rating: 72, slope: 113 } };
 const card = (overrides = {}, played = 18) => PARS.map((par, i) => (i >= played ? null : overrides[i + 1] ?? par));
@@ -176,5 +177,29 @@ describe('split rounds: different formats over different holes', () => {
     expect(r.cup).toEqual({ USA: 2.5, Europe: 1.5 });
     expect(r.matches[0].teamBall).toBe(true);
     expect(r.matches[2].set).toBe(1);
+  });
+});
+
+describe('the usual ways to split a round', () => {
+  it('offers shapes that divide the holes', () => {
+    expect(splitShapes(18)).toEqual([[2, 9], [3, 6], [6, 3]]);
+    expect(splitShapes(9)).toEqual([[3, 3]]);
+  });
+  it('six 3s: keeps formats already picked and gives the new ones their own', () => {
+    const three = splitInto([], 18, 3);
+    expect(splitShape(three)).toBe('Three 6-hole matches');
+    const six = splitInto([{ ...three[0], points: 2 }, three[1], three[2]], 18, 6);
+    expect(six.map((x) => [x.from, x.to, x.format, x.points])).toEqual([
+      [1, 3, 'scramble', 2],
+      [4, 6, 'fourball', 1],
+      [7, 9, 'singles', 1],
+      [10, 12, 'shamble', 1],
+      [13, 15, 'foursomes', 1],
+      [16, 18, 'scramble', 1],
+    ]);
+    expect(splitShape(six)).toBe('Six 3-hole matches');
+    expect(splitProblem(six, 18)).toBe(null);
+    expect(splitText(parseSplit(splitText(six), 18))).toBe(splitText(six));
+    expect(splitShape([{ from: 1, to: 5 }, { from: 6, to: 18 }])).toBe(null);
   });
 });

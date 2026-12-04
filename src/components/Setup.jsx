@@ -151,7 +151,7 @@ export default function Setup({ profile, meId, onStart, onCancel }) {
       });
       return problems;
     }
-    return gameProblems(settings, players.length);
+    return gameProblems(settings, players.length, course.holes.length);
   }
 
   // Go to a step. Forward only past steps with nothing to fix; back is always

@@ -1,6 +1,6 @@
 // The steps of New tournament (NewTournament.jsx holds all the state).
 // d: the draft; s: its settings; rounds: plannedRounds(d).
-import { SCORING } from '../../lib/league/format.js';
+import { SCORING, teamScoreHelp } from '../../lib/league/format.js';
 import { normalizePayouts } from '../../lib/league/payouts.js';
 import { MAX_ROUNDS, roundFormatLine, TEAM_TYPES, teamChoices, teamType } from '../../lib/league/tournamentSetup.js';
 import { formatMoney } from '../../lib/games/money.js';
@@ -186,10 +186,7 @@ export function TeamsStep({ d, s, set, setTop, goTo }) {
       <OptionCards value={type} options={TEAM_TYPES} only={teamChoices(s.scoring)} onChange={(team) => setTop({ team })} />
       {t.teamSize && (
         <>
-          <TeamScoreField s={s} set={set} />
-          <p className="hint">
-            {s.teamScore === 'bestBall' ? 'The best score on the team counts on each hole.' : 'Everyone’s score on the team is added up on each hole.'}
-          </p>
+          <TeamScoreField s={s} set={set} teamSize={t.teamSize} />
           <p className="hint">
             {s.fieldSize <= t.teamSize
               ? `${s.fieldSize} players is only one team. You need more players for teams of ${t.teamSize}.`
@@ -247,7 +244,7 @@ export function ReviewStep({ d, s, set, setTop, rounds, goTo, club }) {
       </Part>
       <Part title="Teams" onEdit={() => goTo(4)}>
         <p className="rv-main">{ryder ? `${s.sides[0]} vs ${s.sides[1]}` : t.label}</p>
-        {t.teamSize && <p className="rv-sub">{s.teamScore === 'bestBall' ? 'Best ball' : 'All balls count'}</p>}
+        {t.teamSize && <p className="rv-sub">{teamScoreHelp(s.teamScore, t.teamSize)}</p>}
       </Part>
 
       <div className="rv-options">

@@ -1,5 +1,6 @@
 // Format settings shared by the league/tournament format page and the new
 // tournament steps. s: the settings; set(patch) changes them.
+import { ballsCounted, teamScoreHelp, teamScoreOptions } from '../lib/league/format.js';
 import { Seg, Toggle } from './controls.jsx';
 import TeamColorPicker from './TeamColorPicker.jsx';
 
@@ -30,18 +31,14 @@ export function SidesFields({ s, set }) {
   );
 }
 
-export function TeamScoreField({ s, set }) {
+export function TeamScoreField({ s, set, teamSize = s.teamSize }) {
+  // "Best 3" on a team of 2 is both of them.
+  const value = ballsCounted(s.teamScore, teamSize) === teamSize ? 'aggregate' : s.teamScore;
   return (
     <>
-      <p className="hint">Team score each hole</p>
-      <Seg
-        value={s.teamScore}
-        options={[
-          ['bestBall', 'Best ball'],
-          ['aggregate', 'All balls count'],
-        ]}
-        onChange={(teamScore) => set({ teamScore })}
-      />
+      <p className="hint">How many scores count each hole</p>
+      <Seg value={value} options={teamScoreOptions(teamSize)} onChange={(teamScore) => set({ teamScore })} />
+      <p className="hint">{teamScoreHelp(value, teamSize)}</p>
     </>
   );
 }

@@ -1,5 +1,5 @@
 // Plain-English lines describing where each game stands.
-import { GAME_INFO } from '../lib/roundSetup.js';
+import { GAME_INFO, SPLIT_WORDS } from '../lib/roundSetup.js';
 import { formatMoney } from '../lib/games/money.js';
 
 export function nameMap(players) {
@@ -122,8 +122,7 @@ export function gameLines(result, players) {
 }
 
 // A split match's stretch: "Holes 1–6 · Best ball".
-const STRETCH_WORDS = { fourball: 'Best ball', shamble: 'Combined', singles: 'Singles' };
-export const stretchLabel = (m) => `Holes ${m.range[0] + 1}–${m.range[1] + 1} · ${STRETCH_WORDS[m.format] ?? m.format}`;
+export const stretchLabel = (m) => `Holes ${m.range[0] + 1}–${m.range[1] + 1} · ${SPLIT_WORDS[m.format] ?? m.format}`;
 
 // "Net · 2 vs 2", "Gross · $1 per skin": how a game in a round is set up.
 // (Stakes were fixed at tee-off; cents.)

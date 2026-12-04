@@ -66,6 +66,27 @@ export function presetTable(preset, places) {
 // Players per team. A team of 8 plays as two foursomes.
 export const teamSizes = (kind = 'league') => (kind === 'tournament' ? [2, 4, 8] : [2, 4]);
 
+// How many of a team's scores count on each hole (stroke play, Stableford):
+// teamScore 'bestBall' = 1, 'best2' / 'best3' / 'best4' = that many added up,
+// 'aggregate' = everyone's. A team with fewer players counts all of them.
+export function ballsCounted(teamScore, teamSize) {
+  if (teamScore === 'aggregate') return teamSize;
+  const n = Number(/^best([2-9])$/.exec(teamScore)?.[1] ?? 1);
+  return Math.min(n, teamSize);
+}
+
+export const teamScoreOptions = (teamSize) => [
+  ['bestBall', 'Best 1'],
+  ...[2, 3, 4].filter((n) => n < teamSize).map((n) => [`best${n}`, `Best ${n}`]),
+  ['aggregate', `All ${teamSize}`],
+];
+
+export function teamScoreHelp(teamScore, teamSize) {
+  const n = ballsCounted(teamScore, teamSize);
+  if (n === teamSize) return 'Everyone’s score on the team is added up on each hole.';
+  return n === 1 ? 'The best score on the team counts on each hole.' : `The team’s best ${n} scores on each hole are added up.`;
+}
+
 // How many finishing places get points: players, or teams in a team league.
 export function placesFor(settings) {
   const field = Math.max(2, settings.fieldSize ?? 8);
@@ -105,7 +126,7 @@ export function defaultLeagueSettings() {
     sideColors: DEFAULT_SIDE_COLORS, // Ryder Cup: one per side (teamColors.js)
     scoring: 'stroke',
     net: true,
-    teamScore: 'bestBall', // bestBall | aggregate (team stroke / stableford)
+    teamScore: 'bestBall', // bestBall | best2 | best3 | best4 | aggregate (ballsCounted)
     season: 'points',
     fieldSize: 8, // players in the league; sets how many places earn points
     pointsPreset: 'fedex',
@@ -142,6 +163,7 @@ export function normalizeSettings(s) {
     out.season = seasonOptions(out.unit, out.scoring, kind)[0];
   out.rounds = Math.max(1, Math.min(10, Math.round(out.rounds ?? 1)));
   out.handicap.mode = 'index'; // old 'league' handicaps are gone (leagueHandicap.js)
+  if (!/^(aggregate|best[2-4])$/.test(out.teamScore)) out.teamScore = 'bestBall';
   if (out.unit !== 'teams') out.teamSize = 2;
   if (!teamSizes(kind).includes(out.teamSize)) out.teamSize = 2;
   // Keep one points row per finishing place.
@@ -157,7 +179,8 @@ export function normalizeSettings(s) {
 export function shortFormat(s) {
   if (s.unit === 'ryder') return `${s.sides[0]} vs ${s.sides[1]} · ${s.net ? 'net' : 'gross'} match play`;
   const how = `${s.net ? 'Net' : 'Gross'} ${s.scoring === 'stableford' ? 'Stableford' : SCORING[s.scoring].label.toLowerCase()}`;
-  const teams = s.unit === 'teams' ? `${s.teamSize}-player teams` : null;
+  const counted = ballsCounted(s.teamScore, s.teamSize);
+  const teams = s.unit === 'teams' ? `${s.teamSize}-player teams${s.scoring !== 'match' && counted > 1 && counted < s.teamSize ? `, best ${counted} count` : ''}` : null;
   return [how, teams, s.kind === 'tournament' ? null : s.season === 'points' ? 'Season points' : SEASONS[s.season].label].filter(Boolean).join(' · ');
 }
 

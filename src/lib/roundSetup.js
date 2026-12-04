@@ -1,5 +1,7 @@
 // Pure helpers for building a round from the setup screen. No React here.
 import { dollarsToCents, formatMoney } from './games/money.js';
+import { ONE_BALL } from './games/match.js';
+import { splitProblem, splitShape } from './league/ryder.js';
 import { defaultStablefordScoring, normalizeScoring } from './games/stableford.js';
 
 // A typical stroke-index layout: odd numbers on the front, even on the back.
@@ -205,7 +207,8 @@ export function gameSettingsText(type, s, playerCount) {
     case 'match':
       return [
         `${basis} · ${teams ? '2 vs 2' : playerCount > 2 ? 'everyone vs everyone' : '1 vs 1'}`,
-        `${money(s.stake)} per match${teams && s.split?.length ? ` · ${s.split.length} stretches` : ''}`,
+        `${money(s.stake)} per match`,
+        ...(splitOf(s, playerCount) ? [`${splitShape(s.split) ?? `${s.split.length} stretches`}${teams ? `: ${s.split.map((x) => SPLIT_WORDS[x.format] ?? x.format).join(', ')}` : ''}`] : []),
       ];
     case 'skins':
       return [
@@ -228,16 +231,34 @@ export function gameSettingsText(type, s, playerCount) {
   }
 }
 
+// What casual rounds call a split match's formats.
+export const SPLIT_WORDS = { fourball: 'Best ball', shamble: 'Combined', scramble: 'Scramble', foursomes: 'Alternate shot', singles: 'Singles' };
+
+// Match play's stretches when the round is split and these players can play
+// it (1 vs 1, where every stretch is singles, or 2 vs 2), else null.
+export function splitOf(match, playerCount) {
+  if (!match?.split?.length) return null;
+  if (playerCount === 2) return match.split.map((x) => ({ ...x, format: 'singles' }));
+  return playerCount === 4 && match.format === 'teams' ? match.split.map((x) => ({ ...x })) : null;
+}
+
 // Stakes that aren't a number (or are negative), in plain English.
-export function gameProblems(settings, playerCount) {
-  return Object.keys(GAME_INFO)
-    .filter((type) => settings[type]?.on && gameAvailable(type, playerCount))
+export function gameProblems(settings, playerCount, holeCount = 18) {
+  const playing = Object.keys(GAME_INFO).filter((type) => settings[type]?.on && gameAvailable(type, playerCount));
+  const others = playing.filter((type) => type !== 'match').map((type) => GAME_INFO[type].name);
+  // One score per team on those holes, so nothing else can be scored off them.
+  const split = playing.includes('match') ? splitOf(settings.match, playerCount) : null;
+  const gaps = split && splitProblem(split, holeCount);
+  const oneBall = split?.some((x) => ONE_BALL.includes(x.format));
+  const clash = oneBall && others.length ? [`Scramble and alternate shot holes have one score per team, so ${others.join(' and ')} can’t be played too. Turn ${others.length > 1 ? 'those games' : 'it'} off, or pick other formats for those holes.`] : [];
+  const amounts = playing
     .filter((type) => {
       const s = settings[type];
       const v = String(type === 'skins' && s.mode === 'pot' ? s.buyIn : s.stake).trim();
       return v !== '' && !(Number(v) >= 0);
     })
     .map((type) => `${GAME_INFO[type].name}: the amount should be a number like 5 or 2.50.`);
+  return [...(gaps ? [`Match play: ${gaps}`] : []), ...clash, ...amounts];
 }
 
 // Payout by place: percent per place (1st, 2nd, 3rd...), default 50/30/20.
@@ -285,8 +306,8 @@ export function buildGames(settings, players) {
       net: s.net,
       stake: dollarsToCents(s.stake),
       matchups: matchupsFor(players, s.format, teams),
-      // Split match: 2 vs 2 only, each stretch of holes its own bet.
-      ...(s.split?.length && s.format === 'teams' && players.length === 4 ? { segments: s.split.map((x) => ({ ...x })) } : {}),
+      // Split match (1 vs 1 or 2 vs 2): each stretch of holes its own match.
+      ...(splitOf(s, n) ? { segments: splitOf(s, n) } : {}),
     });
   }
   if (on('stroke')) {

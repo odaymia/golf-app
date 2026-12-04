@@ -1,11 +1,11 @@
 // One league round (event): handicaps, leaderboard, matches, points. Pure.
-import { strokesOnHole } from '../games/handicap.js';
+import { strokesOnHole, teamHandicap } from '../games/handicap.js';
 import { matchStatus } from '../games/match.js';
 import { playingHandicap } from './leagueHandicap.js';
-import { tableForTier } from './format.js';
+import { ballsCounted, tableForTier } from './format.js';
 import { holePoints, naturalBonus, stablefordPoints } from '../games/stableford.js';
 
-export { stablefordPoints, naturalBonus };
+export { stablefordPoints, naturalBonus, teamHandicap };
 
 // One player's Stableford points on a hole, bonus included.
 export function holeStableford(settings, gross, strokes, par) {
@@ -142,6 +142,7 @@ export function computeEvent({ settings, event, members, scores, indexes }) {
     for (const [team, allIds] of teams) {
       const ids = allIds.filter((id) => players[id].thru > 0);
       if (ids.length === 0) continue;
+      const counted = ballsCounted(settings.teamScore, ids.length);
       let value = 0;
       let parPlayed = 0;
       let thru = 0;
@@ -154,13 +155,10 @@ export function computeEvent({ settings, event, members, scores, indexes }) {
         });
         if (hole.some((x) => x == null)) continue;
         thru++;
-        if (settings.teamScore === 'aggregate') {
-          value += hole.reduce((a, b) => a + b, 0);
-          parPlayed += holes[h].par * ids.length;
-        } else {
-          value += stableford ? Math.max(...hole) : Math.min(...hole);
-          parPlayed += holes[h].par;
-        }
+        // The best so many scores on the team, added up.
+        const best = hole.sort((a, b) => (stableford ? b - a : a - b)).slice(0, counted);
+        value += best.reduce((a, b) => a + b, 0);
+        parPlayed += holes[h].par * best.length;
       }
       if (thru === 0) continue;
       entries.push({
@@ -182,7 +180,8 @@ export function computeEvent({ settings, event, members, scores, indexes }) {
   // Points only for finished rounds, ranked on the full-round total.
   const finished = rank(
     entries.filter((e) => e.complete),
-    stableford ? (a, b) => b.value - a.value : (a, b) => a.value - b.value,
+    // Best 2+ goes by score to par: a short team adds up fewer scores.
+    stableford ? (a, b) => b.value - a.value : /^best\d$/.test(settings.teamScore) && settings.unit === 'teams' ? live : (a, b) => a.value - b.value,
   );
   result.points = awardPoints(finished, tableForTier(settings, event.tier));
   for (const e of finished) result.values[e.key] = e.value;
@@ -212,14 +211,6 @@ export const MATCH_FORMATS = {
 export function matchFormat(mu) {
   if (mu.format && MATCH_FORMATS[mu.format]) return mu.format;
   return mu.sides[0].length === 1 ? 'singles' : 'fourball';
-}
-
-// Team handicap for one-ball formats, from the players' playing handicaps:
-// scramble 35% of the lower + 15% of the higher; foursomes half the total.
-export function teamHandicap(format, handicaps) {
-  const [lo, hi] = [...handicaps].sort((x, y) => x - y);
-  if (format === 'scramble') return Math.round(0.35 * lo + 0.15 * (hi ?? lo));
-  return Math.round(((lo ?? 0) + (hi ?? 0)) / 2);
 }
 
 // A match can cover only some holes (`mu.holes = [from, to]`, 1-based,
