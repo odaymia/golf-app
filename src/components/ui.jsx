@@ -114,7 +114,7 @@ export function TextTabs({ tabs, value, onChange, label, align = 'fill' }) {
     ref.current?.children[i]?.focus();
   };
   return (
-    <div className={`tt ${align}`} role="tablist" aria-label={label} ref={ref} onKeyDown={move}>
+    <div className={`tt ${align}${tabs.length > 3 ? ' many' : ''}`} role="tablist" aria-label={label} ref={ref} onKeyDown={move}>
       {tabs.map(([k, text]) => (
         <button key={k} role="tab" aria-selected={value === k} tabIndex={value === k ? 0 : -1} className={value === k ? 'on' : ''} onClick={() => onChange(k)}>
           <span>

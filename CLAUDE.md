@@ -1136,6 +1136,10 @@ emojis; handwriting only in the logo (`public/logo.png`).
 - Scores / Money / Card are three views of one round, casual
   (`Play` + `Settle`) and league/tournament (`LeagueScore`, `FoursomeGames`,
   `RoundReview`), under the same header and tabs.
+  League/tournament Enter scores also has a Leaderboard tab after Scores
+  (`LiveBoard` in LeagueScore): tournaments show the whole tournament
+  (`TournamentBoard`), leagues and Ryder Cups the round (`RoundBoard`, also on
+  Results), counting this phone's scores before they're sent.
 - Scoring: one hole, a row per player (gross box, net, round total) and
   buttons two under par to two over (`quickScores`: par 3 1-5, par 4 2-6,
   par 5 3-7) plus More (1-15, Clear). A score moves to the next player who

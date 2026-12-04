@@ -8,21 +8,25 @@ import { eventRows, pushLeaderboard } from '../lib/liveActivity.js';
 import { pointsText, toParText } from '../lib/display.js';
 import FoursomeGames from './FoursomeGames.jsx';
 import MatchCard from './MatchCard.jsx';
+import RoundBoard from './RoundBoard.jsx';
 import RoundReview from './RoundReview.jsx';
 import { HoleHead, HoleStrip, ScoreBox, ScoreHead, ScoreLine, ScorePad } from './ScoreEntryParts.jsx';
 import { SideGamesBoard } from './SideGames.jsx';
 import { AppHeader, MoreMenu, StateNote, StatusChip, TextTabs } from './ui.jsx';
+import TournamentBoard from './TournamentBoard.jsx';
+import { useLeagueComputed } from './useLeagueComputed.js';
 import { useLiveRefresh } from './useLiveRefresh.js';
 import { useScorePad } from './useScorePad.js';
 
 const TABS = [
   ['score', 'Scores'],
+  ['board', 'Leaderboard'],
   ['money', 'Money'],
   ['card', 'Card'],
 ];
 
-// Scores, Money and Card for one group in a league or tournament round. All
-// three share this component, so switching never drops a score.
+// Scores, Leaderboard, Money and Card for one group in a league or tournament
+// round. They all share this component, so switching never drops a score.
 // back: { label, onClick }; chat: the Chat button; onResults / onManage open
 // the round's own page.
 export default function LeagueScore({ data, event, me, result, indexes, settings, reload, back, chat, onResults, onManage }) {
@@ -70,7 +74,7 @@ export default function LeagueScore({ data, event, me, result, indexes, settings
   // (Sent with no signal waits in leagueApi's queue: pendingScoreCount.)
   const [sending, setSending] = useState('');
   const [note, setNote] = useState('');
-  const [view, setViewState] = useState('score'); // score | money | card
+  const [view, setViewState] = useState('score'); // score | board | money | card
   const [moneySeen, setMoneySeen] = useState(false); // keeps half-set-up side games while switching
   const setView = (v) => {
     setViewState(v);
@@ -531,6 +535,7 @@ export default function LeagueScore({ data, event, me, result, indexes, settings
 
   return frame(
     <>
+      {view === 'board' && <LiveBoard data={data} event={event} me={me} mine={Object.fromEntries(picked.map((id) => [id, merged(id)]))} />}
       {moneySeen && <div hidden={view !== 'money'}>{money()}</div>}
       {view === 'card' && (
         <RoundReview
@@ -657,6 +662,42 @@ export default function LeagueScore({ data, event, me, result, indexes, settings
       )}
     </>,
     menu,
+  );
+}
+
+const noReload = () => {}; // LeagueScore already refreshes every 20 s
+
+// Everyone's standing without leaving score entry, with this phone's scores
+// in it before they're even sent (mine: { memberId: card }). Tournaments show
+// the whole tournament; leagues and Ryder Cups this round (a Ryder Cup's
+// points include every round).
+function LiveBoard({ data, event, me, mine }) {
+  const key = JSON.stringify(mine);
+  const now = useMemo(
+    () => ({ ...data, scores: { ...data.scores, [event.id]: { ...data.scores[event.id], ...JSON.parse(key) } } }),
+    [data, event.id, key],
+  );
+  const computed = useLeagueComputed(now);
+  const { settings } = computed;
+  return (
+    <div className="score-board">
+      {settings.kind === 'tournament' && settings.unit !== 'ryder' ? (
+        <TournamentBoard computed={computed} data={now} reload={noReload} meId={me?.id} />
+      ) : (
+        <RoundBoard
+          settings={settings}
+          result={computed.results[event.id]}
+          members={now.members}
+          holes={event.course.holes}
+          live={event.status !== 'final'}
+          reload={noReload}
+          standings={computed.standings}
+          event={event}
+          meId={me?.id}
+          indexes={computed.indexes}
+        />
+      )}
+    </div>
   );
 }
 

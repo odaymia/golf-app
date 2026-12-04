@@ -76,6 +76,8 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .tt button.on, .tabs.wide-tabs button.on { color: var(--pine); font-weight: 800; background: none; box-shadow: none; }
 .tt button > span { position: relative; display: inline-block; padding: 0 6px; }
 .tt .pen-line { position: absolute; left: -6px; right: -6px; bottom: -11px; width: calc(100% + 12px); height: 7px; }
+.tt.many:not(.start) button { padding-left: 0; padding-right: 0; font-size: clamp(14.5px, 4.3vw, 17px); }
+.tt.many:not(.start) button > span { padding: 0 2px; }
 .tt.start { gap: 26px; }
 .tt.start button { flex: none; }
 .tabs.wide-tabs button { font-size: 16px; }
