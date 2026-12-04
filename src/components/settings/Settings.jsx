@@ -1,3 +1,4 @@
+import { clubsReady } from '../../lib/clubs.js';
 import { Icon } from '../ui.jsx';
 import { useEffect, useState } from 'react';
 import { signOut } from '../../lib/account.js';
@@ -12,6 +13,11 @@ import { plansLive } from '../../lib/plans.js';
 // The settings menu (on your profile): sections of rows like other social
 // apps; each row opens its own page.
 export default function Settings({ user, profile, onSaved, onBack, onOpenSocial, onNewClub }) {
+  // Offered only once club accounts are in the database (clubs.sql).
+  const [clubsOn, setClubsOn] = useState(false);
+  useEffect(() => {
+    clubsReady().then(setClubsOn, () => {});
+  }, []);
   const [page, setPage] = useState('menu');
   const [privacy, setPrivacy] = useState(null);
   const [error, setError] = useState('');
@@ -126,7 +132,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial,
             } else setNote('After your next round, the recap card asks before anything is sent to the AI.');
           }}
         />
-        {onNewClub && <Row label="Set up a golf club" value="For course staff" onClick={onNewClub} />}
+        {onNewClub && clubsOn && <Row label="Set up a golf club" value="For course staff" onClick={onNewClub} />}
         {plansLive() && <Row label="Plan & billing" value="Club plan, receipts" onClick={() => setPage('billing')} />}
       </Group>
 

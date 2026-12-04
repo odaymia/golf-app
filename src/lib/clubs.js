@@ -91,6 +91,12 @@ export function clubEvents(leagues, rounds, today = new Date().toLocaleDateStrin
     .sort((a, b) => rank[a.state] - rank[b.state] || (a.next?.date ?? '').localeCompare(b.next?.date ?? '') || a.name.localeCompare(b.name));
 }
 
+// True once supabase/clubs.sql is in the database (so the app can offer it).
+export async function clubsReady() {
+  const { error } = await supabase.from('clubs').select('id').limit(0);
+  return !error;
+}
+
 export const createClub = ({ name, city }) => call(supabase.rpc('create_club', { p_name: name, p_city: city ?? '' }));
 export const deleteClub = (clubId) => call(supabase.rpc('delete_club', { p_club: clubId }));
 export const inviteStaff = (clubId, userId) => call(supabase.rpc('invite_club_staff', { p_club: clubId, p_user: userId }));
