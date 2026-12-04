@@ -52,6 +52,7 @@ export const TEAM_TYPES = {
   individual: { unit: 'individual', label: 'Singles', help: 'Everyone plays their own ball and is ranked on their own.' },
   teams2: { unit: 'teams', teamSize: 2, label: 'Teams of 2', help: 'Partners. Each pair is one line on the leaderboard.' },
   teams4: { unit: 'teams', teamSize: 4, label: 'Teams of 4', help: 'Foursomes. Each team is one line on the leaderboard.' },
+  teams8: { unit: 'teams', teamSize: 8, label: 'Teams of 8', help: 'Two foursomes per team. Each team is one line on the leaderboard.' },
   ryder: { unit: 'ryder', label: 'Ryder Cup', help: 'Two big teams play matches against each other. Every match won is points for your team.' },
 };
 
@@ -147,6 +148,11 @@ export function stepProblems(d, step) {
   if (step === 4 && teamType(d) === 'ryder') {
     const [a, b] = sides.map((s) => s.trim());
     return !a || !b || a === b ? ['Give the two teams different names.'] : [];
+  }
+  if (step === 4) {
+    const { teamSize } = TEAM_TYPES[teamType(d)];
+    const { fieldSize } = d.settings;
+    if (teamSize && fieldSize <= teamSize) return [`${fieldSize} players is only one team of ${teamSize}. Pick smaller teams, or go back to Players and add more.`];
   }
   if (step === REVIEW_STEP) return d.name.trim() ? [] : ['Give the tournament a name.'];
   return [];

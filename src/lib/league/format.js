@@ -63,6 +63,9 @@ export function presetTable(preset, places) {
   });
 }
 
+// Players per team. A team of 8 plays as two foursomes.
+export const teamSizes = (kind = 'league') => (kind === 'tournament' ? [2, 4, 8] : [2, 4]);
+
 // How many finishing places get points: players, or teams in a team league.
 export function placesFor(settings) {
   const field = Math.max(2, settings.fieldSize ?? 8);
@@ -140,7 +143,7 @@ export function normalizeSettings(s) {
   out.rounds = Math.max(1, Math.min(10, Math.round(out.rounds ?? 1)));
   out.handicap.mode = 'index'; // old 'league' handicaps are gone (leagueHandicap.js)
   if (out.unit !== 'teams') out.teamSize = 2;
-  if (![2, 4].includes(out.teamSize)) out.teamSize = 2;
+  if (!teamSizes(kind).includes(out.teamSize)) out.teamSize = 2;
   // Keep one points row per finishing place.
   const places = placesFor(out);
   const table = out.pointsTable ?? [];

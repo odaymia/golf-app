@@ -207,6 +207,17 @@ describe('team events', () => {
     ]);
   });
 
+  it('teams of 8: best ball and every ball, over two foursomes', () => {
+    const eights = Array.from({ length: 16 }, (_, i) => ({ ...members[0], id: `p${i}`, name: `P${i}`, team: i < 8 ? 'Eagles' : 'Hawks' }));
+    const scores = Object.fromEntries(eights.map((m) => [m.id, card()]));
+    scores.p0 = card({ 1: 3 });
+    scores.p7 = card({ 2: 3 }); // the other foursome
+    const run = (teamScore) =>
+      computeEvent({ settings: settings({ kind: 'tournament', unit: 'teams', teamSize: 8, teamScore }), event: { course }, members: eights, scores }).board.map((e) => [e.key, e.ids.length, e.toPar]);
+    expect(run('bestBall')).toEqual([['Eagles', 8, -2], ['Hawks', 8, 0]]);
+    expect(run('aggregate')).toEqual([['Eagles', 8, -2], ['Hawks', 8, 0]]);
+  });
+
   it('team stableford best ball takes the higher points', () => {
     const r = computeEvent({
       settings: settings({ unit: 'teams', scoring: 'stableford' }),

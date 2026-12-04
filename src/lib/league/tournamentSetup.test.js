@@ -66,8 +66,8 @@ describe('rounds follow the one before until changed', () => {
 
 describe('team types fit the format', () => {
   it('stroke play and Stableford: singles and teams; match play: Ryder Cup', () => {
-    expect(teamChoices('stroke')).toEqual(['individual', 'teams2', 'teams4']);
-    expect(teamChoices('stableford')).toEqual(['individual', 'teams2', 'teams4']);
+    expect(teamChoices('stroke')).toEqual(['individual', 'teams2', 'teams4', 'teams8']);
+    expect(teamChoices('stableford')).toEqual(['individual', 'teams2', 'teams4', 'teams8']);
     expect(teamChoices('match')).toEqual(['ryder']);
   });
 
@@ -82,6 +82,7 @@ describe('team types fit the format', () => {
     ['stroke', 'individual', { unit: 'individual', scoring: 'stroke' }],
     ['stableford', 'teams2', { unit: 'teams', teamSize: 2, scoring: 'stableford' }],
     ['stroke', 'teams4', { unit: 'teams', teamSize: 4, scoring: 'stroke' }],
+    ['stroke', 'teams8', { unit: 'teams', teamSize: 8, scoring: 'stroke' }],
     ['match', 'individual', { unit: 'ryder', scoring: 'match' }],
   ])('%s + %s saves valid settings', (scoring, team, want) => {
     const d = draft();
@@ -109,6 +110,13 @@ describe('what each step needs', () => {
     const d = draft({ sides: ['Reds', ' Reds '] });
     expect(stepProblems(d, 4)).toEqual([]);
     expect(stepProblems({ ...d, settings: { ...d.settings, scoring: 'match' } }, 4)).toHaveLength(1);
+  });
+
+  it('enough players for at least two teams', () => {
+    const d = { ...draft({ fieldSize: 8 }), team: 'teams8' };
+    expect(stepProblems(d, 4)[0]).toMatch(/only one team of 8/);
+    expect(stepProblems({ ...d, team: 'teams4' }, 4)).toEqual([]);
+    expect(stepProblems({ ...d, settings: { ...d.settings, fieldSize: 16 } }, 4)).toEqual([]);
   });
 
   it('a name before it is created', () => {

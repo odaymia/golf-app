@@ -95,6 +95,11 @@ describe('groups and matches', () => {
     expect(makeGroups(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']).map((g) => g.length)).toEqual([4, 3, 3]);
   });
 
+  it('a team of 8 plays as two foursomes', () => {
+    const order = ['a', 'b'].flatMap((t) => Array.from({ length: 8 }, (_, i) => `${t}${i}`));
+    expect(makeGroups(order, 4, (id) => id[0]).map((g) => [g.length, new Set(g.map((x) => x[0])).size])).toEqual([[4, 1], [4, 1], [4, 1], [4, 1]]);
+  });
+
   it('never splits a two-man team', () => {
     const order = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2', 'd1', 'd2', 'e1', 'e2'];
     const groups = makeGroups(order, 4, (id) => id[0]);

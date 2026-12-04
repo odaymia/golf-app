@@ -716,7 +716,7 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   while `PLANS_LIVE` is false), 2 Rounds (1-10), 3 Courses (a card per round:
   name, day, course, tees), 4 Formats (stroke play / Stableford / match play,
   net or gross; match play also picks each round's format and points per
-  match), 5 Teams (`teamChoices`: singles, teams of 2 or teams of 4 for
+  match), 5 Teams (`teamChoices`: singles, or teams of 2, 4 or 8 for
   stroke and Stableford; two named, colored teams for match play, i.e. a
   Ryder Cup), then "Name it and check it" (name, I'm playing, club, Handicaps
   and Payouts optional). In the draft, blank means "follow along": the next

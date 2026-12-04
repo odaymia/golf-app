@@ -1,6 +1,6 @@
 // The steps of New tournament (NewTournament.jsx holds all the state).
 // d: the draft; s: its settings; rounds: plannedRounds(d).
-import { placesFor, SCORING } from '../../lib/league/format.js';
+import { SCORING } from '../../lib/league/format.js';
 import { normalizePayouts } from '../../lib/league/payouts.js';
 import { MAX_ROUNDS, roundFormatLine, TEAM_TYPES, teamChoices, teamType } from '../../lib/league/tournamentSetup.js';
 import { formatMoney } from '../../lib/games/money.js';
@@ -148,6 +148,7 @@ export function FormatsStep({ s, set, rounds, setR }) {
               ))}
             </ul>
           )}
+          <p className="hint">Next you’ll pick singles, or teams of 2, 4 or 8.</p>
           {many && <p className="hint">Every round is scored the same way, so they add up to one leaderboard.</p>}
           {s.scoring === 'stableford' && (
             <Disclosure title="Stableford points" sub="What a birdie, par or bogey is worth">
@@ -171,7 +172,7 @@ export function TeamsStep({ d, s, set, setTop, goTo }) {
         </PageTitle>
         <SidesFields s={s} set={set} />
         <p className="hint teams-other">
-          Want singles, teams of 2 or teams of 4? Those go with stroke play or Stableford.{' '}
+          Want singles, or teams of 2, 4 or 8? Those go with stroke play or Stableford.{' '}
           <button type="button" className="text-btn inline" onClick={() => goTo(3)}>
             Change the format
           </button>
@@ -190,9 +191,11 @@ export function TeamsStep({ d, s, set, setTop, goTo }) {
             {s.teamScore === 'bestBall' ? 'The best score on the team counts on each hole.' : 'Everyone’s score on the team is added up on each hole.'}
           </p>
           <p className="hint">
-            {left
+            {s.fieldSize <= t.teamSize
+              ? `${s.fieldSize} players is only one team. You need more players for teams of ${t.teamSize}.`
+              : left
               ? `${s.fieldSize} players don’t split evenly into teams of ${t.teamSize}: one team would have ${left}.`
-              : `${s.fieldSize} players make ${placesFor({ ...s, teamSize: t.teamSize })} teams of ${t.teamSize}.`}
+              : `${s.fieldSize} players make ${s.fieldSize / t.teamSize} teams of ${t.teamSize}.`}
           </p>
         </>
       )}

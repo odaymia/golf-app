@@ -5,6 +5,7 @@ import {
   MAJOR_MULTIPLIERS,
   normalizeSettings,
   placesFor,
+  teamSizes,
   POINT_PRESETS,
   scoringOptions,
   tableForTier,
@@ -112,7 +113,7 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
         {s.unit === 'teams' && (
           <>
             <p className="hint">Players per team</p>
-            <Seg value={s.teamSize} options={[[2, '2-player teams'], [4, '4-player teams']]} onChange={(teamSize) => set({ teamSize })} />
+            <Seg value={s.teamSize} options={teamSizes(s.kind).map((n) => [n, `${n}-player teams`])} onChange={(teamSize) => set({ teamSize })} />
           </>
         )}
         {s.unit === 'ryder' && <SidesFields s={s} set={set} />}
