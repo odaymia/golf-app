@@ -1,6 +1,7 @@
 // Plain-English lines describing where each game stands.
 import { GAME_INFO, SPLIT_WORDS } from '../lib/roundSetup.js';
 import { formatMoney } from '../lib/games/money.js';
+import { placeText, pointsText } from '../lib/display.js';
 
 export function nameMap(players) {
   return Object.fromEntries(players.map((p) => [p.id, p.name]));
@@ -85,10 +86,11 @@ export function gameLines(result, players) {
         const [a, b] = game.teams.map((t) => side(names, t));
         const [ta, tb] = result.teamTotals;
         const lead = ta === tb ? 'All square' : `${ta > tb ? a : b} up ${Math.abs(ta - tb)}`;
-        return [{ text: `${a} ${ta} pts · ${b} ${tb} pts` }, { text: `${lead}${result.thru < 18 ? ` thru ${result.thru}` : ''}`, sub: true }];
+        return [{ text: `${a} ${ta} pts · ${b} ${tb} pts` }, { text: `${lead}${result.thru < result.teamPoints[0].length ? ` thru ${result.thru}` : ''}`, sub: true }];
       }
+      const places = result.standings.map((s) => 1 + result.standings.filter((o) => o.total > s.total).length);
       return result.standings.map((s, i) => ({
-        text: `${i + 1}. ${names[s.id]}: ${s.total} pts${s.thru < 18 ? ` thru ${s.thru}` : ''}`,
+        text: `${placeText(places[i], places)}. ${names[s.id]}: ${pointsText(s.total)} pts${s.thru < result.points[s.id].length ? ` thru ${s.thru}` : ''}`,
       }));
     }
     case 'stroke':

@@ -646,6 +646,12 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   gross per `net`. Optional natural bonus (`bonusOn`) adds points for a gross
   birdie/eagle/albatross/ace regardless of strokes; an ace takes the ace bonus
   instead of eagle/albatross. Team best ball takes the higher points.
+  `src/lib/stablefordCheck.test.js` checks every format that uses it against
+  separate from-scratch math. Stableford side games in a league/tournament
+  round (`stableford.full`) use each player's own handicap (with the league's
+  cap) and, for round side games, the league's own points, so they match the
+  leaderboard; ones saved before `full` keep strokes off the low man, so
+  settled money doesn't move. Casual rounds follow "Strokes off the low man".
   Casual rounds with Stableford on show points on Scores (Points and Round
   columns, team totals under the rows) and on Card (a Points row per player,
   a row per team), from the game result's `points` / `teamPoints`

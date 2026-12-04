@@ -37,7 +37,8 @@ const dollars = (cents) => {
   return cents === 0 ? '$0' : `${cents > 0 ? '+' : '-'}$${d}`;
 };
 
-// players: [{ name, card, strokes?, moneyCents? }]. Returns the facts object
+// players: [{ name, card, strokes?, moneyCents?, points? }] (points: Stableford
+// total; with it the best round is the most points). Returns the facts object
 // the recap function reads, best round first (net when handicaps are used).
 export function recapFacts({ course, holes, players, net = false, games = [], matches = [], payments = [], note = null }) {
   const rows = players.map((p) => {
@@ -55,8 +56,9 @@ export function recapFacts({ course, holes, players, net = false, games = [], ma
       frontNine: st.frontPar && holes.length > 9 ? toParText(st.front - st.frontPar) : undefined,
       backNine: st.backPar ? toParText(st.back - st.backPar) : undefined,
     };
+    if (p.points != null && st.played) row.stablefordPoints = p.points;
     if (p.moneyCents != null) row.money = dollars(p.moneyCents);
-    row._rank = st.played ? (net ? st.net - st.par : st.gross - st.par) : Infinity;
+    row._rank = !st.played ? Infinity : p.points != null ? -p.points : (net ? st.net - st.par : st.gross - st.par);
     return row;
   });
   rows.sort((a, b) => a._rank - b._rank);
@@ -65,7 +67,7 @@ export function recapFacts({ course, holes, players, net = false, games = [], ma
     course: course || 'the course',
     holes: holes.length,
     par: holes.reduce((t, h) => t + h.par, 0),
-    scoring: net ? 'net (handicaps applied)' : 'gross',
+    scoring: `${players.some((p) => p.points != null) ? 'Stableford points (most points wins), ' : ''}${net ? 'net (handicaps applied)' : 'gross'}`,
     players: rows,
     ...(games.length ? { games } : {}),
     ...(matches.length ? { matches } : {}),
@@ -78,6 +80,7 @@ export function recapFacts({ course, holes, players, net = false, games = [], ma
 export function casualRecapFacts(round, computed, gameTitle) {
   const names = Object.fromEntries(round.players.map((p) => [p.id, p.name]));
   const hasMoney = computed.games.length > 0;
+  const stableford = computed.games.find((g) => g.game.type === 'stableford');
   const shared = round.games.flatMap((g) => (g.segments ?? []).filter((x) => ONE_BALL.includes(x.format))).map((x) => `${x.from}-${x.to}`);
   return recapFacts({
     course: round.course.name,
@@ -87,6 +90,7 @@ export function casualRecapFacts(round, computed, gameTitle) {
       name: p.name,
       card: round.scores[p.id] ?? [],
       strokes: computed.strokes?.[p.id] ?? [],
+      points: stableford ? stableford.points[p.id].reduce((t, x) => t + (x ?? 0), 0) : null,
       moneyCents: hasMoney ? computed.totals[p.id] ?? 0 : null,
     })),
     note: shared.length ? `Holes ${shared.join(', ')} were one ball per team: both partners show the team's score there, so credit the team, not one player.` : null,

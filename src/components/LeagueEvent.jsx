@@ -119,7 +119,7 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
             indexes={computed.indexes}
           />
           <ScoreChecks data={data} event={event} />
-          <SideGamesBoard event={event} members={data.members} scores={data.scores[event.id] ?? {}} indexes={computed.indexes[event.id] ?? {}} handicap={settings.handicap} meId={me?.id} />
+          <SideGamesBoard event={event} members={data.members} scores={data.scores[event.id] ?? {}} indexes={computed.indexes[event.id] ?? {}} handicap={settings.handicap} stableford={settings.scoring === 'stableford' ? settings.stableford : null} meId={me?.id} />
           {final && me && !viewer && (
             <MyFoursomeGames event={event} members={data.members} scores={data.scores[event.id] ?? {}} indexes={computed.indexes[event.id] ?? {}} handicap={settings.handicap} me={me} />
           )}

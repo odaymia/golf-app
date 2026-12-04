@@ -39,6 +39,8 @@ export function buildContext(round) {
   const playing = playingHandicaps(round.players, round.tee, coursePar(holes), round.handicap);
   // Before strokes off the low man: team handicaps (scramble) start from these.
   const full = playingHandicaps(round.players, round.tee, coursePar(holes), { ...round.handicap, offLow: false });
+  const { max } = round.handicap ?? {}; // a league's "most strokes allowed"
+  const capped = max == null ? full : Object.fromEntries(Object.entries(full).map(([id, h]) => [id, Math.min(h, max)]));
   return {
     players: round.players,
     holes,
@@ -47,6 +49,9 @@ export function buildContext(round) {
     full,
     offLow: !!round.handicap?.offLow,
     strokes: strokeTable(playing, holes),
+    // Everyone's own handicap, not off the low man (Stableford in a league
+    // or tournament round, so its points match the leaderboard's).
+    fullStrokes: strokeTable(capped, holes),
   };
 }
 
@@ -60,6 +65,7 @@ export function sliceContext(ctx, from, to) {
     holes: cut(ctx.holes),
     gross: Object.fromEntries(Object.entries(ctx.gross).map(([id, g]) => [id, cut(g)])),
     strokes: Object.fromEntries(Object.entries(ctx.strokes).map(([id, st]) => [id, cut(st)])),
+    fullStrokes: Object.fromEntries(Object.entries(ctx.fullStrokes ?? {}).map(([id, st]) => [id, cut(st)])),
   };
 }
 

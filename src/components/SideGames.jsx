@@ -53,7 +53,10 @@ export function SideGamesEditor({ event, members, busy, onSave, payouts = false 
             </div>
             {g.on && (
               <div className="game-body">
-                <p className="rules">{HELP[type]}</p>
+                <p className="rules">
+                  {HELP[type]}
+                  {type === 'stableford' && g.full && g.net && ' Everyone plays off their own handicap, like the leaderboard.'}
+                </p>
                 {type === 'skins' && (
                   <div className="seg wide">
                     <button className={g.mode === 'pot' ? 'on' : ''} onClick={() => set('skins', 'mode', 'pot')}>
@@ -163,10 +166,10 @@ export function SideGamesEditor({ event, members, busy, onSave, payouts = false 
 }
 
 // Everyone: who's up and down in the side games, and who pays whom.
-export function SideGamesBoard({ event, members, scores, indexes, handicap, meId }) {
+export function SideGamesBoard({ event, members, scores, indexes, handicap, stableford = null, meId }) {
   let result;
   try {
-    result = computeSideGames({ event, members, scores, indexes, handicap });
+    result = computeSideGames({ event, members, scores, indexes, handicap, stableford });
   } catch {
     return <p className="muted center">Side games can’t be worked out yet.</p>;
   }

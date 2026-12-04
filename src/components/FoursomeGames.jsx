@@ -20,7 +20,7 @@ const holesText = (s, n) => (s.from === 1 && s.to === n ? `All ${n} holes` : `Ho
 // everyone in the round (incl. my foursome); scores: { id: gross[] } for the
 // field; indexes / handicap: this round's. readOnly: a final round's Results
 // (the money and the running tab, nothing to edit; nothing if no games).
-export default function FoursomeGames({ event, players, field = players, scores, indexes, handicap, meId, readOnly = false }) {
+export default function FoursomeGames({ event, players, field = players, scores, indexes, handicap, stableford = null, meId, readOnly = false }) {
   const n = event.course.holes.length;
   const myIds = useMemo(() => players.map((p) => p.id), [players]);
   const key = groupKey(myIds);
@@ -189,7 +189,7 @@ export default function FoursomeGames({ event, players, field = players, scores,
         </PageTitle>
       )}
       {sets !== null && !readOnly && (
-        <ActionButton tone={visible.length ? 'outline' : 'pine'} onClick={() => setEditing(newSet(players, n))}>
+        <ActionButton tone={visible.length ? 'outline' : 'pine'} onClick={() => setEditing(newSet(players, n, null, stableford))}>
           {visible.length ? 'Add more side games' : 'Add side games'}
         </ActionButton>
       )}
@@ -200,7 +200,7 @@ export default function FoursomeGames({ event, players, field = players, scores,
 // Add or change one set of games: which holes, who's in, which games.
 function SetEditor({ event, players, others = [], set: initial, busy, error, onCancel, onSave, onDelete }) {
   const n = event.course.holes.length;
-  const [set, setSet] = useState(initial);
+  const [set, setSet] = useState(() => normalizeSet(initial, n));
   const choices = holeChoices(event);
   const all = [...players, ...others];
   const inPlayers = all.filter((p) => set.players.includes(p.id));

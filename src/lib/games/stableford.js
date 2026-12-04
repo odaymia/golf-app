@@ -95,6 +95,8 @@ export function holePoints(scoring, score, gross, par) {
 //     perOpponent: more points collects `stake` (ties push)
 //   teams: null | [[a, b], [c, d]],   // team Stableford (2 vs 2)
 //   teamScore: 'bestBall' | 'aggregate',
+//   full: true = each player's own handicap even when the round plays off
+//     the low man (side games in a league or tournament round)
 // }
 // Individual: everyone plays everyone. Teams: one bet, each player on the
 // winning team collects from one on the losing team. A hole counts once
@@ -103,7 +105,8 @@ export function holePoints(scoring, score, gross, par) {
 // Every result carries `points` { playerId: [points | null per hole] } (and,
 // for teams, `teamPoints`: the same per team, null until a hole counts), so
 // the screens show exactly the points the money is worked out on.
-export function scoreStableford(ctx, game) {
+export function scoreStableford(round, game) {
+  const ctx = game.full && round.fullStrokes ? { ...round, strokes: round.fullStrokes } : round;
   const ids = ctx.players.map((p) => p.id);
   const scoring = normalizeScoring(game.scoring);
   const balances = emptyBalances(ids);

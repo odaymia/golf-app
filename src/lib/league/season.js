@@ -145,7 +145,7 @@ export function standings(settings, members, events, results) {
     });
     // Stableford: most total points. Stroke: lowest average (needs a round).
     compare = stableford
-      ? (a, b) => b.total - a.total
+      ? (a, b) => (b.played > 0) - (a.played > 0) || b.total - a.total // totals can be below 0
       : (a, b) => (a.average ?? Infinity) - (b.average ?? Infinity) || b.played - a.played;
   } else {
     rows = [...keys].map((k) => {

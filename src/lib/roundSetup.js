@@ -332,6 +332,7 @@ export function buildGames(settings, players) {
       mode: s.mode === 'places' && asTeams ? 'perOpponent' : s.mode,
       ...(s.mode === 'places' && !asTeams ? { places: placesOf(s) } : {}),
       scoring: normalizeScoring(s.scoring),
+      ...(s.full ? { full: true } : {}),
       teams: asTeams ? teams : null,
       teamScore: s.teamScore,
     });

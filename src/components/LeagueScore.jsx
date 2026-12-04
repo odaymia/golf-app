@@ -526,9 +526,10 @@ export default function LeagueScore({ data, event, me, result, indexes, settings
           scores={scores}
           indexes={indexes ?? {}}
           handicap={settings.handicap ?? {}}
+          stableford={stablefordGame ? settings.stableford : null}
           meId={myUserId}
         />
-        <SideGamesBoard event={event} members={data.members} scores={{ ...scored, ...scores }} indexes={indexes ?? {}} handicap={settings.handicap} meId={me?.id} />
+        <SideGamesBoard event={event} members={data.members} scores={{ ...scored, ...scores }} indexes={indexes ?? {}} handicap={settings.handicap} stableford={stablefordGame ? settings.stableford : null} meId={me?.id} />
       </>
     );
   };
@@ -545,6 +546,7 @@ export default function LeagueScore({ data, event, me, result, indexes, settings
           cardOf={(row) => holes.map((_, i) => rowScore(row, i))}
           strokesOf={(row) => strokeCard(row.ids[0])}
           net={settings.net}
+          pointsOf={stablefordGame ? (g, strokes, par) => holeStableford(settings, g, strokes, par) : null}
           badHoles={badHoles}
           matches={live.matches.filter((m) => m.sides.flat().some((id) => picked.includes(id)))}
           submitted={submitted}

@@ -24,13 +24,17 @@ import { MATCH_FORMATS } from './event.js';
 // A foursome's key: its players' ids, sorted, joined with commas.
 export const groupKey = (ids) => [...ids].sort().join(',');
 
-export function newSet(players, n = 18, range = null) {
+// scoring: the league's Stableford points to start from, when it plays Stableford.
+export function newSet(players, n = 18, range = null, scoring = null) {
+  const settings = defaultSettings();
+  if (scoring) settings.stableford.scoring = scoring;
+  settings.stableford.full = true; // own handicaps, like the leaderboard
   return {
     id: Math.random().toString(36).slice(2, 10),
     from: range?.from ?? 1,
     to: range?.to ?? n,
     players: players.map((p) => p.id),
-    settings: defaultSettings(),
+    settings,
   };
 }
 
@@ -42,6 +46,9 @@ export function normalizeSet(set, n = 18, memberIds = null) {
   const players = (set?.players ?? []).filter((id) => !memberIds || memberIds.includes(id));
   const settings = { ...d, ...(set?.settings ?? {}) };
   for (const k of Object.keys(d)) if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) settings[k] = { ...d[k], ...(settings[k] ?? {}) };
+  // Stableford saved before `full` keeps strokes off the low man, so money
+  // already settled doesn't change.
+  settings.stableford.full = set?.settings?.stableford?.on ? !!set.settings.stableford.full : true;
   // Casual split matches don't apply inside a stretch (the round has its own).
   if (settings.match) settings.match = { ...settings.match, split: null };
   return { id: set?.id ?? 'set', from, to, players, settings };
@@ -130,7 +137,7 @@ export function computeFoursomeGames({ event, members, scores = {}, indexes = {}
       course: { id: event.id, name: event.course.name, holes },
       tee: event.course.tee,
       players,
-      handicap: { allowance: handicap.allowance ?? 100, offLow: handicap.offLow !== false },
+      handicap: { allowance: handicap.allowance ?? 100, offLow: handicap.offLow !== false, max: handicap.maxHandicap },
       games: buildGames(set.settings, players),
       scores: Object.fromEntries(players.map((p) => [p.id, holes.map((_, i) => scores[p.id]?.[i] ?? null)])),
     };

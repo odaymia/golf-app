@@ -7,7 +7,7 @@ import { computeLeague } from './league/season.js';
 import { leagueSettings } from './league/format.js';
 import { groupOf } from './league/groups.js';
 import { firstOpenHole, myGroupIds } from './casualSync.js';
-import { cardTotals, placeBig, placeText, signedMoney, toParText } from './display.js';
+import { cardTotals, placeBig, placeText, pointsText, signedMoney, toParText } from './display.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -84,7 +84,7 @@ export function myStanding({ settings, results, standings }, event, memberId) {
     position: row?.position ?? null,
     positionText: placeText(row?.position ?? null, places),
     positionBig: placeBig(row?.position ?? null, places),
-    score: !row ? '–' : stableford ? String(settings.kind === 'tournament' ? row.total : row.value) : toParText(row.toPar),
+    score: !row ? '–' : stableford ? pointsText(settings.kind === 'tournament' ? row.total : row.value) : toParText(row.toPar),
     scoreLabel: stableford ? 'Points' : settings.net ? 'Net' : 'Gross',
     scoreLong: stableford ? 'Points' : settings.net ? 'Net to par' : 'Gross to par',
     team: settings.unit === 'teams' ? row?.name ?? null : null,
