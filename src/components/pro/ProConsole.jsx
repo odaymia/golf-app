@@ -10,6 +10,7 @@ import ProPlayers from './ProPlayers.jsx';
 import ProSchedule from './ProSchedule.jsx';
 import ProScores from './ProScores.jsx';
 import ProStandings from './ProStandings.jsx';
+import { ClubLogo } from '../ClubPage.jsx';
 
 const SECTIONS = [
   ['overview', 'Overview'],
@@ -20,7 +21,7 @@ const SECTIONS = [
 ];
 
 // Desktop League Pro console: everything a commissioner runs, on a big screen.
-export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onDelete }) {
+export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onLeaveClub, onDelete }) {
   const computed = useLeagueComputed(data);
   const isAdmin = me?.role === 'commissioner';
   const ryder = computed.settings.unit === 'ryder';
@@ -60,6 +61,11 @@ export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onD
           ‹ All events
         </button>
         <div className="pro-title">
+          {data.club && (
+            <div className="pro-club">
+              <ClubLogo club={data.club} size={40} /> {data.club.name}
+            </div>
+          )}
           <span className="pro-kind">{tournament ? 'Tournament' : 'League'}</span>
           <h1>{league.name}</h1>
           <p>{describeLeague(computed.settings)}</p>
@@ -101,7 +107,7 @@ export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onD
           <ProStandings data={data} computed={computed} reload={reload} openEvent={openEvent} />
         ) : section === 'format' && isAdmin ? (
           <div className="pro-format">
-            <LeagueBuilder league={league} onCancel={() => go('overview')} onSave={onSaveFormat} onDelete={onDelete} />
+            <LeagueBuilder league={league} club={data.club} onLeaveClub={onLeaveClub} onCancel={() => go('overview')} onSave={onSaveFormat} onDelete={onDelete} />
           </div>
         ) : null}
       </main>

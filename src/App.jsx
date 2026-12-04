@@ -6,6 +6,7 @@ import SignIn from './components/SignIn.jsx';
 import Profile from './components/Profile.jsx';
 import League from './components/League.jsx';
 import LeagueBuilder from './components/LeagueBuilder.jsx';
+import ClubPage, { NewClub } from './components/ClubPage.jsx';
 import { claimMyInvites, createLeague, joinLeague } from './lib/leagueApi.js';
 import BottomNav from './components/BottomNav.jsx';
 import Settings from './components/settings/Settings.jsx';
@@ -60,6 +61,8 @@ export default function App() {
   const [leagueId, setLeagueId] = useState(null);
   const [leagueStart, setLeagueStart] = useState(null); // { eventId, tab } to reopen
   const [newKind, setNewKind] = useState('league');
+  const [clubId, setClubId] = useState(null); // the club page that's open
+  const [newFor, setNewFor] = useState(null); // the club a new league is for
   const [socialStart, setSocialStart] = useState({ name: 'feed', params: {} });
   const [joinError, setJoinError] = useState('');
 
@@ -142,6 +145,7 @@ export default function App() {
         setSocialStart({ ...t.start, under: 'feed' });
         setScreen('social');
       } else if (t.screen === 'league' && t.leagueId) {
+        setClubId(null);
         setLeagueStart(null);
         setLeagueId(t.leagueId);
         setScreen('league');
@@ -266,14 +270,21 @@ export default function App() {
     logEvent('round_started');
   }
 
+  function openClub(id) {
+    setClubId(id);
+    setScreen('club');
+  }
+
   function goHome() {
     setRound(null);
+    setClubId(null);
     setScreen('home');
   }
 
   // Bottom tabs, plus 'new' (New post, from the Feed and your profile). A new object each tap resets that tab to its first screen.
   function onTab(tab) {
     if (tab === 'golf') return goHome();
+    setClubId(null);
     const name = tab === 'me' ? 'user' : tab === 'new' ? 'new' : 'feed';
     setSocialStart({ name, params: tab === 'me' ? { userId } : {} });
     setScreen('social');
@@ -312,7 +323,9 @@ export default function App() {
         onPlace={(p) => writePlace(p ? { leagueId, ...p } : null)}
         onBack={() => {
           setLeagueStart(null);
-          goHome();
+          // Opened from a club page: back to it.
+          if (clubId) setScreen('club');
+          else goHome();
         }}
       />
     );
@@ -320,14 +333,35 @@ export default function App() {
     return (
       <LeagueBuilder
         kind={newKind}
-        onCancel={goHome}
+        club={newFor}
+        onCancel={() => (newFor ? setScreen('club') : goHome())}
         onSave={async ({ name, settings, playing }) => {
-          const id = await createLeague({ name, settings, profile, playing });
+          const id = await createLeague({ name, settings, profile, playing, clubId: newFor?.id ?? null });
           setLeagueStart(null);
           setLeagueId(id);
           setScreen('league');
         }}
       />
+    );
+  if (screen === 'newClub') return <NewClub onBack={() => setScreen('profile')} onCreated={openClub} />;
+  if (screen === 'club' && clubId)
+    return withNav(
+      <ClubPage
+        key={clubId}
+        clubId={clubId}
+        userId={userId}
+        onBack={goHome}
+        onOpenLeague={(id) => {
+          setLeagueStart(null);
+          setLeagueId(id);
+          setScreen('league');
+        }}
+        onCreateLeague={(kind, club) => {
+          setNewKind(kind);
+          setNewFor(club);
+          setScreen('newLeague');
+        }}
+      />,
     );
   if (screen === 'social')
     return withNav(
@@ -340,6 +374,7 @@ export default function App() {
         profile={profile}
         onSaved={setProfile}
         onBack={() => onTab('me')}
+        onNewClub={() => setScreen('newClub')}
         onOpenSocial={(name) => {
           setSocialStart({ name, params: {}, under: 'feed' });
           setScreen('social');
@@ -391,7 +426,9 @@ export default function App() {
           setLeagueId(id);
           setScreen('league');
         }}
+        onOpenClub={openClub}
         onCreateLeague={(kind) => {
+          setNewFor(null);
           setNewKind(kind);
           setScreen('newLeague');
         }}

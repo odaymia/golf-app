@@ -40,6 +40,20 @@ export async function prepareImage(file, max = 1440, quality = 0.82) {
   return { blob: await canvasToBlob(canvas, quality), width: canvas.width, height: canvas.height };
 }
 
+// A club logo: at most 512 px, as PNG so a see-through background stays.
+export async function prepareLogo(file, max = 512) {
+  const bmp = await loadBitmap(file);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bmp.width * scale));
+  canvas.height = Math.max(1, Math.round(bmp.height * scale));
+  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close?.();
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not process that picture.'))), 'image/png'),
+  );
+}
+
 // Videos: keep the file, and grab a frame as the cover for the grid.
 export async function prepareVideo(file) {
   const url = URL.createObjectURL(file);

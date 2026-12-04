@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { deleteLeague, loadLeague, updateLeague } from '../lib/leagueApi.js';
+import { setLeagueClub } from '../lib/clubs.js';
 import LeagueHome from './LeagueHome.jsx';
 import LeagueEvent from './LeagueEvent.jsx';
 import LeagueBuilder from './LeagueBuilder.jsx';
@@ -73,6 +74,11 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
   // Me: a player, an organizer who isn't playing, or a viewer.
   const me = (data.people ?? data.members).find((m) => m.userId === user.id);
 
+  const leaveClub = async () => {
+    await setLeagueClub(leagueId, null);
+    await reload();
+  };
+
   if (wide)
     return (
       <ProConsole
@@ -84,6 +90,7 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
           await updateLeague(leagueId, { name, settings });
           await reload();
         }}
+        onLeaveClub={leaveClub}
         onDelete={async () => {
           await deleteLeague(leagueId);
           onBack();
@@ -113,6 +120,8 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
     return (
       <LeagueBuilder
         league={data.league}
+        club={data.club}
+        onLeaveClub={leaveClub}
         onCancel={() => setView({ name: 'home' })}
         onSave={async ({ name, settings }) => {
           await updateLeague(leagueId, { name, settings });

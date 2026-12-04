@@ -123,6 +123,15 @@ begin
       and status in ('active', 'past_due')
       and (current_period_end is null or current_period_end > now())
   ) into club;
+  -- Or it belongs to a club (supabase/clubs.sql) whose owner has the plan.
+  if not club and to_regclass('public.club_staff') is not null then
+    select exists (
+      select 1 from club_staff s join purchases p on p.user_id = s.user_id
+      where s.club_id = (to_jsonb(lg) ->> 'club_id')::uuid and s.role = 'owner'
+        and p.product = 'club' and p.status in ('active', 'past_due')
+        and (p.current_period_end is null or p.current_period_end > now())
+    ) into club;
+  end if;
 
   if v_kind = 'tournament' then
     -- The organizer's first tournament is free at any size up to 144.

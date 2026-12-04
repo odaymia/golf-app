@@ -11,7 +11,7 @@ import { plansLive } from '../../lib/plans.js';
 
 // The settings menu (on your profile): sections of rows like other social
 // apps; each row opens its own page.
-export default function Settings({ user, profile, onSaved, onBack, onOpenSocial }) {
+export default function Settings({ user, profile, onSaved, onBack, onOpenSocial, onNewClub }) {
   const [page, setPage] = useState('menu');
   const [privacy, setPrivacy] = useState(null);
   const [error, setError] = useState('');
@@ -126,6 +126,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
             } else setNote('After your next round, the recap card asks before anything is sent to the AI.');
           }}
         />
+        {onNewClub && <Row label="Set up a golf club" value="For course staff" onClick={onNewClub} />}
         {plansLive() && <Row label="Plan & billing" value="Club plan, receipts" onClick={() => setPage('billing')} />}
       </Group>
 

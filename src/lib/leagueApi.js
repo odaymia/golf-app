@@ -5,6 +5,7 @@ import { supabase } from './supabase.js';
 import { formatPoints, formatWithPoints } from './league/ryder.js';
 import { fieldSizeProblem, plansLive } from './plans.js';
 import { isComingUp } from './homeRound.js';
+import { clubBrand } from './clubs.js';
 
 const CACHE = 'golf-app:league:';
 const QUEUE = 'golf-app:score-queue';
@@ -90,7 +91,7 @@ const toEvent = (r) => ({
   rsvp: r.rsvp ?? {}, // { memberId: true (in) | false (can't make it) }
 });
 
-const toLeague = (r) => ({ id: r.id, name: r.name, code: r.invite_code, settings: r.settings, createdAt: r.created_at });
+const toLeague = (r) => ({ id: r.id, name: r.name, code: r.invite_code, settings: r.settings, createdAt: r.created_at, clubId: r.club_id ?? null });
 
 // --- Leagues ---------------------------------------------------------------
 
@@ -114,9 +115,11 @@ export async function listMyLeagues() {
 }
 
 // playing = false: the organizer runs it without playing (watchers.sql).
-export async function createLeague({ name, settings, profile, playing = true }) {
+// clubId: it belongs to that club, so all its staff run it (clubs.sql).
+export async function createLeague({ name, settings, profile, playing = true, clubId = null }) {
   const id = await call(
-    supabase.rpc('create_league', {
+    supabase.rpc(clubId ? 'create_club_league' : 'create_league', {
+      ...(clubId ? { p_club: clubId } : {}),
       p_name: name,
       p_settings: settings,
       p_member_name: profile.name,
@@ -207,6 +210,7 @@ export async function loadLeague(id) {
       data.scores[s.event_id] = data.scores[s.event_id] ?? {};
       data.scores[s.event_id][s.member_id] = s.gross;
     }
+    data.club = await clubBrand(data.league.clubId).catch(() => null);
     // What it has paid for (supabase/billing.sql); null before that's run.
     const plan = await supabase.rpc('league_plan', { p_league: id });
     data.plan = plan.error ? null : plan.data;

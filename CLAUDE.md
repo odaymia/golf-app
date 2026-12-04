@@ -307,6 +307,8 @@ supabase/functions/send-push/index.ts  Edge Function: notification row -> phones
 supabase/player_stats.sql  player_stats(): a golfer's averages, latest rounds, accolades + privacy_settings.share_stats
 supabase/money_tab.sql  Running tabs: tab_entries, add_to_tab(), tab_sources_added(),
                     mark_tab_paid()
+supabase/clubs.sql    Club accounts: clubs, club_staff, leagues.club_id, staff on every club
+                    league (create_club, invite_club_staff, set_league_club, …)
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
                     search_courses(); loaded but NOT used by the app
 ```
@@ -526,6 +528,36 @@ docs/billing-setup.md has the setup, test and go-live steps.
   the owner says go live.
 - Never put Stripe keys in the repo or ask for them in chat; they live in
   Supabase function secrets.
+
+## Club accounts
+
+A golf club (name, city, logo), one owner and its staff, running the club's
+leagues and tournaments together (supabase/clubs.sql, `lib/clubs.js` the only
+code touching it, `clubEvents` tested; UI `ClubPage.jsx`). Free for now: the
+club plan's payment is still off.
+- Start: Settings -> Set up a golf club. Then it's a row on Home under Your
+  competitions (only for its staff). Club page: Events (+ New league /
+  tournament, "Move in one you already run"), Staff, Details (owner: logo,
+  name, city, delete).
+- Staff are invited by the owner from Scribble members and Accept / Decline
+  on Home (no notification yet). `leagues.club_id` ties a league to its club.
+  Access is by membership: each accepted staff member is put on every club
+  league as a commissioner with `plays = false` (`club_put_on`), so every
+  existing rule works unchanged; `league_members.club_before` remembers what
+  they were. Off the staff (`club_take_off`) = no longer an organizer, even of
+  ones they created; anyone in the field stays as a player; never the last
+  organizer. The owner deleting their account passes the club to the
+  longest-serving staff member.
+- `club_id`, `club_before` and `club_staff` change only through the functions
+  (guard triggers refuse direct writes). Take a league off its club in its
+  format settings. Logos: `media` bucket, `clubs/<clubId>/`, owner only.
+- `data.club` (from `loadLeague`) puts the name and logo on the league page
+  and the desktop console.
+- `plan_for_league` (billing.sql) counts the club owner's club plan for every
+  club league: run billing.sql again after clubs.sql before payments go live.
+- Rules tested in PGlite during development (scratch script, not in the repo).
+- Not built: a dashboard across all events, a public club page (check the club
+  is real before one exists), changing the owner.
 
 ## Pricing (not live)
 

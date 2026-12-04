@@ -8,6 +8,8 @@ import { ComingUp, InviteCards, useHomeStatus } from './HomeLeagueCards.jsx';
 import HomeHero, { OtherRounds } from './HomeHero.jsx';
 import Dropdown from './Dropdown.jsx';
 import RunningTabs from './RunningTabs.jsx';
+import { ClubInvites, ClubLogo } from './ClubPage.jsx';
+import { myClubs } from '../lib/clubs.js';
 import { ActionButton, Icon, Logo, PageTitle, SectionHead } from './ui.jsx';
 
 const greeting = (h = new Date().getHours()) => (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
@@ -15,11 +17,17 @@ const greeting = (h = new Date().getHours()) => (h < 12 ? 'Good morning' : h < 1
 // The first screen everyone sees: the round to play or continue, what's
 // coming up, then leagues, tournaments and past rounds.
 // fetchers: overrides for previews ({ fetchStatus, fetchLeague }).
-export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpenLeague, onCreateLeague, onOpenEvent, fetchers, leagues: givenLeagues }) {
+export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpenLeague, onCreateLeague, onOpenEvent, onOpenClub, fetchers, leagues: givenLeagues, clubs: givenClubs }) {
   const [rounds, setRounds] = useState(null);
   const myLeagues = useMyLeagues();
   const leagues = givenLeagues ?? myLeagues;
   const { status, loading, leagues: leagueData, reload } = useHomeStatus(userId, fetchers);
+
+  // Clubs I'm on the staff of, and clubs asking me to join (clubs.js).
+  const [staffOf, setStaffOf] = useState(givenClubs ?? { clubs: [], invites: [] });
+  useEffect(() => {
+    if (!givenClubs) myClubs(userId).then(setStaffOf, () => {});
+  }, [userId, givenClubs]);
 
   useEffect(() => {
     listRounds()
@@ -86,11 +94,28 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
         </ActionButton>
       )}
 
+      <ClubInvites
+        invites={staffOf.invites}
+        onAnswered={(c, yes) => {
+          if (yes) onOpenClub(c.id);
+          else setStaffOf((s) => ({ ...s, invites: s.invites.filter((x) => x.id !== c.id) }));
+        }}
+      />
       <InviteCards invites={status.invites} reload={reload} onOpenLeague={onOpenLeague} />
       <ComingUp upcoming={status.upcoming} asking={status.rounds} reload={reload} onOpen={(id, eventId) => onOpenEvent(id, eventId, 'results')} />
 
       <section aria-label="Your competitions">
         <SectionHead>Your competitions</SectionHead>
+        {staffOf.clubs.map((c) => (
+          <button key={c.id} className="hm-club" onClick={() => onOpenClub(c.id)}>
+            <ClubLogo club={c} size={40} />
+            <span>
+              <strong>{c.name}</strong>
+              <em>{c.role === 'owner' ? 'Your club' : 'You’re on the staff'}</em>
+            </span>
+            <Icon name="next" />
+          </button>
+        ))}
         <LeagueDropdowns leagues={leagues} onOpen={onOpenLeague} onCreate={onCreateLeague} />
         <Dropdown id="casual" title="Casual rounds" value={rounds?.length ? 'View history' : null} count={rounds?.length === 0 ? 0 : null}>
           {rounds === null && <p className="hg-empty">Loading…</p>}

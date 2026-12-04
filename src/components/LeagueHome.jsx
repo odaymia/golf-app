@@ -13,6 +13,7 @@ import { addMember, addToField, createEvent, inviteLink, removeMember, setMember
 import { looksLikeEmail } from '../lib/account.js';
 import { addRoundProblem } from '../lib/plans.js';
 import PlanCard from './PlanCard.jsx';
+import { ClubLogo } from './ClubPage.jsx';
 import { saveCourse } from '../lib/storage.js';
 import { courseProblems, formatIndex, parseIndex } from '../lib/roundSetup.js';
 import { Seg } from './controls.jsx';
@@ -99,6 +100,11 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
           </>
         }
       />
+      {data.club && (
+        <p className="club-brand">
+          <ClubLogo club={data.club} size={32} /> {data.club.name}
+        </p>
+      )}
       <PageTitle
         aside={tournament && live ? <LivePill /> : null}
         sub={[tournament && (playRound ?? nextRound) && `${(playRound ?? nextRound).name}${planned > 1 ? ` of ${planned}` : ''}`, shortFormat(settings)].filter(Boolean).join(' · ')}

@@ -27,7 +27,7 @@ const numberOrNull = (text) => {
 
 // Create a league (league = null) or edit an existing league's format.
 // onSave({ name, settings }) may throw; its message is shown.
-export default function LeagueBuilder({ league, kind: newKind = 'league', onSave, onCancel, onDelete }) {
+export default function LeagueBuilder({ league, kind: newKind = 'league', club = null, onSave, onCancel, onDelete, onLeaveClub }) {
   const [name, setName] = useState(league?.name ?? '');
   const [s, setS] = useState(() => leagueSettings(league?.settings ?? { kind: newKind }));
   const isTournament = s.kind === 'tournament';
@@ -36,6 +36,7 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', onSave
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState(true); // creating: am I in the field?
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false); // taking it off its club
 
   const set = (patch) => setS((prev) => normalizeSettings({ ...prev, ...patch }));
   // Payouts (step 3) only for formats with a finishing order, not match play.
@@ -81,6 +82,7 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', onSave
           />
         </label>
         <p className="hint">{describeLeague(s)}</p>
+        {!league && club && <p className="hint">For {club.name}. All of its staff can run it.</p>}
         {!league && (
           <>
             <Toggle label={`I’m playing in this ${noun}`} checked={playing} onChange={setPlaying} />
@@ -302,6 +304,36 @@ export default function LeagueBuilder({ league, kind: newKind = 'league', onSave
         {busy ? 'Saving…' : league ? 'Save format' : `Create ${noun}`}
       </button>
 
+      {league && club && onLeaveClub && (
+        <section className="card">
+          <h2>Run by {club.name}</h2>
+          <p className="hint">Everyone on the club’s staff can run this {noun}, and players see the club’s name and logo.</p>
+          <button type="button" className="btn btn-ghost outline full" onClick={() => setConfirmLeave(true)}>
+            Take it off the club
+          </button>
+          {confirmLeave && (
+            <ConfirmDialog
+              title={`Take ${league.name} off ${club.name}?`}
+              message="You and whoever created it keep running it. The rest of the club’s staff won’t, unless they’re playing, when they stay in as players."
+              yes="Take it off"
+              no="Keep it"
+              busy={busy}
+              onNo={() => setConfirmLeave(false)}
+              onYes={async () => {
+                setBusy(true);
+                setError('');
+                try {
+                  await onLeaveClub();
+                } catch (e) {
+                  setError(e.message);
+                }
+                setBusy(false);
+                setConfirmLeave(false);
+              }}
+            />
+          )}
+        </section>
+      )}
       {league && onDelete && (
         <section className="card danger-zone">
           <h3>Delete {noun}</h3>
