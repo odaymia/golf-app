@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_SCORES, nextRow, QUICK_SCORES } from './scorePad.js';
+import { ALL_SCORES, nextRow, quickScores } from './scorePad.js';
 
 describe('score pad', () => {
   const keys = ['a', 'b', 'c', 'd'];
@@ -15,6 +15,12 @@ describe('score pad', () => {
   });
   it('the quick buttons never limit what can be entered', () => {
     expect(ALL_SCORES).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
-    expect(QUICK_SCORES.every((n) => ALL_SCORES.includes(n))).toBe(true);
+    for (const par of [3, 4, 5, 6]) expect(quickScores(par).every((n) => ALL_SCORES.includes(n))).toBe(true);
+  });
+  it('the quick buttons follow the hole’s par', () => {
+    expect(quickScores(3)).toEqual([1, 2, 3, 4, 5]);
+    expect(quickScores(4)).toEqual([2, 3, 4, 5, 6]);
+    expect(quickScores(5)).toEqual([3, 4, 5, 6, 7]);
+    expect(quickScores(undefined)).toEqual([2, 3, 4, 5, 6]);
   });
 });

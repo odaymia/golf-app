@@ -691,3 +691,23 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
   align-items: center;
   gap: 6px;
 }
+
+/* Paid now: what people already handed over, before the rest goes on the tab */
+.paid-now { margin: 0 0 14px; }
+.paid-now-head { margin: 0 0 4px; font-weight: 700; }
+.paid-now-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
+.paid-now-row .grow { flex: 1 1 auto; min-width: 0; }
+.paid-now-row strong { display: block; font-size: 15.5px; }
+.paid-now-row em { font-style: normal; font-size: 14px; color: var(--secondary); }
+.paid-now-box { flex: 0 0 92px; }
+.paid-now-box > span { display: block; margin-bottom: 3px; font-size: 13px; color: var(--secondary); }
+.paid-now-box input { width: 100%; min-height: 44px; font-variant-numeric: tabular-nums; }
+.add-tab .small-link { margin-left: 8px; }
+
+/* Profile: scoring stats and lifetime money */
+.golfer-stats { margin: 0 0 18px; }
+.golfer-stats .stats { padding: 12px 0; border-top: 1px solid var(--divider); }
+.golfer-stats .stats dd { font-size: 25px; }
+.golfer-stats .stats dt { letter-spacing: 0.04em; }
+.life-net { margin: 4px 0 8px; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.golfer-stats .kv dd.minus { color: var(--negative); }

@@ -20,6 +20,7 @@ import { cleanUsername, compactCount, suggestUsername, usernameProblem } from '.
 import Avatar from './Avatar.jsx';
 import HomeCoursePicker from '../HomeCoursePicker.jsx';
 import PostGrid from './PostGrid.jsx';
+import { GolferStats, LifetimeMoney } from './GolferStats.jsx';
 
 // Instagram-style profile: photo, counts, bio, follow, and the post grid.
 // Your own profile also edits itself, and links to Settings.
@@ -244,6 +245,8 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
               </>
             )}
           </div>
+          {!mine && <LifetimeMoney me={meId} them={userId} name={profile.displayName || profile.username} />}
+          {!lockedPrivate && <GolferStats userId={userId} mine={mine} />}
           {lockedPrivate ? (
             <section className="private-note">
               <Icon name="lock" size={30} />

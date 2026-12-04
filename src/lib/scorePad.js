@@ -7,7 +7,11 @@ export function nextRow(keys, current, needs) {
   return order.find(needs) ?? current;
 }
 
-// The buttons always on show; everything else (1–15, Clear) is under More.
-export const QUICK_SCORES = [3, 4, 5, 6, 7];
+// The buttons always on show, two under par to two over: 1–5 on a par 3,
+// 2–6 on a par 4, 3–7 on a par 5. Everything else (1–15, Clear) is under More.
+export const quickScores = (par) => {
+  const first = Math.max(1, (Number(par) || 4) - 2);
+  return [0, 1, 2, 3, 4].map((i) => first + i);
+};
 export const MAX_SCORE = 15;
 export const ALL_SCORES = Array.from({ length: MAX_SCORE }, (_, i) => i + 1);

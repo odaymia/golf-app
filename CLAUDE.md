@@ -302,6 +302,7 @@ supabase/live_activities.sql  live_activity_tokens (league or casual), save_live
 supabase/functions/push-leaderboard/index.ts  Edge Function: board -> each card via APNs
 supabase/push_notifications.sql  push_devices, save_push_device(), forget_push_device()
 supabase/functions/send-push/index.ts  Edge Function: notification row -> phones via APNs (webhook)
+supabase/player_stats.sql  player_stats(): a golfer's scoring averages + privacy_settings.share_stats
 supabase/money_tab.sql  Running tabs: tab_entries, add_to_tab(), tab_sources_added(),
                     mark_tab_paid()
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
@@ -404,8 +405,31 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
   **Mark paid** (all or part, `mark_tab_paid()` refuses more than owed).
   Only the person getting paid can mark it (and Undo their own "paid");
   the one who owes sees "When you pay Mike, Mike marks it paid here".
+  Paid part on the spot: before adding, "Did anyone pay you already?" lists
+  who owes me (`owedToMe`, lib/lifetime.js) with a Paid now box; the whole
+  round goes on the tab, then that payment via `mark_tab_paid()`, so the
+  rest stays on it and lifetime totals keep the full amount. Once it's on,
+  Mark paid is right there too.
   Only the two people in an entry can read it. The tab replaces paying
   every round; Scribble never holds or moves money.
+
+## Profile stats and lifetime money
+
+- Lifetime money (`LifetimeMoney` in components/social/GolferStats.jsx,
+  `lib/lifetime.js`, tested) on another golfer's profile: what each has won
+  from the other, from tab entries plus finished casual rounds on this
+  phone that never went on the tab (each source once; the tab's amount
+  wins). Amounts are who-pays-whom from the settle-up, so paying doesn't
+  change it. Worked out on my phone; nobody else can see it. League/
+  tournament side games count only once they're on the tab.
+- Stats (`GolferStats`, `lib/playerStats.js`, tested; supabase/player_stats.sql):
+  average round, best and number of rounds (full 18s only) and average on
+  par 3s, 4s and 5s, gross, from casual, league and tournament rounds that
+  are final or that they finished. One-ball holes (scramble, alternate
+  shot) never count. `player_stats()` returns only those totals, and nothing
+  when they've hidden them (Settings → Stats, `privacy_settings.share_stats`),
+  are private and I don't follow them, or either of us blocked the other.
+  Never turn it into a handicap (GHIN rules).
 
 ## Round recap and course ratings
 
@@ -1102,7 +1126,8 @@ emojis; handwriting only in the logo (`public/logo.png`).
   (`Play` + `Settle`) and league/tournament (`LeagueScore`, `FoursomeGames`,
   `RoundReview`), under the same header and tabs.
 - Scoring: one hole, a row per player (gross box, net, round total) and
-  buttons 3-7 plus More (1-15, Clear). A score moves to the next player who
+  buttons two under par to two over (`quickScores`: par 3 1-5, par 4 2-6,
+  par 5 3-7) plus More (1-15, Clear). A score moves to the next player who
   needs one (`useScorePad.js`, `lib/scorePad.js`, tested). The chip says
   Saved only once the save worked (casual: IndexedDB; league: the server, or
   "On this phone" offline, or "Not saved" + Try again when refused). Undo puts

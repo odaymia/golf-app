@@ -55,6 +55,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
       comments: 'Comments',
       likes: 'Likes',
       handicap: 'Handicap index',
+    stats: 'Stats',
       notifications: 'Notifications',
       blocked: 'Blocked accounts',
       players: 'My players',
@@ -71,7 +72,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
           <span />
         </div>
         {error && <div className="card error-box">{error}</div>}
-        {privacy?.unavailable && ['privacy', 'messages', 'comments', 'likes', 'notifications', 'handicap'].includes(page) && (
+        {privacy?.unavailable && ['privacy', 'messages', 'comments', 'likes', 'notifications', 'handicap', 'stats'].includes(page) && (
           <div className="card warn-box">These settings aren&apos;t available yet. Try again later.</div>
         )}
         {page === 'billing' ? <BillingSettings /> : privacy && <SettingsPage page={page} privacy={privacy} change={change} user={user} />}
@@ -101,6 +102,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial 
         <Row label="Messages" value={privacy ? label[privacy.allowMessages] : ''} onClick={() => setPage('messages')} />
         <Row label="Comments" value={privacy ? label[privacy.allowComments] : ''} onClick={() => setPage('comments')} />
         <Row label="Handicap index" value={privacy ? (privacy.shareHandicap ? 'Shared' : 'Hidden') : ''} onClick={() => setPage('handicap')} />
+        <Row label="Stats" value={privacy ? (privacy.shareStats ? 'Shared' : 'Hidden') : ''} onClick={() => setPage('stats')} />
         <Row label="Likes" value={privacy ? (privacy.hideLikeCounts ? 'Counts hidden' : 'Counts shown') : ''} onClick={() => setPage('likes')} />
         <Row label="Blocked accounts" onClick={() => setPage('blocked')} />
       </Group>
@@ -312,6 +314,19 @@ function SettingsPage({ page, privacy, change, user }) {
             {privacy.shareHandicap
               ? 'When a friend adds you to a round, your handicap index fills in automatically. Your GHIN number is never shared.'
               : 'Friends adding you to a round will type your index themselves.'}
+          </p>
+        </section>
+      );
+    case 'stats':
+      return (
+        <section className="settings-group">
+          <div className="settings-list">
+            <Toggle label="Show my stats on my profile" checked={privacy.shareStats} disabled={off} onChange={(v) => change({ shareStats: v })} />
+          </div>
+          <p className="settings-help">
+            {privacy.shareStats
+              ? 'Golfers who can see your profile also see your average round, best round and par 3, 4 and 5 averages. If your account is private, only your followers do.'
+              : 'Only you can see your stats.'}
           </p>
         </section>
       );

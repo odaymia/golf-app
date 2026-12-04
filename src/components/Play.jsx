@@ -207,6 +207,7 @@ function Scores({ round, computed, meId, hole, last, update, goTo, saveState, on
         pad={pad}
         name={active?.name}
         hole={hole}
+        par={round.course.holes[hole - 1].par}
         value={active ? at(active.id) : null}
         status={status}
         note={

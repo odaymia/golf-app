@@ -2,7 +2,7 @@
 // hole strip, a player's score box and the score buttons pinned at the
 // bottom. Which row is active lives in useScorePad.js.
 import { useEffect, useRef } from 'react';
-import { ALL_SCORES, QUICK_SCORES } from '../lib/scorePad.js';
+import { ALL_SCORES, quickScores } from '../lib/scorePad.js';
 import { ActionButton, Icon, PenCircle } from './ui.jsx';
 
 export function HoleHead({ hole, count, info, tee, course, onGo }) {
@@ -102,11 +102,12 @@ export function ScoreHead({ note, name = 'Player', second = 'Net' }) {
   );
 }
 
-// The score buttons. pad: from useScorePad; value: the active row's score;
+// The score buttons. par: this hole's; pad: from useScorePad; value: the active row's score;
 // status: a StatusChip (saved or not); idle: shown when nobody is picked.
-export function ScorePad({ pad, name, hole, value, status, note, idle = 'Every score is in.', canUndo, onUndo, saveLabel = 'Save hole', onSave, saveDisabled = false }) {
+export function ScorePad({ pad, name, hole, par, value, status, note, idle = 'Every score is in.', canUndo, onUndo, saveLabel = 'Save hole', onSave, saveDisabled = false }) {
   const on = pad.activeKey != null;
-  const big = value != null && !QUICK_SCORES.includes(value);
+  const quick = quickScores(par);
+  const big = value != null && !quick.includes(value);
   // Keep the active row in view, clear of these buttons (More is taller).
   const ref = useRef(null);
   useEffect(() => {
@@ -124,7 +125,7 @@ export function ScorePad({ pad, name, hole, value, status, note, idle = 'Every s
       </div>
       {on ? (
         <div className={`pad-keys ${pad.more ? 'all' : ''}`} role="group" aria-label={`${name}, score on hole ${hole}`}>
-          {(pad.more ? ALL_SCORES : QUICK_SCORES).map((n) => (
+          {(pad.more ? ALL_SCORES : quick).map((n) => (
             <button key={n} className={value === n ? 'on' : ''} aria-pressed={value === n} onClick={() => pad.press(n)}>
               {n}
             </button>

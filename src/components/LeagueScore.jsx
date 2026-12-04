@@ -629,6 +629,7 @@ export default function LeagueScore({ data, event, me, result, indexes, settings
             pad={pad}
             name={active?.name}
             hole={hole}
+            par={holes[hole - 1].par}
             value={toAgree ? null : activeScore}
             status={status}
             note={
