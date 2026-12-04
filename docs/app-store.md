@@ -73,11 +73,11 @@ App ID (bundle identifier / package name): **com.scribblegolfclub.app**
 
 **Promotional text (170 max):**
 Live leaderboards on your lock screen, side games that settle themselves, and
-leagues and tournaments anyone can run. Golf with your crew, minus the math.
+leagues and tournaments anyone can run. Your golf, all in one place.
 
 **Description:**
 
-Golf with your crew, minus the math.
+Your golf, all in one place.
 
 Scribble Golf Club keeps score for your group, runs your league or tournament,
 puts the live leaderboard on your lock screen, and settles up to the penny.
