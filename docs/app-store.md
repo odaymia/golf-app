@@ -130,6 +130,24 @@ golf,scorecard,nassau,skins,wolf,vegas,stableford,league,tournament,ryder cup,ha
 **Privacy policy URL:** https://scribblegolfclub.com/privacy/
 **Copyright:** 2026 Scribble Golf LLC
 
+## Updates
+
+Change `MARKETING_VERSION` (all four places in
+ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
+Store Connect: + next to iOS App, the new version number, paste What's New,
+pick the build, Add for Review, Submit. Screenshots and the rest carry over.
+
+**1.0.2 (build 202612041510, uploaded Dec 4, 2026), What's New:**
+
+Setting up golf with your friends just got easier.
+
+• New tournaments: one simple question at a time, then a tab for each round
+• Play six 3-hole matches or three 6-hole matches in one round, each with its own format
+• Scramble and alternate shot matches in casual rounds
+• Teams of 8, and count your team's best 1, 2, 3 or 4 scores on each hole
+• Stableford points on your scorecard, hole by hole
+• Added a round to your running tab by mistake? Now you can take it off
+
 ## Review notes (App Review Information → Notes)
 
 Sign-in: fill in the demo account under "Sign-in required" (username
