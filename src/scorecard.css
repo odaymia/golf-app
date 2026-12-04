@@ -624,6 +624,15 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .pc-table .pen-circle path { stroke-width: 2; }
 .pc-table .twice { padding: 0; }
 .pc-table .twice > svg { left: -42%; top: -8%; width: 184%; height: 118%; }
+.pc-table .pc-par { color: var(--secondary); }
+.pc-table .pc-score { position: relative; font-size: 19px; font-weight: 800; }
+.pc-table .blank .pc-score { font-weight: 500; }
+.pc-table .pc-net { background: var(--sage); color: #43534d; }
+.pc-table thead .pc-net { border-radius: 10px 10px 0 0; }
+.pc-table tbody tr:last-child .pc-net { border-radius: 0 0 10px 10px; }
+.pc-dots { position: absolute; left: calc(50% + 19px); top: 3px; font-style: normal; font-size: 15px; line-height: 1; letter-spacing: -1px; color: var(--cobalt); }
+.pc-key { margin: 12px 0 0; font-size: 14.5px; line-height: 1.4; color: var(--secondary); }
+.pc-key b { color: var(--cobalt); }
 .pc-sum th, .pc-sum td { height: 46px; font-weight: 800; border-top: 1.5px solid var(--pine); }
 .pc-sum th { font-size: 15.5px; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.15; }
 .pc-sum small { display: block; font-size: 11.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--secondary); white-space: nowrap; }

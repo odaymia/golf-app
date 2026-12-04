@@ -1156,7 +1156,9 @@ emojis; handwriting only in the logo (`public/logo.png`).
   "Final settlement" only on a finished round; "Done" only closes the view.
 - Leaderboards are rows (`Leaderboard.jsx`); tapping one opens
   `PlayerScorecard` over it (front/back nine, gross, net, subtotals of holes
-  played, handicap details), and Back returns to the same scroll spot.
+  played, handicap details), and Back returns to the same scroll spot. Its
+  hole table: par quiet, Score (gross) bold with a blue dot per handicap
+  stroke, Net in a shaded column with one line saying what it is.
 - The website homepage keeps its own styles (src/site/).
 
 ## Rules

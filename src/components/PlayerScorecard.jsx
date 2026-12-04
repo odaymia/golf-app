@@ -90,11 +90,11 @@ function Card({ p, round, settings, index, nine, setNine }) {
     <tr className="pc-sum">
       <th scope="row">
         {label}
-        {!x.complete && <small>{x.played ? ` ${x.played} of ${b - a} played` : ' not started'}</small>}
+        {!x.complete && <small>{x.played ? ` ${x.played} of ${b - a}${settings.net && stableford ? '' : ' played'}` : ' not started'}</small>}
       </th>
-      <td>{x.played ? x.par : '–'}</td>
+      <td className="pc-par">{x.played ? x.par : '–'}</td>
       <td>{x.played ? x.gross : '–'}</td>
-      {settings.net && <td>{x.played ? x.net : '–'}</td>}
+      {settings.net && <td className="pc-net">{x.played ? x.net : '–'}</td>}
       {stableford && <td>{x.played ? pointsText(ptsSum(a, b)) : '–'}</td>}
     </tr>
   );
@@ -169,9 +169,9 @@ function Card({ p, round, settings, index, nine, setNine }) {
         <thead>
           <tr>
             <th scope="col">Hole</th>
-            <th scope="col">Par</th>
-            <th scope="col">Gross</th>
-            {settings.net && <th scope="col">Net</th>}
+            <th scope="col" className="pc-par">Par</th>
+            <th scope="col">Score</th>
+            {settings.net && <th scope="col" className="pc-net">Net</th>}
             {stableford && <th scope="col">Points</th>}
           </tr>
         </thead>
@@ -183,11 +183,12 @@ function Card({ p, round, settings, index, nine, setNine }) {
             return (
               <tr key={i} className={g == null ? 'blank' : ''}>
                 <th scope="row">{i + 1}</th>
-                <td>{h.par}</td>
-                <td aria-label={g == null ? 'not played' : under >= 2 ? `${g}, eagle or better` : under === 1 ? `${g}, birdie` : undefined}>
+                <td className="pc-par">{h.par}</td>
+                <td className="pc-score" aria-label={g == null ? 'not played' : under >= 2 ? `${g}, eagle or better` : under === 1 ? `${g}, birdie` : undefined}>
                   {g == null ? '–' : under >= 2 ? <PenCircle className="twice"><PenCircle>{g}</PenCircle></PenCircle> : under === 1 ? <PenCircle>{g}</PenCircle> : g}
+                  {strokes[i] !== 0 && <i className="pc-dots" aria-hidden="true">{strokes[i] > 0 ? '•'.repeat(strokes[i]) : `+${-strokes[i]}`}</i>}
                 </td>
-                {settings.net && <td>{g == null ? '–' : g - strokes[i]}</td>}
+                {settings.net && <td className="pc-net">{g == null ? '–' : g - strokes[i]}</td>}
                 {stableford && <td>{g == null ? '–' : pointsText(ptsAt(i))}</td>}
               </tr>
             );
@@ -196,6 +197,17 @@ function Card({ p, round, settings, index, nine, setNine }) {
           {two && nine === 'back' && totalRow('Total', all, 0, n)}
         </tbody>
       </table>
+      {settings.net && strokeHoles.length > 0 && (
+        <p className="pc-key">
+          {strokeHoles.some((x) => x.s > 0) ? (
+            <>
+              <b aria-hidden="true">•</b> Gets a stroke on that hole. Net is the score minus those strokes.
+            </>
+          ) : (
+            '+ Gives a stroke back on that hole. Net is the score plus those strokes.'
+          )}
+        </p>
+      )}
       {(marks.birdie || marks.eagle) && (
         <p className="pc-legend">
           {marks.birdie && (
