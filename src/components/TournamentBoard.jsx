@@ -6,10 +6,13 @@ import Leaderboard from './Leaderboard.jsx';
 import { MatchDetail } from './ScoreTable.jsx';
 import { byStretch, matchLabel } from '../lib/league/ryder.js';
 import { useLiveRefresh } from './useLiveRefresh.js';
-import { PayoutsRow } from './Payouts.jsx';
+import { PayoutsBoard, PayoutsRow, SavedPayoutsEditor } from './Payouts.jsx';
+import { assignFlights, flightOf, flightRange, flightStandings } from '../lib/league/flights.js';
+import { normalizePayouts, purseCents } from '../lib/league/payouts.js';
+import { formatMoney } from '../lib/games/money.js';
 import { myStanding } from '../lib/homeRound.js';
-import { placeText, pointsText, toParText } from '../lib/display.js';
-import { StateNote } from './ui.jsx';
+import { placeBig, placeText, pointsText, toParText } from '../lib/display.js';
+import { Disclosure, StateNote, TextTabs } from './ui.jsx';
 
 const pts = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, '').replace('.5', '½'));
 
@@ -33,6 +36,9 @@ export default function TournamentBoard({ computed, data, reload, onOpenEvent, i
   const events = orderEvents(data.events);
   const open = events.some((e) => e.status !== 'final');
   useLiveRefresh(open, reload);
+  const flights = assignFlights(settings, data.members);
+  const myFlight = flightOf(flights, meId);
+  const [view, setView] = useState(() => (myFlight != null ? String(myFlight) : flights.length ? '0' : 'all'));
 
   if (!events.length) return <StateNote title="No rounds yet">The leaderboard starts here once the first round is added.</StateNote>;
 
@@ -77,22 +83,42 @@ export default function TournamentBoard({ computed, data, reload, onOpenEvent, i
       </>
     );
 
-  const places = standings.map((r) => r.position);
+  // With flights: a tab per flight (yours picked first) plus Overall.
+  const byFlight = flights.length ? flightStandings(flights, standings) : [];
+  const shown = view === 'all' ? null : (byFlight[Number(view)] ?? null);
+  const board = shown ? shown.rows : standings;
+  const places = board.map((r) => r.position);
+  const allPlaces = standings.map((r) => r.position);
   const roundText = (round, i) =>
     !round ? `R${i + 1} –` : round.complete ? `R${i + 1} ${stableford ? pointsText(round.value) : toParText(round.toPar)}` : `R${i + 1} ${stableford ? pointsText(round.value) : toParText(round.toPar)} thru ${round.thru}`;
-  const rows = standings.map((r) => ({
+  const rows = board.map((r) => ({
     key: r.key,
     pos: r.position == null ? '' : placeText(r.position, places),
     name: r.name,
     ids: settings.unit === 'individual' ? [r.key] : data.members.filter((m) => m.team === r.key).map((m) => m.id),
     value: !r.started ? '–' : stableford ? pointsText(r.total) : toParText(r.toPar),
     thru: r.thru ?? '–',
-    detail: multi && r.started ? r.rounds.map(roundText).join(', ') : null,
+    detail:
+      [multi && r.started ? r.rounds.map(roundText).join(', ') : null, shown && r.overall != null ? `${placeBig(r.overall, allPlaces)} overall` : null]
+        .filter(Boolean)
+        .join(' · ') || null,
   }));
   const allFinal = events.length >= (settings.rounds ?? 1) && events.every((e) => e.status === 'final');
   return (
     <>
       {mine}
+      {byFlight.length > 0 && (
+        <>
+          <TextTabs
+            label="Flights"
+            align="start"
+            value={shown ? view : 'all'}
+            onChange={setView}
+            tabs={[...byFlight.map((f) => [String(f.index), f.name]), ['all', 'Overall']]}
+          />
+          <p className="hint flight-sub">{shown ? `${shown.ids.length} players · ${flightRange(shown)}` : 'Every flight together'}</p>
+        </>
+      )}
       <Leaderboard
         rows={rows}
         valueLabel={stableford ? 'Pts' : settings.net ? 'Net' : 'Gross'}
@@ -101,19 +127,47 @@ export default function TournamentBoard({ computed, data, reload, onOpenEvent, i
         members={data.members}
         cards={{ rounds: events.map((e) => ({ id: e.id, name: e.name, holes: e.course.holes, course: e.course, players: results[e.id]?.players ?? {} })), settings, indexes: computed.indexes }}
       />
-      <PayoutsRow
-        title="Tournament payouts"
-        data={data}
-        settings={settings}
-        entrants={standings.length}
-        rows={standings.map((r) => ({ key: r.key, name: r.name, position: r.started ? r.position : null }))}
-        final={allFinal}
-        meKey={meId}
-        isAdmin={isAdmin}
-        reload={reload}
-      />
+      {byFlight.length > 0 ? (
+        <FlightPayouts byFlight={byFlight} data={data} settings={settings} final={allFinal} meKey={meId} isAdmin={isAdmin} reload={reload} />
+      ) : (
+        <PayoutsRow
+          title="Tournament payouts"
+          data={data}
+          settings={settings}
+          entrants={standings.length}
+          rows={standings.map((r) => ({ key: r.key, name: r.name, position: r.started ? r.position : null }))}
+          final={allFinal}
+          meKey={meId}
+          isAdmin={isAdmin}
+          reload={reload}
+        />
+      )}
       {open ? <Updated data={data} /> : <p className="hint updated">Final</p>}
     </>
+  );
+}
+
+// Payouts with flights: each flight pays its own places from its own purse
+// (its players' entries, or the fixed purse per flight).
+function FlightPayouts({ byFlight, data, settings, final, meKey, isAdmin, reload }) {
+  const cfg = normalizePayouts(settings.payouts);
+  if (!cfg.on && !isAdmin) return null;
+  const total = byFlight.reduce((sum, f) => sum + purseCents(cfg, f.rows.length), 0);
+  return (
+    <Disclosure className="payouts-row" title="Payouts by flight" value={cfg.on ? `${formatMoney(total)} in purses` : 'Off'}>
+      {byFlight.map((f) => (
+        <PayoutsBoard
+          key={f.index}
+          title={f.name}
+          config={settings.payouts}
+          rows={f.rows.map((r) => ({ key: r.key, name: r.name, position: r.started ? r.position : null }))}
+          final={final}
+          meKey={meKey}
+        />
+      ))}
+      {isAdmin && <p className="hint">Each flight pays its own places: its players’ entries make its purse (a fixed purse is per flight).</p>}
+      {isAdmin && <SavedPayoutsEditor title="Payouts by place" data={data} settings={settings} entrants={byFlight[0]?.rows.length ?? 0} reload={reload} />}
+    </Disclosure>
   );
 }
 

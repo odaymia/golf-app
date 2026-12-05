@@ -14,6 +14,7 @@ import { matchFormat, MATCH_FORMATS } from './event.js';
 import { courseProblems } from '../roundSetup.js';
 import { orderEvents } from './season.js';
 import { tournamentDateProblem } from '../plans.js';
+import { flightsFit, normalizeFlights } from './flights.js';
 
 export const MAX_ROUNDS = 10;
 export const SETUP_STEPS = ['Players', 'Rounds', 'Courses', 'Formats', 'Teams'];
@@ -169,6 +170,8 @@ export function draftSettings(d) {
     setupId: d.setupId,
   });
   if (s.scoring === 'match') delete s.payouts; // payouts are by finishing place
+  if (!flightsFit(s) || !normalizeFlights(s.flights).count) delete s.flights;
+  else s.flights = normalizeFlights(s.flights);
   return s;
 }
 

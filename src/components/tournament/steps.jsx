@@ -2,6 +2,7 @@
 // d: the draft; s: its settings; rounds: plannedRounds(d).
 import { SCORING, teamScoreHelp } from '../../lib/league/format.js';
 import { normalizePayouts } from '../../lib/league/payouts.js';
+import { FLIGHT_COUNTS, flightSizes, normalizeFlights } from '../../lib/league/flights.js';
 import { MAX_ROUNDS, roundFormatLine, TEAM_TYPES, teamChoices, teamType } from '../../lib/league/tournamentSetup.js';
 import { formatMoney } from '../../lib/games/money.js';
 import { tournamentPlan } from '../../lib/plans.js';
@@ -256,13 +257,36 @@ export function ReviewStep({ d, s, set, setTop, rounds, goTo, club }) {
             <HandicapFields s={s} set={set} />
           </Disclosure>
         )}
+        {t.unit === 'individual' && s.scoring !== 'match' && <FlightsOption s={s} set={set} />}
         {!ryder && (
           <Disclosure title="Payouts" value={payouts.on ? `${payouts.places.length} place${payouts.places.length === 1 ? '' : 's'} paid` : 'Off'}>
-            <p className="hint">Pay the top places on the final leaderboard.</p>
+            <p className="hint">
+              {t.unit === 'individual' && normalizeFlights(s.flights).count
+                ? 'Pay the top places in each flight: each flight’s entries make its own purse (a fixed purse is per flight).'
+                : 'Pay the top places on the final leaderboard.'}
+            </p>
             <PayoutsEditor cfg={payouts} entrants={t.unit === 'individual' ? s.fieldSize : 0} onChange={(next) => set({ payouts: next })} />
           </Disclosure>
         )}
       </div>
     </>
+  );
+}
+
+// Flights: A, B, C… by handicap index, each with its own leaderboard.
+export function FlightsOption({ s, set }) {
+  const { count } = normalizeFlights(s.flights);
+  const sizes = count ? flightSizes(s.fieldSize, count) : [];
+  return (
+    <Disclosure title="Flights" value={count ? `${count} flights` : 'Off'}>
+      <p className="hint">Split the field by handicap index so players compete with golfers near their level. Lowest indexes play in Flight A.</p>
+      <Seg value={count} options={FLIGHT_COUNTS.map((n) => [n, n ? String(n) : 'Off'])} onChange={(n) => set({ flights: { count: n, moved: {} } })} />
+      {count > 0 && (
+        <p className="hint">
+          {sizes.map((n, i) => `${String.fromCharCode(65 + i)}: ${n}`).join(' · ')} players. Each flight gets its own leaderboard
+          {normalizePayouts(s.payouts).on ? ' and its own payouts' : ''}. You can move players between flights in Set up.
+        </p>
+      )}
+    </Disclosure>
   );
 }

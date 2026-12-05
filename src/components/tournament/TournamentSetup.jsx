@@ -6,6 +6,8 @@ import AddRound from '../AddRound.jsx';
 import RoundManage from '../RoundManage.jsx';
 import { Icon, StateNote } from '../ui.jsx';
 import RyderTeams from './RyderTeams.jsx';
+import FlightsSetup from './FlightsSetup.jsx';
+import { flightsFit, flightsLocked, flightsOn } from '../../lib/league/flights.js';
 
 const ADD = 'add';
 
@@ -19,7 +21,9 @@ export default function TournamentSetup({ data, computed, me, reload, onPlayers,
   const players = members.filter((m) => m.active !== false);
   const teamsReady = settings.sides.every((s) => players.some((m) => m.team === s));
   const rounds = roundTabs(settings, events);
-  const tabs = [...(ryder ? [{ key: 'teams', name: 'Teams', ready: teamsReady }] : []), ...rounds, { key: ADD, name: '+ Add round' }];
+  // Flights: done when off or locked, so it never asks first while rounds still need setting up.
+  const flightsTab = flightsFit(settings) ? [{ key: 'flights', name: 'Flights', ready: !flightsOn(settings) || flightsLocked(settings, players) }] : [];
+  const tabs = [...(ryder ? [{ key: 'teams', name: 'Teams', ready: teamsReady }] : []), ...rounds, ...flightsTab, { key: ADD, name: '+ Add round' }];
   const [picked, setPicked] = useState(() => (tabs.find((t) => t.key !== ADD && !t.ready) ?? tabs[0]).key);
   // A tab that's gone (its round was deleted or just made): the first one left to do.
   const tab = tabs.find((t) => t.key === picked) ?? rounds.find((t) => !t.ready) ?? tabs[0];
@@ -85,7 +89,9 @@ export default function TournamentSetup({ data, computed, me, reload, onPlayers,
         </ul>
       )}
 
-      {tab.key === 'teams' ? (
+      {tab.key === 'flights' ? (
+        <FlightsSetup data={data} settings={settings} reload={reload} />
+      ) : tab.key === 'teams' ? (
         <RyderTeams data={data} settings={settings} me={me} reload={reload} next={() => go((rounds.find((t) => !t.ready) ?? rounds[0])?.key ?? ADD)} />
       ) : tab.event ? (
         <div role="tabpanel" aria-label={tab.name}>

@@ -842,3 +842,9 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .steps.many li:first-child button { justify-content: flex-start; min-width: 36px; }
 .t-setup .course-picked > span, .course-picker.compact .course-picked > span { white-space: normal; overflow-wrap: anywhere; }
 .format-row { grid-template-columns: 3fr 2fr; }
+
+/* Flights (tournament leaderboard tabs and Set up → Flights) */
+.flight-sub { margin: 6px 0 12px; }
+.flights-setup .seg { margin: 10px 0; }
+.flight-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; }
+.flight-list { margin-top: 22px; }

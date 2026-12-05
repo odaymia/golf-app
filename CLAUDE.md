@@ -15,7 +15,7 @@ deploy, own Supabase project.
    **Built:** league builder, invite codes, rounds, matches, standings.
 3. Tournaments: flights, shotgun/tee times, big leaderboard, side pots, payouts.
    **Built:** tournaments (one-day or multi-round; stroke, Stableford, teams,
-   Ryder Cup) with live leaderboards. Not yet: flights, tee times, payouts.
+   Ryder Cup) with live leaderboards, flights, tee times and payouts.
 4. Business: club/organizer accounts, branding, paid tiers, App Store builds.
    **Started:** Capacitor iPhone/Android projects, store prep in docs/app-store.md.
 
@@ -954,6 +954,20 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   from the round's board. Casual rounds: a payout option of stroke play and
   Stableford (below), not a game of its own. Shared split picker:
   `PlacesPicker`.
+- Flights (`league/flights.js`, tested; tournaments of single players,
+  stroke or Stableford): `settings.flights = { count 2-6, moved }`, no
+  schema change. Split by handicap index, lowest (plus first) in Flight A,
+  no index last, as even as possible with extras in the earlier flights.
+  Chosen in New tournament → Name it and check it (Flights), changed in
+  Set up → Flights (`FlightsSetup`: how many, move a player with the
+  dropdown, Lock flights, Split again by index). Moving anyone or Lock
+  saves every player's flight in `moved`, so later index changes move no
+  one; players added later go in by index. Leaderboard (`TournamentBoard`):
+  a tab per flight (yours first) plus Overall; positions count inside the
+  flight (ties kept) with "4th overall" under each name. Payouts with
+  flights: each flight pays its own places from its own purse (its
+  players' entries; a fixed purse is per flight). Home / lock screen
+  still show the overall place.
 - Builder: the Handicaps step only shows for net scoring (gross hides it
   and says why); saved handicap settings are kept either way.
 - A tournament is a league with `settings.kind = 'tournament'` (same tables,
