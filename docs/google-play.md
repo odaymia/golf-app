@@ -1,0 +1,135 @@
+# Getting Scribble Golf Club into Google Play
+
+The Android app is the same app as the iPhone one, built from `android/`.
+Package name (can never change): **com.scribblegolfclub.app**
+
+## What the first version has, and doesn't
+
+Everything in the app except two iPhone features: notifications on the phone
+(needs a free Firebase project; the in-app bell works) and the live
+leaderboard on the lock screen. Don't promise them in the listing.
+
+## 1. The account (the owner does this)
+
+play.google.com/console, $25 once. Choose **Organization** under Scribble Golf
+LLC: it needs the LLC's D-U-N-S number and shows the LLC as the developer. A
+**Personal** account must first run a closed test with at least 12 testers who
+stay in for 14 days in a row before Google lets the app go public.
+Google checks identity, which can take a few days.
+
+## 2. Build the file
+
+```bash
+npm run build:android
+```
+
+It puts `Scribble-<version>-<build>.aab` on the Desktop. The first run makes
+the upload key: `~/.scribble/android-upload-key.jks`, its password in the
+Mac's Keychain. Neither goes in the repo. Build numbers go up by themselves;
+the version people see is `versionName` in android/app/build.gradle.
+
+## 3. Play Console
+
+1. Create app: "Scribble Golf Club", English (US), App, Free.
+2. App signing: keep the default (Google holds the final key; ours is only
+   the upload key, which Google can reset).
+3. Fill in the listing and the forms below.
+4. Testing -> Internal testing -> create a release, upload the `.aab`, add
+   your own Gmail, open the link on an Android phone and play a hole. Check a
+   video in the feed there (the simulated phone can't show video properly).
+5. Then Production (or Closed testing first, on a Personal account).
+
+Review usually takes a few days, up to a week or more for a new account.
+
+## Listing
+
+**App name (30):** Scribble Golf Club
+**Short description (80):** Score your round, settle side games, and run live leagues and tournaments.
+**Category:** Sports. **Email:** support@scribblegolfclub.com
+**Website:** https://scribblegolfclub.com
+**Privacy policy:** https://scribblegolfclub.com/privacy/
+
+**Pictures:** `Scribble Google Play Photos` on the owner's Desktop: icon-512,
+feature-graphic-1024x500 and seven phone screenshots (1080 x 1920).
+
+**Full description (4000):**
+
+Your golf, all in one place.
+
+Scribble Golf Club keeps score for your group, runs your league or tournament
+with a live leaderboard, and settles up to the penny.
+
+KEEP SCORE TOGETHER
+• Everyone in the round scores on their own phone; each foursome keeps its own card
+• Big buttons, works with no signal, catches up when you're back in range
+• Thousands of courses with tees, ratings and slopes
+• Handicap strokes worked out from each player's index
+
+SIDE GAMES THAT RUN THEMSELVES
+• Nassau with manual and automatic presses
+• Skins with carryovers and validation
+• Wolf: partner, lone wolf or blind wolf
+• Vegas with the birdie flip
+• Stableford: standard, modified or your own points, solo or 2 vs 2
+• Match play and stroke play, net or gross, or pay out by place
+• Play against anyone in the round, not just your foursome
+
+SETTLE UP
+Every game nets out into the fewest payments possible. Keep a running tab with
+the friends you play every week. Scribble never holds or moves money; pay each
+other however you like.
+
+LEAGUES AND TOURNAMENTS
+• Single players, teams, or a Ryder Cup between two sides
+• Four-ball, combined score, scramble, foursomes, singles and split rounds
+• Season points with majors worth more, win/loss records, payouts by place
+• Pairings, tee times and shotgun starts
+• Live match play: 3 UP, dormie, 4 & 3, with full scorecards
+• A chat room for every league and tournament
+• Invite players with a code or a link
+
+THE FEED
+Post photos and videos from your rounds, follow golfers, message friends, and
+tap a course to see how it looks right now.
+
+## App content forms
+
+- **App access:** "All or some functionality is restricted" -> the demo account
+  (review@scribblegolfclub.com and its password), with: "On the sign-in screen
+  tap 'Sign in with a password instead'."
+- **Ads:** No.
+- **Target audience:** 18 and over.
+- **Content rating:** category "Social or communication"-type questions: users
+  can interact and share content, **Yes**, with reporting and blocking. Real
+  money gambling or simulated gambling: **No** (golfers settle up themselves;
+  the app never takes, holds or pays out money). Location sharing: **No**.
+- **Financial features:** none. **Health:** none. **News:** No. **Government:** No.
+- **Account deletion:** in the app at Profile -> ☰ Settings -> Delete account;
+  web link https://scribblegolfclub.com/support/
+- **Data safety:** collects data **Yes**; encrypted in transit **Yes**; users can
+  ask for deletion **Yes**; shared with other companies for their own use
+  **No** (Supabase, Resend and, after the person agrees, Anthropic process it
+  for us). All of it is linked to the account:
+
+| Google's type | Why | Optional? |
+|---|---|---|
+| Name, email address, user IDs | App functionality, account management | Required |
+| Other info: handicap index, home course, GHIN number typed in | App functionality | Optional |
+| Photos, videos | App functionality | Optional |
+| Other in-app messages | App functionality | Optional |
+| App interactions (days opened, rounds started) | Analytics | Required |
+| Other user-generated content (posts, comments, scores, ratings) | App functionality | Optional |
+
+  Not collected: location, contacts, payment details, device ID, crash logs.
+
+## Once it's live
+
+- `src/lib/appLinks.js`: add the Google Play link to both invite texts.
+- `index.html` (top button, "Free on…" lines, Getting started) and
+  `support/index.html`: "On Android, get it from Google Play".
+- `docs/google-play.md`: note the version and date here.
+
+## Updates
+
+Change `versionName`, `npm run build:android`, upload the new `.aab` to
+Production with What's new text. Keep it in step with the iPhone version.

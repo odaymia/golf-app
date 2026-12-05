@@ -1,4 +1,6 @@
-# Getting Scribble Golf Club into the App Store and Google Play
+# Getting Scribble Golf Club into the App Store
+
+(Google Play: docs/google-play.md.)
 
 The iPhone and Android apps are the same app as the website, packaged with
 Capacitor (`ios/` and `android/`). Build them with:
@@ -52,16 +54,7 @@ App ID (bundle identifier / package name): **com.scribblegolfclub.app**
 
 ## Google (Android)
 
-1. Create a **Google Play Console** account ($25 once) at
-   play.google.com/console, preferably as an organization. New *personal*
-   accounts must run a **closed test with 12+ testers for 14 days** before
-   publishing.
-2. Install **Android Studio**. `npm run build:native && npm run open:android`.
-3. Build → Generate Signed App Bundle → create an upload key (keep it safe and
-   backed up; you need it for every update) → release `.aab`.
-4. In Play Console: Create app → fill in the listing below, **Data safety**,
-   content rating questionnaire, target audience (18+ recommended), then upload
-   the `.aab` to a testing track, then production.
+See docs/google-play.md.
 
 ---
 

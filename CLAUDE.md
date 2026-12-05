@@ -42,6 +42,7 @@ npm run build:native   # app only -> dist-native/, then `cap sync` into ios/ + a
 npm run open:ios       # Xcode (needs Xcode installed)
 npm run open:android   # Android Studio
 npm run upload:ios     # release build -> App Store Connect / TestFlight (build number = date+time)
+npm run build:android  # signed .aab for Google Play on the Desktop (first run makes the upload key)
 ```
 
 ## Store apps (Capacitor)
@@ -59,6 +60,16 @@ npm run upload:ios     # release build -> App Store Connect / TestFlight (build 
   iPad screenshots, and Apple doesn't let you drop iPad once it's released.
 - Icons/splash come from `assets/` via `npx @capacitor/assets generate`
   (don't let it write public/manifest.webmanifest: the PWA plugin owns that).
+- Android (docs/google-play.md; not on Google Play yet): `lib/androidPhone.js`
+  (tested; does nothing elsewhere) + `MainActivity.java`. The phone's Back
+  button presses whatever Back the screen shows (`backTarget`: newest sheet or
+  pop-up, then `.hd-back` / `.fl-back` / the first button in `.topbar`, then
+  the Golf tab, then the app goes to the background), so every new screen or
+  overlay needs one of those. Android has no `navigator.share`, so it's
+  filled in with the native share sheet. `html.typing` hides the bottom menu
+  and docks while the keyboard is up. Always light (SystemBars style LIGHT);
+  icon and splash share `drawable-nodpi/logo_icon.png` (don't run
+  `@capacitor/assets` for Android). The upload key is never in the repo.
 - Store listing, review notes, privacy answers and the submit checklist:
   docs/app-store.md.
 - Owner: Scribble Golf LLC (approved Dec 2, 2026; named on the website

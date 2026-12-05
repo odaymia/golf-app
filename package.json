@@ -13,7 +13,8 @@
     "build:native": "vite build --mode native && node scripts/native-index.mjs && cap sync",
     "open:ios": "cap open ios",
     "open:android": "cap open android",
-    "upload:ios": "sh scripts/upload-ios.sh"
+    "upload:ios": "sh scripts/upload-ios.sh",
+    "build:android": "sh scripts/build-android.sh"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

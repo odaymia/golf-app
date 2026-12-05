@@ -186,7 +186,7 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 /* ---------- Bars ---------- */
 /* Screens that keep a slim bar (settings, social, editors). */
 .topbar { background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 1px solid var(--divider); padding-left: calc(var(--pad) - 6px); padding-right: calc(var(--pad) - 6px); }
-.topbar h1 { font-family: var(--body); font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.topbar h1 { font-family: var(--body); font-size: 17px; line-height: 1.35; font-weight: 800; letter-spacing: -0.01em; }
 .topbar .btn { color: var(--pine); min-height: 44px; }
 .topbar .btn.accent, .topbar > .btn:last-child:not(:first-child) { color: var(--cobalt-ink); }
 .sheet { background: var(--paper); border-radius: 20px 20px 0 0; box-shadow: none; }
@@ -202,6 +202,9 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 28; max-width: 560px; margin: 0 auto; padding: 12px var(--pad) max(14px, env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--divider); transform: translateY(var(--vv-shift, 0px)); }
 /* A round opened in the desktop console: the bar stays under the round, not mid-window. */
 .pro-event .dock { position: sticky; transform: none; }
+/* Android app, keyboard up (lib/androidPhone.js). */
+.typing .bottom-nav, .typing .dock { display: none; }
+.typing .thread-compose { bottom: 0; }
 .dock .act + .act { margin-top: 8px; }
 
 @media (prefers-reduced-motion: reduce) {

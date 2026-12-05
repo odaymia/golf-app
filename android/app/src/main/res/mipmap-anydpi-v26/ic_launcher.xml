@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The round/square icon on Android 8+. logo_icon.png is the white logo from
+     assets/icon-foreground.png at 56% of the width, so no shape cuts it off. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background>
-        <inset android:drawable="@mipmap/ic_launcher_background" android:inset="16.7%" />
-    </background>
-    <foreground>
-        <inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="16.7%" />
-    </foreground>
+    <background android:drawable="@color/logo_green" />
+    <foreground android:drawable="@drawable/logo_icon" />
 </adaptive-icon>

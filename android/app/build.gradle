@@ -7,8 +7,10 @@ android {
         applicationId "com.scribblegolfclub.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Google needs a higher versionCode every upload: scripts/build-android.sh
+        // passes one made from the time. versionName is what people see.
+        versionCode((System.getenv("SCRIBBLE_BUILD") ?: "1").toInteger())
+        versionName "1.0.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +18,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The upload key is never in the repo: scripts/build-android.sh.
+    signingConfigs {
+        release {
+            if (System.getenv("SCRIBBLE_KEY_FILE")) {
+                storeFile file(System.getenv("SCRIBBLE_KEY_FILE"))
+                storePassword System.getenv("SCRIBBLE_KEY_PASSWORD")
+                keyAlias "upload"
+                keyPassword System.getenv("SCRIBBLE_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("SCRIBBLE_KEY_FILE")) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

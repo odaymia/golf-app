@@ -5,6 +5,7 @@ import { registerSW } from 'virtual:pwa-register';
 import './fonts.js';
 import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import { installAndroidPhone } from './lib/androidPhone.js';
 import { installViewportFix } from './lib/viewportFix.js';
 import './styles.css';
 import './scorecard.css';
@@ -29,6 +30,9 @@ registerSW({
 
 // Keep the bottom menu and keypad on the visible bottom edge (iOS 26 bug).
 installViewportFix();
+
+// Android app: the phone's Back button and the share sheet.
+installAndroidPhone();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
