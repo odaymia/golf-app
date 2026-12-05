@@ -6,6 +6,7 @@ import AddRound from '../AddRound.jsx';
 import RoundManage from '../RoundManage.jsx';
 import { Icon, StateNote } from '../ui.jsx';
 import RyderTeams from './RyderTeams.jsx';
+import SignupCard from '../SignupCard.jsx';
 import FlightsSetup from './FlightsSetup.jsx';
 import { flightsFit, flightsLocked, flightsOn } from '../../lib/league/flights.js';
 
@@ -88,6 +89,8 @@ export default function TournamentSetup({ data, computed, me, reload, onPlayers,
           </li>
         </ul>
       )}
+
+      {!started && <SignupCard data={data} me={me} isAdmin reload={reload} />}
 
       {tab.key === 'flights' ? (
         <FlightsSetup data={data} settings={settings} reload={reload} />

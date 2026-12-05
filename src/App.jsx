@@ -9,6 +9,7 @@ import LeagueBuilder from './components/LeagueBuilder.jsx';
 import NewTournament from './components/tournament/NewTournament.jsx';
 import ClubPage, { NewClub } from './components/ClubPage.jsx';
 import { claimMyInvites, createLeague, createTournament, discardTournament, joinLeague } from './lib/leagueApi.js';
+import SignUpScreen from './components/SignUpScreen.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import Settings from './components/settings/Settings.jsx';
 import { useUnreadNotifications } from './components/useUnreadNotifications.js';
@@ -66,6 +67,7 @@ export default function App() {
   const [newFor, setNewFor] = useState(null); // the club a new league is for
   const [socialStart, setSocialStart] = useState({ name: 'feed', params: {} });
   const [joinError, setJoinError] = useState('');
+  const [signupCode, setSignupCode] = useState(null); // opened a sign-up link
 
   // Signed in? The session is kept on the phone, so this works offline.
   useEffect(() => {
@@ -92,10 +94,12 @@ export default function App() {
   // follow along as a spectator (supabase/join_code.sql).
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    const code = q.get('join') ?? q.get('watch');
+    const signup = q.get('signup');
+    const code = signup ?? q.get('join') ?? q.get('watch');
     if (!code) return;
     try {
-      sessionStorage.setItem('golf-app:join', code.toUpperCase());
+      // Sign-up links (/app/?signup=CODE) show the sign-up screen instead of joining.
+      sessionStorage.setItem(signup ? 'golf-app:signup' : 'golf-app:join', code.toUpperCase());
     } catch {
       // storage blocked: the code is still in the URL this visit
     }
@@ -114,6 +118,9 @@ export default function App() {
     try {
       code = sessionStorage.getItem('golf-app:join');
       sessionStorage.removeItem('golf-app:join');
+      const signup = sessionStorage.getItem('golf-app:signup');
+      sessionStorage.removeItem('golf-app:signup');
+      if (signup) setSignupCode(signup);
     } catch {
       // nothing saved
     }
@@ -314,6 +321,20 @@ export default function App() {
   if (!profile.name)
     return <Profile firstTime user={user} profile={profile} onSaved={setProfile} />;
 
+  if (signupCode)
+    return (
+      <SignUpScreen
+        code={signupCode}
+        profile={profile}
+        onClose={() => setSignupCode(null)}
+        onOpen={(id) => {
+          setSignupCode(null);
+          setLeagueStart(null);
+          setLeagueId(id);
+          setScreen('league');
+        }}
+      />
+    );
   if (screen === 'league' && leagueId)
     return (
       <League

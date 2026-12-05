@@ -215,6 +215,29 @@ export async function joinLeague(code, profile) {
   }
 }
 
+// Online sign-up (supabase/signup.sql). What the sign-up link shows: null =
+// no league with that code.
+export async function signupInfo(code) {
+  try {
+    return await call(supabase.rpc('signup_info', { p_code: code }));
+  } catch (e) {
+    if (/signup_info/.test(e.message)) throw new Error('Online sign-up isn’t set up yet. Ask the organizer to add you.');
+    throw e;
+  }
+}
+
+// Take a spot in the field. Returns the league id.
+export function signUp(code, profile) {
+  return call(
+    supabase.rpc('sign_up', { p_code: code, p_member_name: profile.name, p_index: profile.index, p_ghin: profile.ghinNumber || null }),
+  );
+}
+
+// Give the spot back (before you have scores).
+export function withdrawSignup(leagueId) {
+  return call(supabase.rpc('withdraw_signup', { p_league: leagueId }));
+}
+
 // Everything for one league: { league, members, events, scores: {eventId: {memberId: gross}} }
 export async function loadLeague(id) {
   await flushScores().catch(() => {});

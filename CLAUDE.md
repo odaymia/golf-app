@@ -325,6 +325,7 @@ supabase/money_tab.sql  Running tabs: tab_entries, add_to_tab(), tab_sources_add
                     remove_from_tab(), mark_tab_paid()
 supabase/clubs.sql    Club accounts: clubs, club_staff, leagues.club_id, staff on every club
                     league (create_club, invite_club_staff, set_league_club, …)
+supabase/signup.sql  Online sign-up: signup_info(), sign_up(), withdraw_signup()
 supabase/public_board.sql  public_board(code): the public leaderboard link (/live/)
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
                     search_courses(); loaded but NOT used by the app
@@ -985,6 +986,20 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   huge rows, 10 a screen (6 matches), a screen per flight, turning every
   12 s; Ryder Cups show the cup and the matches. Refreshes every 20 s while
   a round is open, keeps the screen awake, Full screen button.
+- Online sign-up (supabase/signup.sql; `lib/signup.js` tested; organizer
+  card `SignupCard` on the Players/Members tab, in Set up before scores and
+  on the desktop Overview; player screen `SignUpScreen`): the organizer
+  turns on "Let players sign up" (`settings.signup = { on, limit,
+  closesAt }`; spots default to a tournament's planned players; closes at
+  the end of the picked day) and shares
+  `/app/?signup=CODE` (CODE = the invite code). App.jsx keeps the code
+  through sign-in, then shows what it is, spots left and **Sign me up**
+  (`sign_up()`: locks the league row so the last spot can't go twice;
+  refuses off / closed / full in plain words; takes a spot reserved for
+  your email; a watcher or non-playing organizer moves into the field).
+  `signup_info()` is for signed-in members only. A player can **Give my
+  spot back** before they have scores (`withdraw_signup()`: out of groups,
+  matches removed). `?join=` links are unchanged.
 - Builder: the Handicaps step only shows for net scoring (gross hides it
   and says why); saved handicap settings are kept either way.
 - A tournament is a league with `settings.kind = 'tournament'` (same tables,

@@ -1,5 +1,6 @@
 import PlanCard from '../PlanCard.jsx';
 import ShareBoard from '../ShareBoard.jsx';
+import SignupCard from '../SignupCard.jsx';
 import { orderEvents } from '../../lib/league/season.js';
 import { Standings } from '../LeagueHome.jsx';
 import TournamentBoard from '../TournamentBoard.jsx';
@@ -96,6 +97,7 @@ export default function ProOverview({ data, computed, isAdmin, go, openEvent, re
         )}
       </section>
       <section className="pro-card">
+        <SignupCard data={data} isAdmin={isAdmin} reload={reload} />
         <ShareBoard data={data} isAdmin={isAdmin} reload={reload} />
       </section>
     </div>

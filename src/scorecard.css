@@ -853,3 +853,15 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .share-board { margin-top: 20px; }
 .share-link { margin: 12px 0 10px; word-break: break-all; }
 .share-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+/* Online sign-up (SignupCard, SignUpScreen) */
+.signup-card { margin: 4px 0 18px; }
+.signup-fields { margin-top: 10px; }
+.signup-count { margin: 14px 0 0; font-weight: 700; }
+.signup-leave { margin-top: 14px; }
+.signup-screen .eyebrow { margin-top: 8px; }
+.signup-facts { list-style: none; padding: 0; margin: 18px 0 22px; border-top: 1px solid var(--divider); }
+.signup-facts li { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--divider); }
+.signup-facts span { color: var(--secondary); }
+.signup-facts strong { text-align: right; }
+.signup-screen .act { margin-top: 12px; width: 100%; }

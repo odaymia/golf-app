@@ -14,6 +14,7 @@ import { addMember, addToField, inviteLink, removeMember, setMemberRole, setPlay
 import { looksLikeEmail } from '../lib/account.js';
 import PlanCard from './PlanCard.jsx';
 import ShareBoard from './ShareBoard.jsx';
+import SignupCard from './SignupCard.jsx';
 import { ClubLogo } from './ClubPage.jsx';
 import { formatIndex, parseIndex } from '../lib/roundSetup.js';
 import { Seg } from './controls.jsx';
@@ -171,6 +172,7 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
           </>
         ))}
       {tab === 'rounds' && <Rounds data={data} computed={computed} isAdmin={isAdmin} meId={me?.id} reload={reload} onOpenEvent={onOpenEvent} />}
+      {tab === 'members' && !viewer && <SignupCard data={data} me={me} isAdmin={isAdmin} reload={reload} onLeft={onBack} />}
       {tab === 'members' && <Members data={data} computed={computed} me={me} isAdmin={isAdmin} reload={reload} />}
       {tab !== 'setup' && !viewer && (
         <div className="code-row">
