@@ -13,6 +13,7 @@ import { leagueInviteText } from '../lib/appLinks.js';
 import { addMember, addToField, inviteLink, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
 import { looksLikeEmail } from '../lib/account.js';
 import PlanCard from './PlanCard.jsx';
+import ShareBoard from './ShareBoard.jsx';
 import { ClubLogo } from './ClubPage.jsx';
 import { formatIndex, parseIndex } from '../lib/roundSetup.js';
 import { Seg } from './controls.jsx';
@@ -183,6 +184,7 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
       {members.length < 2 && tab !== 'members' && tab !== 'setup' && (
         <p className="hint">Invite players with this code, or add them under {tournament ? 'Players' : 'Members'}.</p>
       )}
+      {tab === 'standings' && <ShareBoard data={data} isAdmin={isAdmin} reload={reload} />}
       {tab === 'standings' && isAdmin && <PlanCard data={data} reload={reload} />}
 
       {dock && (

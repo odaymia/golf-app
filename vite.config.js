@@ -23,6 +23,7 @@ export default defineConfig(({ mode }) => {
             terms: resolve(__dirname, 'terms/index.html'),
             support: resolve(__dirname, 'support/index.html'),
             admin: resolve(__dirname, 'admin/index.html'),
+            live: resolve(__dirname, 'live/index.html'),
           },
         },
       },
@@ -52,8 +53,9 @@ export default defineConfig(({ mode }) => {
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // The owner dashboard always loads fresh (never served from the app's offline cache).
-        globIgnores: ['admin/**', 'assets/admin-*'],
+        // The owner dashboard and the public leaderboard always load fresh
+        // (never served from the app's offline cache).
+        globIgnores: ['admin/**', 'assets/admin-*', 'live/**', 'assets/live-*'],
         // Offline, any /app/... address opens the app shell.
         navigateFallback: '/app/index.html',
         navigateFallbackAllowlist: [/^\/app(\/|$)/],

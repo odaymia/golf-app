@@ -325,6 +325,7 @@ supabase/money_tab.sql  Running tabs: tab_entries, add_to_tab(), tab_sources_add
                     remove_from_tab(), mark_tab_paid()
 supabase/clubs.sql    Club accounts: clubs, club_staff, leagues.club_id, staff on every club
                     league (create_club, invite_club_staff, set_league_club, …)
+supabase/public_board.sql  public_board(code): the public leaderboard link (/live/)
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
                     search_courses(); loaded but NOT used by the app
 ```
@@ -968,6 +969,22 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   flights: each flight pays its own places from its own purse (its
   players' entries; a fixed purse is per flight). Home / lock screen
   still show the overall place.
+- Live leaderboard link (supabase/public_board.sql; `lib/liveBoard.js`
+  tested, `lib/publicBoard.js` the only network code; page `/live/`:
+  live/index.html + src/live/, kept out of the service worker precache):
+  the organizer turns on "Live leaderboard link" (`ShareBoard`, under the
+  Board/Standings tab and on the desktop Overview); that puts a random
+  20-character `settings.publicCode` on the league (off deletes it, so the
+  link dies). `/live/?c=CODE` shows the board to anyone, no account:
+  tournaments the `TournamentBoard` (flight tabs too), leagues the current
+  round's `RoundBoard` (`liveEvent`: latest with scores, else next). Data
+  comes only from `public_board(code)` (security definer, anon can call
+  it): name, format (minus payouts), players' names/teams/indexes, rounds,
+  scores; never emails, invite codes, accounts, side games or money.
+  `?tv=1` is the clubhouse screen (`Tv.jsx`, `tvViews`/`tvScreens`): pine,
+  huge rows, 10 a screen (6 matches), a screen per flight, turning every
+  12 s; Ryder Cups show the cup and the matches. Refreshes every 20 s while
+  a round is open, keeps the screen awake, Full screen button.
 - Builder: the Handicaps step only shows for net scoring (gross hides it
   and says why); saved handicap settings are kept either way.
 - A tournament is a league with `settings.kind = 'tournament'` (same tables,
