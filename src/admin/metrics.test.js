@@ -72,7 +72,8 @@ describe('users table', () => {
   });
   it('exports a users CSV', () => {
     const csv = usersCsv(users).split('\n');
-    expect(csv[0]).toBe('Name,Username,Email,Joined,Last opened,Active days (30),Leagues/tournaments');
-    expect(csv[1]).toBe('Omar Daymia,omar,o@x.com,2026-10-01,2026-11-22,20,3');
+    expect(csv[0]).toBe('Name,Username,Email,Joined,Last opened,Active days (30),Leagues/tournaments,Free for life');
+    expect(csv[1]).toBe('Omar Daymia,omar,o@x.com,2026-10-01,2026-11-22,20,3,');
+    expect(usersCsv([{ ...users[1], free_since: '2026-12-04', free_note: 'Club pro' }]).split('\n')[1]).toMatch(/,1,Club pro$/);
   });
 });

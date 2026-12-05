@@ -133,6 +133,34 @@ reply. A 400 there means the signing secret is wrong.
 4. Test purchases recorded in test mode have `livemode = false`. Delete
    them if you like.
 
+## Free for life
+Owner dashboard (scribblegolfclub.com/admin) → Users → **Give** (with a note to
+yourself), **Take back** to undo. Everything that person organizes, and every
+event of a club they own, is covered at any size. Needs the latest
+`supabase/billing.sql`. It's separate from instructor subscriptions.
+
+## Promo codes
+Made in Stripe; people type them on Stripe's checkout page ("Add promotion
+code"). Never add a code box inside the iPhone app (App Store rule 3.1.1: no
+unlocking with your own codes).
+
+1. Stripe → Product catalog → Coupons → + New. Type **Fixed amount discount**,
+   **$49.00 USD**, duration **Once**.
+2. Turn on "Use customer-facing coupon codes", type the code (SCRIBBLE2027), and
+   set a limit on redemptions, an expiry date, and first-time orders only if wanted.
+
+**Use $49 off, not 100% off.** A code works on anything in checkout, so 100% off
+would also give away a league or a year of the club plan. $49 off makes any
+tournament free and is only $49 off the rest.
+
+A code covers one purchase: pick the size you need first, since a later upgrade
+from a free size is full price. Codes made in test mode don't exist in live
+mode: make them again there.
+
+Test it once (test mode): buy a tournament plan with a code that makes it $0;
+the Plan card should say "Paid: up to …". `stripe-webhook` must be the version
+with `isSettled` (a $0 order has no payment attached).
+
 ## Not built yet
 - Instructor subscriptions (`PAYMENTS_LIVE` in src/lib/instructor/payments.js).
   These need Stripe Connect (instructors get paid out), which is a separate

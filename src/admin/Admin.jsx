@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSession, onAuthChange, signOut } from '../lib/account.js';
-import { amIAdmin, loadAdminStats, loadAdminUsers } from '../lib/adminStats.js';
+import { amIAdmin, loadAdminStats, loadAdminUsers, loadFreeAccess, setFreeAccess } from '../lib/adminStats.js';
 import SignIn from '../components/SignIn.jsx';
 import { BarChart, LineChart, Sparkline } from './charts.jsx';
 import { cumulative, fillDays, fillWeeks, filterUsers, retentionPct, shortDate, sortUsers, statsCsv, stickiness, usersCsv, weekOf, weekOverWeek } from './metrics.js';
@@ -301,10 +301,14 @@ const USER_COLS = [
   ['last_seen', 'Last opened', 'desc'],
   ['active_days_30', 'Active days (30)', 'desc'],
   ['leagues', 'Leagues', 'desc'],
+  ['free_since', 'Free for life', 'desc'],
 ];
 
-export function UsersTable({ load = loadAdminUsers }) {
-  const [users, setUsers] = useState(null);
+export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, setFree = setFreeAccess }) {
+  const [list, setUsers] = useState(null);
+  const [free, setFreeMap] = useState(null); // { userId: { note, since } }; null = not loaded
+  const [freeError, setFreeError] = useState('');
+  const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState({ key: 'joined', dir: 'desc' });
@@ -314,7 +318,35 @@ export function UsersTable({ load = loadAdminUsers }) {
       .then(setUsers)
       .catch((e) => setError(e.message));
   }, [load]);
+  useEffect(() => {
+    loadFree()
+      .then(setFreeMap)
+      .catch((e) => setFreeError(e.message));
+  }, [loadFree]);
 
+  // Free use for life: everything they organize is covered once plans cost money.
+  async function toggleFree(u) {
+    const who = u.name || u.email;
+    let note = '';
+    if (u.free_since) {
+      if (!confirm(`Take back free access from ${who}? Once plans are on, they'd pay like anyone else.`)) return;
+    } else {
+      note = prompt(`Give ${who} free use of Scribble for life?\n\nNote to yourself (optional):`, '');
+      if (note === null) return;
+    }
+    setBusy(u.user_id);
+    setFreeError('');
+    try {
+      await setFree(u.user_id, !u.free_since, note);
+      setFreeMap(await loadFree());
+    } catch (e) {
+      setFreeError(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  const users = list?.map((u) => ({ ...u, free_since: free?.[u.user_id]?.since ?? '', free_note: free?.[u.user_id]?.note ?? '' }));
   const shown = users ? sortUsers(filterUsers(users, q), sort.key, sort.dir) : [];
   const sortBy = (key, firstDir) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: firstDir }));
   return (
@@ -334,6 +366,7 @@ export function UsersTable({ load = loadAdminUsers }) {
         </div>
       </div>
       {error && <p className="ad-muted">{error}</p>}
+      {freeError && <p className="ad-muted" role="alert">{freeError}</p>}
       {!users && !error && <p className="ad-muted">Loading users…</p>}
       {users && (
         <div className="ad-scroll ad-users">
@@ -362,11 +395,19 @@ export function UsersTable({ load = loadAdminUsers }) {
                   <td className="num">{u.last_seen ? shortDate(u.last_seen) : '–'}</td>
                   <td className="num">{u.active_days_30 ?? 0}</td>
                   <td className="num">{u.leagues ?? 0}</td>
+                  <td className="num">
+                    {u.free_since && <span title={u.free_note || undefined}>Since {shortDate(u.free_since.slice(0, 10))}{u.free_note ? ` · ${u.free_note}` : ''} </span>}
+                    {free && (
+                      <button className="ad-btn ad-mini" disabled={!!busy} onClick={() => toggleFree(u)} aria-label={`${u.free_since ? 'Take back free access from' : 'Give free access to'} ${u.name || u.email}`}>
+                        {busy === u.user_id ? 'Saving…' : u.free_since ? 'Take back' : 'Give'}
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
               {!shown.length && (
                 <tr>
-                  <td colSpan={6} className="ad-muted">
+                  <td colSpan={7} className="ad-muted">
                     No one matches “{q}”.
                   </td>
                 </tr>

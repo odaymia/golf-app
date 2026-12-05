@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
-import { verifyStripeSignature, subStatus } from '../../supabase/functions/stripe-webhook/index.ts';
+import { isSettled, verifyStripeSignature, subStatus } from '../../supabase/functions/stripe-webhook/index.ts';
 import { formEncode, safeReturn, upgradeCents as serverUpgrade } from '../../supabase/functions/create-checkout/index.ts';
 import { readBillingTestParam, plansLive, tierToBuy, upgradeCents, addRoundProblem, fieldSizeProblem } from './plans.js';
 
@@ -34,6 +34,14 @@ describe('Stripe webhook signature', () => {
       'canceled',
       'canceled',
     ]);
+  });
+});
+
+describe('a finished checkout', () => {
+  it('counts when paid, or when a promo code left nothing to pay', () => {
+    expect(isSettled({ payment_status: 'paid' })).toBe(true);
+    expect(isSettled({ payment_status: 'no_payment_required' })).toBe(true);
+    expect(isSettled({ payment_status: 'unpaid' })).toBe(false);
   });
 });
 

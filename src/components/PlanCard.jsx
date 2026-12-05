@@ -85,7 +85,9 @@ export default function PlanCard({ data, reload }) {
     }
   }
 
-  const status = club
+  const status = plan?.free
+    ? 'Free for life: every size, every round.'
+    : club
     ? 'Club plan: every size, every round.'
     : kind === 'tournament' && plan?.firstFree
       ? 'Your first tournament is free, up to 144 players.'

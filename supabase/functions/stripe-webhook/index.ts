@@ -45,6 +45,11 @@ export function subStatus(s: string) {
   return 'canceled'; // canceled, unpaid, incomplete, incomplete_expired, paused
 }
 
+// Is a one-time checkout settled? A promo code that takes off the whole price
+// leaves nothing to pay (and no payment intent): that counts too. 'unpaid'
+// (a bank payment still on its way) doesn't, until async_payment_succeeded.
+export const isSettled = (s: { payment_status?: string }) => s.payment_status === 'paid' || s.payment_status === 'no_payment_required';
+
 // Newer Stripe API versions keep the period end on the subscription item.
 const periodEnd = (sub: any) => {
   const end = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end;
@@ -107,7 +112,7 @@ async function handler(req: Request) {
             },
             'stripe_session_id',
           );
-        } else if (o.payment_status === 'paid') {
+        } else if (isSettled(o)) {
           await upsert(
             {
               user_id: m.user_id,
@@ -119,7 +124,7 @@ async function handler(req: Request) {
               currency: o.currency ?? 'usd',
               status: 'paid',
               stripe_session_id: o.id,
-              stripe_payment_intent: o.payment_intent,
+              stripe_payment_intent: o.payment_intent ?? null,
               livemode: !!event.livemode,
             },
             'stripe_session_id',

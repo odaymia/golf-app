@@ -30,6 +30,13 @@ const backTo = (leagueId) => {
   return u.toString();
 };
 
+// The owner gave me free use for life (dashboard -> Users). Soft: false
+// before billing.sql is run or with no signal.
+export async function myFreeAccess() {
+  const { data, error } = await supabase.rpc('my_free_access');
+  return !error && data === true;
+}
+
 // Go to Stripe Checkout. product: 'tournament' | 'league' (tier = field
 // size key), 'rounds' (tier 'one' | 'ten'), or 'club'.
 export async function buy({ product, tier, leagueId }) {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { buy, clubPlan, myPurchases, openBillingPortal, takeCheckoutResult } from '../../lib/billing.js';
+import { buy, clubPlan, myFreeAccess, myPurchases, openBillingPortal, takeCheckoutResult } from '../../lib/billing.js';
 import { PRICES, billingTestMode } from '../../lib/plans.js';
 
 const money = (cents) => `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`;
@@ -16,6 +16,7 @@ const WHAT = {
 // card and cancelling, and what you've bought.
 export default function BillingSettings() {
   const [list, setList] = useState(null);
+  const [free, setFree] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [note] = useState(() => {
@@ -24,7 +25,10 @@ export default function BillingSettings() {
   });
 
   useEffect(() => {
-    myPurchases().then(setList);
+    Promise.all([myPurchases(), myFreeAccess()]).then(([p, f]) => {
+      setFree(f);
+      setList(p);
+    });
   }, []);
 
   const club = list ? clubPlan(list) : null;
@@ -44,7 +48,13 @@ export default function BillingSettings() {
     <>
       {billingTestMode() && <p className="plan-test">Test mode on this phone: Stripe test card only (4242 4242 4242 4242).</p>}
       {note && <p className="plan-note">{note}</p>}
-      <section className="card plan-card">
+      {free && (
+        <section className="card plan-card">
+          <h3>Free for life</h3>
+          <p>Scribble is on us. Every league and tournament you organize is covered, any size, any number of rounds.</p>
+        </section>
+      )}
+      {(!free || club) && <section className="card plan-card">
         <h3>Club plan</h3>
         {list === null && <p className="muted">Loading…</p>}
         {list && club && (
@@ -72,7 +82,7 @@ export default function BillingSettings() {
             </button>
           </>
         )}
-      </section>
+      </section>}
 
       {list?.length > 0 && (
         <section className="card">

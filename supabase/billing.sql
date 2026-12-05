@@ -11,6 +11,8 @@
 --   * purchases: what was paid for. Written ONLY by the stripe-webhook Edge
 --     Function with the service role: members can read their own rows (and
 --     commissioners their league's) but never insert or change them.
+--   * free_access: people the owner gave free use for life (owner dashboard ->
+--     Users). Everything they organize is covered, like a club plan.
 --   * league_plan(league): what a league or tournament has paid for.
 --   * Triggers that refuse adding players or rounds past the paid plan
 --     (only while plans are on).
@@ -89,6 +91,58 @@ create policy "read own or my league's purchases" on public.purchases for select
 revoke insert, update, delete on public.purchases from anon, authenticated;
 grant select on public.purchases to authenticated;
 
+-- Free for life ---------------------------------------------------------------------
+-- Given and taken back only by owners (public.app_admins, admin_stats.sql).
+create table if not exists public.free_access (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  note text not null default '',
+  granted_by uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table public.free_access enable row level security;
+revoke all on public.free_access from anon, authenticated;
+-- No policies: only the functions below (and the SQL Editor) touch it.
+
+create or replace function public.set_free_access(p_user uuid, p_on boolean, p_note text default '')
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from app_admins a where a.user_id = auth.uid()) then
+    raise exception 'Not an owner account';
+  end if;
+  if p_on then
+    insert into free_access (user_id, note, granted_by)
+    values (p_user, left(trim(coalesce(p_note, '')), 200), auth.uid())
+    on conflict (user_id) do update set note = excluded.note;
+  else
+    delete from free_access where user_id = p_user;
+  end if;
+end $$;
+revoke all on function public.set_free_access(uuid, boolean, text) from public, anon;
+grant execute on function public.set_free_access(uuid, boolean, text) to authenticated;
+
+-- Everyone with free access, for the owner dashboard.
+create or replace function public.admin_free_access()
+returns table (user_id uuid, note text, created_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from app_admins a where a.user_id = auth.uid()) then
+    raise exception 'Not an owner account';
+  end if;
+  return query select f.user_id, f.note, f.created_at from free_access f;
+end $$;
+revoke all on function public.admin_free_access() from public, anon;
+grant execute on function public.admin_free_access() to authenticated;
+
+-- Do I have it? (The note stays private to owners.)
+create or replace function public.my_free_access()
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from free_access where user_id = auth.uid());
+$$;
+revoke all on function public.my_free_access() from public, anon;
+grant execute on function public.my_free_access() to authenticated;
+
 -- What a league / tournament has paid for -------------------------------------------
 create or replace function public.plan_for_league(p_league uuid)
 returns jsonb
@@ -99,6 +153,7 @@ declare
   paid record;
   extra int;
   club boolean;
+  free boolean;
   first_free boolean := false;
   cfg jsonb;
   players int;
@@ -133,6 +188,15 @@ begin
     ) into club;
   end if;
 
+  -- Free for life: whoever created it, or the owner of the club it belongs to.
+  select exists (select 1 from free_access where user_id = lg.created_by) into free;
+  if not free and to_regclass('public.club_staff') is not null then
+    select exists (
+      select 1 from club_staff s join free_access f on f.user_id = s.user_id
+      where s.club_id = (to_jsonb(lg) ->> 'club_id')::uuid and s.role = 'owner'
+    ) into free;
+  end if;
+
   if v_kind = 'tournament' then
     -- The organizer's first tournament is free at any size up to 144.
     select not exists (
@@ -158,7 +222,8 @@ begin
     'paidMax', paid.max_players,
     'spentCents', coalesce(paid.spent, 0),
     'extraRounds', extra,
-    'club', club,
+    'club', club or free,  -- covered: any size, any number of rounds
+    'free', free,
     'firstFree', first_free,
     'players', players,
     'enforced', enforced

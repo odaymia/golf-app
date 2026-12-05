@@ -549,6 +549,14 @@ docs/billing-setup.md has the setup, test and go-live steps.
   - Returning from Stripe: `/app/?league=ID&checkout=done|cancel`.
     App.jsx saves the result and opens the league, and the Plan card polls
     until the webhook's purchase shows up.
+- Free for life: `free_access` (billing.sql), given and taken back by owners
+  on the dashboard's Users table (`set_free_access()`, `admin_free_access()`;
+  the person sees `my_free_access()` in Plan & billing). `plan_for_league`
+  returns `free`, and `club` true with it, so every limit check treats it
+  like a club plan; covers leagues they created and their club's.
+- Promo codes are Stripe's, typed on its checkout page, never in the app
+  (App Store 3.1.1); `isSettled` in stripe-webhook accepts $0 orders.
+  Use $49 off, not 100% (docs/billing-setup.md).
 - Test mode on one phone: `/app/?billing=test` (localStorage
   `scribble:billing-test`; `?billing=off` turns it off) makes `plansLive()`
   true there only. Keep `PLANS_LIVE` false until the test flow works and

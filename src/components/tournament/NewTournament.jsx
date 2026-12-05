@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { myFreeAccess } from '../../lib/billing.js';
 import { normalizeSettings } from '../../lib/league/format.js';
 import { cleanCourse, draftEvents, draftSettings, newDraft, plannedRounds, REVIEW_STEP, SETUP_STEPS, setRound, stepProblems, teamType } from '../../lib/league/tournamentSetup.js';
+import { plansLive } from '../../lib/plans.js';
 import { saveCourse } from '../../lib/storage.js';
 import Steps from '../setup/Steps.jsx';
 import { ActionButton, AppHeader } from '../ui.jsx';
@@ -18,6 +20,11 @@ export default function NewTournament({ club = null, onCreate, onDiscard, onCanc
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false); // a try that didn't finish
   const [touched, setTouched] = useState(false);
+
+  const [free, setFree] = useState(false); // the owner gave me free use for life
+  useEffect(() => {
+    if (plansLive()) myFreeAccess().then(setFree);
+  }, []);
 
   const change = (fn) => {
     setTouched(true);
@@ -79,7 +86,7 @@ export default function NewTournament({ club = null, onCreate, onDiscard, onCanc
   const rounds = plannedRounds(d);
   // Settings as they'd be saved, so every step reads the same rules.
   const s = { ...d.settings, ...(teamType(d) === 'ryder' ? { unit: 'ryder' } : { unit: teamType(d) === 'individual' ? 'individual' : 'teams' }) };
-  const props = { d, s, rounds, set, setTop, setR, goTo, club };
+  const props = { free, d, s, rounds, set, setTop, setR, goTo, club };
   const Step = [PlayersStep, RoundsStep, CoursesStep, FormatsStep, TeamsStep, ReviewStep][step];
 
   return (

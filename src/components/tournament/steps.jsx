@@ -15,7 +15,7 @@ import StablefordScoring from '../StablefordScoring.jsx';
 import { Disclosure, PageTitle } from '../ui.jsx';
 import RoundFormatFields from './RoundFormatFields.jsx';
 
-export function PlayersStep({ s, set }) {
+export function PlayersStep({ s, set, free = false }) {
   const plan = tournamentPlan(s.fieldSize); // null until plans go live
   return (
     <>
@@ -32,7 +32,9 @@ export function PlayersStep({ s, set }) {
       </div>
       {plan && (
         <p className="hint center">
-          {plan.free
+          {free
+            ? 'Free for you, any size.'
+            : plan.free
             ? `Free: tournaments up to ${plan.maxPlayers} players don’t cost anything.`
             : plan.cents == null
               ? 'This is bigger than any tournament plan. A club plan covers any size.'
