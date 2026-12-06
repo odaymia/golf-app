@@ -886,7 +886,7 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .crew-check.on { background: var(--cobalt); border-color: var(--cobalt); }
 .crew-check.on::after { content: '✓'; color: #fff; font-size: 13px; font-style: normal; font-weight: 800; }
 .crew-in { font-style: normal; color: var(--secondary); font-size: 13px; }
-.crew-new-screen { padding-bottom: 160px; }
+.crew-new-screen { padding-bottom: 90px; }
 
 .crew-chat { padding-bottom: 150px; }
 .crew-top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
@@ -949,3 +949,5 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .crew-leave .danger { color: var(--down, #b23b3b); }
 .crew-end { scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom)); }
 .crew-msg-actions { display: flex; gap: 14px; margin: 2px 4px 0; }
+.crew-go { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 30; margin: 16px calc(-1 * var(--pad, 16px)) 0; padding: 12px var(--pad, 16px); background: var(--paper); border-top: 1px solid var(--divider); }
+.typing .crew-go { bottom: 0; }

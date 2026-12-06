@@ -27,14 +27,15 @@ export default function NewCrew({ meId, back, onCreated }) {
       <PageTitle sub="A private group for your golf friends, with its own chat. Only people in the club see it.">New club</PageTitle>
       <label className="field">
         <span>Club name</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Saturday Crew" autoFocus />
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="e.g. Saturday Crew" autoFocus />
       </label>
       <h2 className="crew-h">Who’s in it?</h2>
       <PeoplePicker meId={meId} picked={picked} onChange={setPicked} />
       {error && <StateNote kind="error">{error}</StateNote>}
-      <div className="dock">
+      {/* In the page, held just above the bottom menu (a .dock would sit under it). */}
+      <div className="crew-go">
         <ActionButton onClick={create} disabled={busy || !name.trim()}>
-          {busy ? 'Making it…' : picked.length ? `Make the club with ${picked.length} ${picked.length === 1 ? 'friend' : 'friends'}` : 'Make the club'}
+          {busy ? 'Making it…' : !name.trim() ? 'Give the club a name first' : picked.length ? `Make the club with ${picked.length} ${picked.length === 1 ? 'friend' : 'friends'}` : 'Make the club'}
         </ActionButton>
       </div>
     </div>
