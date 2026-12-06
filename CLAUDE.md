@@ -70,6 +70,13 @@ npm run build:android  # signed .aab for Google Play on the Desktop (first run m
   and docks while the keyboard is up. Always light (SystemBars style LIGHT);
   icon and splash share `drawable-nodpi/logo_icon.png` (don't run
   `@capacitor/assets` for Android). The upload key is never in the repo.
+- Universal Links: links to https://scribblegolfclub.com/app/… (sign-up,
+  league invites, shared posts) open the iPhone app when it's installed.
+  `public/.well-known/apple-app-site-association` (team 3ZB5783FXR, paths
+  /app and /app/*), `applinks:scribblegolfclub.com` in App.entitlements, and
+  `SceneDelegate.openLink` loads the app's own page with the link's query
+  (App.jsx reads ?signup / ?join / ?post at start). Only the apex domain
+  (www redirects, which Apple doesn't follow).
 - Store listing, review notes, privacy answers and the submit checklist:
   docs/app-store.md.
 - Owner: Scribble Golf LLC (approved Dec 2, 2026; named on the website

@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["3ZB5783FXR.com.scribblegolfclub.app"],
+        "components": [
+          { "/": "/app", "comment": "The app" },
+          { "/": "/app/*", "comment": "Sign-up, league invites, shared posts" }
+        ]
+      }
+    ]
+  }
+}
