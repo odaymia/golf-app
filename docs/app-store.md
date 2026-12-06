@@ -130,6 +130,16 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
+**1.0.3 (build 202612061450, uploaded Dec 6, 2026), What's New:**
+
+Clubs: a private group chat for your golf friends.
+
+• Start a club and add your friends from Scribble
+• Plan a round: pick the day and course, and everyone taps I'm in or Can't make it
+• Send polls and photos to the group
+• Send a tournament to the club and friends tap Play to sign themselves up
+• Golf-course accounts are now called Course accounts
+
 **1.0.2 (build 202612041510, uploaded Dec 4, 2026), What's New:**
 
 Setting up golf with your friends just got easier.
@@ -163,8 +173,8 @@ review@scribblegolfclub.com and its password), then paste:
 > comments, follows, messages and league invites.
 >
 > User content: members can post photos/videos, comments and chat messages.
-> Every post has Report and Block in its ⋯ menu, chat messages have
-> Report/Block/Delete, profiles have Block, blocked users are hidden both ways,
+> Every post has Report and Block in its ⋯ menu, chat messages (league chats and
+> private Clubs) have Report/Block/Delete, profiles have Block, blocked users are hidden both ways,
 > and reports are reviewed within 24 hours. Account deletion: Profile → ☰
 > Settings → Delete account.
 >

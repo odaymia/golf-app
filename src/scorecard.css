@@ -948,3 +948,4 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .crew-leave { display: flex; flex-direction: column; gap: 8px; margin: 28px 0 40px; }
 .crew-leave .danger { color: var(--down, #b23b3b); }
 .crew-end { scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom)); }
+.crew-msg-actions { display: flex; gap: 14px; margin: 2px 4px 0; }

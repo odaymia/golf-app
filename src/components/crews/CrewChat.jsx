@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { deleteCrewMessage, listCrewMessages, loadCrew, markCrewRead, personName, sendCrewMessage, sendCrewPhoto } from '../../lib/crews.js';
 import { dayLabel, sameDay } from '../../lib/crewChat.js';
+import { blockUser } from '../../lib/social.js';
 import Avatar from '../social/Avatar.jsx';
 import { Icon, StateNote } from '../ui.jsx';
 import { CrewBadge } from './CrewsSection.jsx';
@@ -18,7 +19,7 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sheet, setSheet] = useState(null); // 'add' | 'poll' | 'plan' | 'event'
-  const [picked, setPicked] = useState(null); // my message tapped (to delete)
+  const [picked, setPicked] = useState(null); // message tapped (Delete mine; Report / Block someone else's)
   const end = useRef(null);
   const lastId = useRef(null);
   const file = useRef(null);
@@ -99,6 +100,26 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
     }
   }
 
+  // Report goes to Scribble support by email (reviewed within 24 hours, as the terms promise).
+  function report(m) {
+    if (!confirm('Report this message to Scribble?')) return;
+    const subject = encodeURIComponent('Report a club message');
+    const body = encodeURIComponent(`Message ${m.id} in club ${crewId}:\n\n${m.body}\n\nWhy I'm reporting it:\n`);
+    window.location.href = `mailto:support@scribblegolfclub.com?subject=${subject}&body=${body}`;
+    setPicked(null);
+  }
+  async function block(m) {
+    const who = people.get(m.senderId);
+    if (!confirm(`Block ${who ? personName(who) : 'this golfer'}? You won’t see each other’s messages or posts.`)) return;
+    try {
+      await blockUser(m.senderId);
+      setCrew(await loadCrew(crewId, meId));
+      setPicked(null);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   if (crew === undefined)
     return (
       <div className="screen crew-chat">
@@ -156,7 +177,7 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
                 </span>
               )}
               {firstOfRun && mine && <span className="crew-from">{timeOf(m.createdAt)}</span>}
-              <div className="crew-msg" onClick={mine ? () => setPicked((x) => (x === m.id ? null : m.id)) : undefined}>
+              <div className="crew-msg" onClick={(e) => !e.target.closest('button') && setPicked((x) => (x === m.id ? null : m.id))}>
                 {m.kind === 'photo' && (
                   <figure className="crew-photo">
                     {m.photoUrl && <img src={m.photoUrl} alt="" loading="lazy" style={m.data?.width ? { aspectRatio: `${m.data.width} / ${m.data.height}` } : undefined} />}
@@ -172,6 +193,16 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
                 <button className="link small-link unsend" onClick={() => remove(m)}>
                   Delete
                 </button>
+              )}
+              {!mine && picked === m.id && (
+                <span className="crew-msg-actions">
+                  <button className="link small-link" onClick={() => report(m)}>
+                    Report
+                  </button>
+                  <button className="link small-link unsend" onClick={() => block(m)}>
+                    Block {nameOf(m.senderId)}
+                  </button>
+                </span>
               )}
             </li>
           );
