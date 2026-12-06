@@ -28,7 +28,8 @@ export async function listMyCrews(meId) {
   const convIds = crews.map((c) => c.conversationId);
   const [counts, reads, convs] = await Promise.all([
     call(supabase.from('crew_members').select('crew_id').in('crew_id', ids)),
-    call(supabase.from('conversation_members').select('conversation_id, last_read_at').eq('user_id', meId).in('conversation_id', convIds)),
+    // last_read_at can't be read directly (read_receipts.sql); this returns my own read times.
+    call(supabase.rpc('conversation_read_times', { p_ids: convIds })).catch(() => []),
     call(supabase.from('conversations').select('id, last_message_at').in('id', convIds)),
   ]);
   const lasts = await Promise.all(
@@ -41,7 +42,7 @@ export async function listMyCrews(meId) {
   return crews
     .map((c, i) => {
       const last = lasts[i];
-      const readAt = reads.find((r) => r.conversation_id === c.conversationId)?.last_read_at;
+      const readAt = (reads ?? []).find((r) => r.conversation_id === c.conversationId)?.my_read_at;
       return {
         ...c,
         memberCount: counts.filter((x) => x.crew_id === c.id).length,
