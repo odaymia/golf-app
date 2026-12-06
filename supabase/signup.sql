@@ -41,7 +41,7 @@ begin
     'roundsAdded', v_rounds,
     'firstRound', case when v_first.id is null then null else jsonb_build_object(
       'name', v_first.name, 'date', v_first.event_date, 'course', v_first.course ->> 'name') end,
-    'started', exists (select 1 from event_scores s where s.league_id = l.id and jsonb_path_exists(s.gross, '$[*] ? (@ != null)')),
+    'started', exists (select 1 from event_scores s, unnest(s.gross) g where s.league_id = l.id and g is not null),
     'me', case when v_me.id is null then null
                when v_me.role = 'viewer' or not v_me.plays then case when v_me.role = 'commissioner' then 'organizer' else 'viewer' end
                else 'player' end
@@ -121,7 +121,7 @@ begin
   if auth.uid() is null then raise exception 'Sign in first'; end if;
   select * into v_me from league_members where league_id = p_league and user_id = auth.uid() and role = 'member' limit 1;
   if v_me.id is null then raise exception 'You’re not signed up for this one.' using errcode = 'P0001'; end if;
-  if exists (select 1 from event_scores s where s.member_id = v_me.id and jsonb_path_exists(s.gross, '$[*] ? (@ != null)')) then
+  if exists (select 1 from event_scores s, unnest(s.gross) g where s.member_id = v_me.id and g is not null) then
     raise exception 'You already have scores in. Ask the organizer to take you out.' using errcode = 'P0001';
   end if;
   -- Out of every group and match (a match without me is removed).
