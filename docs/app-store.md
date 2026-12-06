@@ -130,7 +130,7 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
-**1.0.3 (build 202612061450, uploaded Dec 6, 2026), What's New:**
+**1.0.3 (build 202612061501, uploaded Dec 6, 2026; not the earlier 202612061450), What's New:**
 
 Clubs: a private group chat for your golf friends.
 
