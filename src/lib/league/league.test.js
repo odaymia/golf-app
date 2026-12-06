@@ -32,7 +32,7 @@ describe('stableford', () => {
 });
 
 describe('custom stableford and natural bonuses', () => {
-  const modified = { albatross: 8, eagle: 5, birdie: 2, par: 0, bogey: -1, double: -3 };
+  const modified = { albatross: 8, eagle: 5, birdie: 2, par: 0, bogey: -1, double: -3, triple: -3 };
 
   it('custom tables, including negative points', () => {
     // par 5: albatross, eagle, birdie, par, bogey, quadruple bogey
@@ -43,7 +43,7 @@ describe('custom stableford and natural bonuses', () => {
   it('presets fill the table; custom keeps yours', () => {
     expect(leagueSettings({ stableford: { preset: 'modified' } }).stableford.points).toEqual(modified);
     const own = { albatross: 10, eagle: 6, birdie: 4, par: 1, bogey: 0, double: -2 };
-    expect(leagueSettings({ stableford: { preset: 'custom', points: own } }).stableford.points).toEqual(own);
+    expect(leagueSettings({ stableford: { preset: 'custom', points: own } }).stableford.points).toEqual({ ...own, triple: own.double });
     expect(leagueSettings({}).stableford).toMatchObject({ preset: 'standard', bonusOn: false });
   });
 

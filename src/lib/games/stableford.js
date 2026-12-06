@@ -6,7 +6,8 @@ import { emptyBalances, payTeamBet } from './money.js';
 //
 // scoring = {
 //   preset: 'standard' | 'modified' | 'custom',
-//   points: { albatross, eagle, birdie, par, bogey, double },  // per result
+//   points: { albatross, eagle, birdie, par, bogey, double, triple },  // per result
+//     (triple = triple bogey or worse; older saved tables without it use `double`)
 //   bonusOn: false,
 //   bonus: { ace, albatross, eagle, birdie },  // natural (gross) scores
 // }
@@ -17,19 +18,20 @@ export const STABLEFORD_RESULTS = [
   ['birdie', 'Birdie'],
   ['par', 'Par'],
   ['bogey', 'Bogey'],
-  ['double', 'Double bogey or worse'],
+  ['double', 'Double bogey'],
+  ['triple', 'Triple bogey or worse'],
 ];
 
 export const STABLEFORD_PRESETS = {
   standard: {
     label: 'Standard',
     help: 'The classic: par 2, birdie 3, eagle 4. A blow-up hole is just 0.',
-    points: { albatross: 5, eagle: 4, birdie: 3, par: 2, bogey: 1, double: 0 },
+    points: { albatross: 5, eagle: 4, birdie: 3, par: 2, bogey: 1, double: 0, triple: 0 },
   },
   modified: {
     label: 'Modified',
     help: 'The PGA Tour version: rewards going low and costs you for bogeys.',
-    points: { albatross: 8, eagle: 5, birdie: 2, par: 0, bogey: -1, double: -3 },
+    points: { albatross: 8, eagle: 5, birdie: 2, par: 0, bogey: -1, double: -3, triple: -3 },
   },
   custom: { label: 'Custom', help: 'Set your own points for every result.' },
 };
@@ -56,6 +58,7 @@ export function defaultStablefordScoring() {
 export function normalizeScoring(scoring) {
   const sc = { ...defaultStablefordScoring(), ...(scoring ?? {}) };
   if (sc.preset !== 'custom') sc.points = { ...STABLEFORD_PRESETS[sc.preset ?? 'standard'].points };
+  else if (sc.points?.triple == null) sc.points = { ...sc.points, triple: sc.points?.double ?? 0 }; // saved before triple existed
   return sc;
 }
 
@@ -66,7 +69,8 @@ export function stablefordPoints(score, par, table = STABLEFORD_PRESETS.standard
   if (d === -1) return table.birdie;
   if (d === 0) return table.par;
   if (d === 1) return table.bogey;
-  return table.double;
+  if (d === 2) return table.double;
+  return table.triple ?? table.double;
 }
 
 // Bonus for a natural (gross) score, no handicap strokes involved.

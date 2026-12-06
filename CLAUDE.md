@@ -713,7 +713,9 @@ joined, last opened, active days in 30, leagues; search, sort, CSV.
   points per match).
 - Stableford (`settings.stableford`, rules in `games/stableford.js`, UI in
   `components/StablefordScoring.jsx`, shared with casual rounds): points per result from a preset
-  (standard 5/4/3/2/1/0, modified 8/5/2/0/-1/-3) or custom, applied to net or
+  (standard 5/4/3/2/1/0, modified 8/5/2/0/-1/-3; a triple bogey or worse
+  scores the same as a double in both) or custom (its own Triple bogey or
+  worse row; custom tables saved before it score triples as doubles), applied to net or
   gross per `net`. Optional natural bonus (`bonusOn`) adds points for a gross
   birdie/eagle/albatross/ace regardless of strokes; an ace takes the ace bonus
   instead of eagle/albatross. Team best ball takes the higher points.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scoreStableford, normalizeScoring, holePoints } from './stableford.js';
+import { scoreStableford, normalizeScoring, holePoints, stablefordPoints } from './stableford.js';
 import { makeCtx, parCard, sum, PARS } from './test-helpers.js';
 
 const ids = ['a', 'b', 'c', 'd'];
@@ -9,7 +9,7 @@ describe('stableford scoring rules', () => {
   it('presets and custom tables', () => {
     expect(normalizeScoring({ preset: 'modified' }).points).toMatchObject({ par: 0, bogey: -1, double: -3 });
     const own = { albatross: 9, eagle: 6, birdie: 4, par: 1, bogey: 0, double: -1 };
-    expect(normalizeScoring({ preset: 'custom', points: own }).points).toEqual(own);
+    expect(normalizeScoring({ preset: 'custom', points: own }).points).toEqual({ ...own, triple: own.double }); // no triple row saved: same as a double
     expect(normalizeScoring(undefined)).toMatchObject({ preset: 'standard', bonusOn: false });
   });
 
@@ -94,5 +94,23 @@ describe('team stableford game', () => {
   it('flat stake for the winning team; tie pushes', () => {
     const ctx = makeCtx(ids, parCard(ids, { a: { 1: 3 }, c: { 2: 3 } }));
     expect(scoreStableford(ctx, { ...base, teams, mode: 'perOpponent' }).balances).toEqual({ a: 0, b: 0, c: 0, d: 0 });
+  });
+});
+
+describe('triple bogey or worse (its own custom row)', () => {
+  it('custom: double and triple score separately', () => {
+    const sc = normalizeScoring({ preset: 'custom', points: { albatross: 5, eagle: 4, birdie: 3, par: 2, bogey: 1, double: 0, triple: -2 } });
+    expect(stablefordPoints(6, 4, sc.points)).toBe(0); // double
+    expect(stablefordPoints(7, 4, sc.points)).toBe(-2); // triple
+    expect(stablefordPoints(10, 4, sc.points)).toBe(-2); // worse
+  });
+  it('custom tables saved before the triple row keep scoring triples as doubles', () => {
+    const old = { albatross: 5, eagle: 4, birdie: 3, par: 2, bogey: 1, double: -1 };
+    expect(normalizeScoring({ preset: 'custom', points: old }).points.triple).toBe(-1);
+    expect(stablefordPoints(8, 4, old)).toBe(-1);
+  });
+  it('presets score a triple the same as a double, as before', () => {
+    expect(stablefordPoints(7, 4, normalizeScoring({ preset: 'standard' }).points)).toBe(0);
+    expect(stablefordPoints(7, 4, normalizeScoring({ preset: 'modified' }).points)).toBe(-3);
   });
 });
