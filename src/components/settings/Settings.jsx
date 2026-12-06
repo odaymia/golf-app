@@ -132,7 +132,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial,
             } else setNote('After your next round, the recap card asks before anything is sent to the AI.');
           }}
         />
-        {onNewClub && clubsOn && <Row label="Set up a golf club" value="For course staff" onClick={onNewClub} />}
+        {onNewClub && clubsOn && <Row label="Set up a course account" value="For golf course staff" onClick={onNewClub} />}
         {plansLive() && <Row label="Plan & billing" value="Club plan, receipts" onClick={() => setPage('billing')} />}
       </Group>
 

@@ -10,6 +10,7 @@ import Dropdown from './Dropdown.jsx';
 import RunningTabs from './RunningTabs.jsx';
 import { ClubInvites, ClubLogo } from './ClubPage.jsx';
 import { myClubs } from '../lib/clubs.js';
+import CrewsSection from './crews/CrewsSection.jsx';
 import { ActionButton, Icon, Logo, PageTitle, SectionHead } from './ui.jsx';
 
 const greeting = (h = new Date().getHours()) => (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
@@ -17,7 +18,7 @@ const greeting = (h = new Date().getHours()) => (h < 12 ? 'Good morning' : h < 1
 // The first screen everyone sees: the round to play or continue, what's
 // coming up, then leagues, tournaments and past rounds.
 // fetchers: overrides for previews ({ fetchStatus, fetchLeague }).
-export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpenLeague, onCreateLeague, onOpenEvent, onOpenClub, fetchers, leagues: givenLeagues, clubs: givenClubs }) {
+export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpenLeague, onCreateLeague, onOpenEvent, onOpenClub, onOpenCrew, onNewCrew, fetchers, leagues: givenLeagues, clubs: givenClubs, crews }) {
   const [rounds, setRounds] = useState(null);
   const myLeagues = useMyLeagues();
   const leagues = givenLeagues ?? myLeagues;
@@ -104,6 +105,8 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
       <InviteCards invites={status.invites} reload={reload} onOpenLeague={onOpenLeague} />
       <ComingUp upcoming={status.upcoming} asking={status.rounds} reload={reload} onOpen={(id, eventId) => onOpenEvent(id, eventId, 'results')} />
 
+      {onOpenCrew && <CrewsSection meId={userId} onOpen={onOpenCrew} onNew={onNewCrew} crews={crews} />}
+
       <section aria-label="Your competitions">
         <SectionHead>Your competitions</SectionHead>
         {staffOf.clubs.map((c) => (
@@ -111,7 +114,7 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
             <ClubLogo club={c} size={40} />
             <span>
               <strong>{c.name}</strong>
-              <em>{c.role === 'owner' ? 'Your club' : 'You’re on the staff'}</em>
+              <em>{c.role === 'owner' ? 'Your course account' : 'You’re on the course staff'}</em>
             </span>
             <Icon name="next" />
           </button>

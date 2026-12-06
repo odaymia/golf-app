@@ -3,6 +3,7 @@ import { listConversations, startDM } from '../../lib/messages.js';
 import { searchProfiles } from '../../lib/social.js';
 import { timeAgo } from '../../lib/socialFormat.js';
 import Avatar from './Avatar.jsx';
+import { CrewBadge } from '../crews/CrewsSection.jsx';
 
 // Your direct messages, newest first, and starting a new one.
 export default function Inbox({ meId, nav, back }) {
@@ -94,10 +95,10 @@ export default function Inbox({ meId, nav, back }) {
       <ul className="inbox">
         {(list ?? []).map((c) => (
           <li key={c.id}>
-            <button className={c.unread ? 'unread' : ''} onClick={() => nav('thread', { conversationId: c.id, peer: c.other })}>
-              <Avatar profile={c.other} size={48} />
+            <button className={c.unread ? 'unread' : ''} onClick={() => (c.crew ? nav('crew', { crewId: c.crew.id }) : nav('thread', { conversationId: c.id, peer: c.other }))}>
+              {c.crew ? <CrewBadge crew={c.crew} size={48} /> : <Avatar profile={c.other} size={48} />}
               <span className="inbox-text">
-                <strong>{c.other.username || c.other.displayName}</strong>
+                <strong>{c.crew ? c.crew.name : c.other.username || c.other.displayName}</strong>
                 <span>
                   {preview(c)} · {timeAgo(c.last.createdAt)}
                   {c.seen && ' · Seen'}

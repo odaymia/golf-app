@@ -43,7 +43,7 @@ export function ClubInvites({ invites, onAnswered }) {
       {invites.map((c) => (
         <div key={c.id} className="hm-invite">
           <p>
-            <strong>{c.name}</strong> wants you on its staff. You’d help run all of its leagues and tournaments.
+            <strong>{c.name}</strong> (course account) wants you on its staff. You’d help run all of its leagues and tournaments.
           </p>
           <div className="hm-answers">
             <button className="btn btn-primary" disabled={busy === c.id} onClick={() => answer(c, true)}>
@@ -73,19 +73,19 @@ export function NewClub({ onBack, onCreated }) {
     try {
       onCreated(await createClub({ name: name.trim(), city: city.trim() }));
     } catch (err) {
-      setError(/create_club|schema cache/i.test(err.message) ? 'Club accounts aren’t open yet. Try again soon.' : err.message);
+      setError(/create_club|schema cache/i.test(err.message) ? 'Course accounts aren’t open yet. Try again soon.' : err.message);
       setBusy(false);
     }
   }
   return (
     <div className="screen club">
       <AppHeader layout="split" back={{ label: 'Back', onClick: onBack }} />
-      <PageTitle sub="For golf clubs and courses. Your whole staff runs the club’s leagues and tournaments together, with your name and logo on them.">
-        Set up your club
+      <PageTitle sub="For golf courses and their staff. Your whole staff runs the course’s leagues and tournaments together, with your name and logo on them. (For a private group of friends, start a Club on the Golf tab instead.)">
+        Set up a course account
       </PageTitle>
       <form className="club-form" onSubmit={create}>
         <label className="field">
-          <span>Club name</span>
+          <span>Course or club name</span>
           <input value={name} maxLength={60} placeholder="e.g. Oak Hills Golf Club" onChange={(e) => setName(e.target.value)} autoFocus />
         </label>
         <label className="field">
@@ -94,7 +94,7 @@ export function NewClub({ onBack, onCreated }) {
         </label>
         {error && <p className="search-error" role="alert">{error}</p>}
         <ActionButton type="submit" arrow disabled={busy}>
-          {busy ? 'Creating…' : 'Create club'}
+          {busy ? 'Creating…' : 'Create course account'}
         </ActionButton>
         <p className="hint">You’ll be the owner. Next you can add your logo and your staff.</p>
       </form>
@@ -129,11 +129,11 @@ export default function ClubPage({ clubId, userId, onBack, onOpenLeague, onCreat
       <div className="screen club">
         {header}
         {error ? (
-          <StateNote kind="error" title="Couldn’t open the club" action={{ label: 'Try again', onClick: reload }}>
+          <StateNote kind="error" title="Couldn’t open the course account" action={{ label: 'Try again', onClick: reload }}>
             {error}
           </StateNote>
         ) : (
-          <p className="muted center">Loading club…</p>
+          <p className="muted center">Loading…</p>
         )}
       </div>
     );
@@ -150,7 +150,7 @@ export default function ClubPage({ clubId, userId, onBack, onOpenLeague, onCreat
         </PageTitle>
       </div>
       <TextTabs
-        label="Club"
+        label="Course account"
         tabs={[
           ['events', 'Events'],
           ['staff', 'Staff'],
@@ -474,13 +474,13 @@ function Details({ data, owner, reload, onDeleted }) {
       <p className="club-note" role="status">{note}</p>
       {error && <p className="search-error" role="alert">{error}</p>}
       <button className="text-btn danger club-delete" onClick={() => setAsk(true)}>
-        Delete club
+        Delete course account
       </button>
       {ask && (
         <ConfirmDialog
           title={`Delete ${club.name}?`}
           message="Its leagues and tournaments stay, and everyone running them now still can. The club’s name and logo come off them. This can’t be undone."
-          yes="Delete club"
+          yes="Delete course account"
           no="Keep it"
           danger
           busy={busy === 'delete'}

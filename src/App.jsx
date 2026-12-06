@@ -297,8 +297,19 @@ export default function App() {
     setSocialStart({ name, params: tab === 'me' ? { userId } : {} });
     setScreen('social');
   }
+  // Clubs open from Golf, so their screens keep the Golf tab lit.
   const activeTab =
-    screen === 'social' ? (socialStart.name === 'user' ? 'me' : 'feed') : 'golf';
+    screen === 'social' && !['crew', 'newCrew'].includes(socialStart.name) ? (socialStart.name === 'user' ? 'me' : 'feed') : 'golf';
+  function openSocial(name, params = {}) {
+    setClubId(null);
+    setSocialStart({ name, params });
+    setScreen('social');
+  }
+  function openLeague(id) {
+    setLeagueStart(null);
+    setLeagueId(id);
+    setScreen('league');
+  }
   const withNav = (content) => (
     <>
       {content}
@@ -387,7 +398,7 @@ export default function App() {
     );
   if (screen === 'social')
     return withNav(
-      <Social start={socialStart} user={user} account={profile} onTab={onTab} onSettings={() => setScreen('profile')} />,
+      <Social start={socialStart} user={user} account={profile} onTab={onTab} onSettings={() => setScreen('profile')} onOpenLeague={openLeague} />,
     );
   if (screen === 'profile')
     return (
@@ -449,6 +460,8 @@ export default function App() {
           setScreen('league');
         }}
         onOpenClub={openClub}
+        onOpenCrew={(crewId) => openSocial('crew', { crewId })}
+        onNewCrew={() => openSocial('newCrew')}
         onCreateLeague={(kind) => {
           setNewFor(null);
           setNewKind(kind);

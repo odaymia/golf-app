@@ -327,6 +327,8 @@ supabase/clubs.sql    Club accounts: clubs, club_staff, leagues.club_id, staff o
                     league (create_club, invite_club_staff, set_league_club, …)
 supabase/signup.sql  Online sign-up: signup_info(), sign_up(), withdraw_signup()
 supabase/public_board.sql  public_board(code): the public leaderboard link (/live/)
+supabase/crews.sql    Clubs (friends' groups): crews, crew_members, messages.kind/data,
+                    message_votes, create_crew(), add/remove members, vote_message()
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
                     search_courses(); loaded but NOT used by the app
 ```
@@ -566,13 +568,48 @@ docs/billing-setup.md has the setup, test and go-live steps.
 - Never put Stripe keys in the repo or ask for them in chat; they live in
   Supabase function secrets.
 
+## Clubs (friends' groups)
+
+Free private groups of golf friends with one group chat (supabase/crews.sql,
+"crews" in the database and code; `lib/crews.js` the only code touching it,
+`lib/crewChat.js` pure + tested; UI `components/crews/`). Not to be mixed up
+with Course accounts below (the old "clubs" table).
+- Home → **Your clubs** (`CrewsSection`: latest message, unread dot,
+  + New club). New club = a name + Scribble members (`PeoplePicker`, friends
+  first). Screens live in Social's stack ('crew', 'crewInfo', 'newCrew') with
+  the Golf tab lit.
+- The chat reuses the DM tables: each club has its own `conversations` row
+  (`crews.conversation_id`) and `conversation_members` mirror `crew_members`,
+  so the inbox, unread counts, the message notification and iPhone push all
+  work unchanged (the notification body starts "Club name · "). In a club
+  chat blocks don't stop the chat (`conversation_blocked`/`_allows` return
+  false/true for club chats); the app hides blocked people's messages.
+  The Messages inbox lists clubs by name; a chat opened by id
+  (notification) opens as the club (`ThreadOrClub`).
+- `messages.kind` text / photo / poll / plan / event with `data` jsonb;
+  `message_votes` (one row per choice) written only by `vote_message()`.
+  The + in the chat: **Photo** (media bucket, `<me>/clubs/<conversation>/…`),
+  **Round plan** (day, tee time, course, spots, note; I'm in / Can't make
+  it; past the spots, a wait list in the order people said yes;
+  `planTally`), **Poll** (2-6 choices, optional pick-several; `pollTally`),
+  **Tournament or league** (one you organize; sending turns its online
+  sign-up on, and everyone gets a **Play** button that calls `sign_up()`,
+  so the field fills itself; "✓ You're in · Open" after).
+- Anyone in a club adds people (100 max); the owner renames, sets the
+  picture, removes people and deletes it; anyone can leave. When the owner
+  leaves, the longest-serving member takes over; the last one out deletes
+  it (`crew_member_gone`). Delete your own messages (tap them).
+- Rules tested in PGlite during development (scratch script, not in the repo).
+
 ## Club accounts
 
+Shown in the app as **Course accounts** (Settings → Set up a course account)
+so they aren't confused with Clubs above; the code and tables keep "club".
 A golf club (name, city, logo), one owner and its staff, running the club's
 leagues and tournaments together (supabase/clubs.sql, `lib/clubs.js` the only
 code touching it, `clubEvents` tested; UI `ClubPage.jsx`). Free for now: the
 club plan's payment is still off.
-- Start: Settings -> Set up a golf club. Then it's a row on Home under Your
+- Start: Settings -> Set up a course account. Then it's a row on Home under Your
   competitions (only for its staff). Club page: Events (+ New league /
   tournament, "Move in one you already run"), Staff, Details (owner: logo,
   name, city, delete).

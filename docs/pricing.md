@@ -7,7 +7,7 @@ field size, so big events pay more and small groups can try everything free.
 | What | Price | Limits |
 |---|---|---|
 | Casual round | Free | Up to **8 players** (two foursomes). |
-| Crew | **$49 / year** | A regular group's recurring game: unlimited players, a running money tally across the season, group standings. **Not built yet.** |
+| Crew | **$49 / year** | A regular group's recurring game: unlimited players, a running money tally across the season, group standings. **Not built yet.** (Free **Clubs**, the group chat with round plans, polls and tournament sign-ups, shipped Dec 2026 and stay free.) |
 | Tournament | **Free** up to 8 players · **$19.99** up to 40 · **$49** up to 144 | Each organizer's **first tournament is free** at any size up to 144. Every round must fall within **7 days** of the first round. Over 144: club plan. |
 | League | **$99** up to 16 players · **$199** up to 60 · **$349** for 61+ | Per season: **15 played rounds or 12 months**, whichever comes first. Extra rounds sold as add-ons ($10 each or $49 for 10). |
 | Club | **$999 / year** (**$499** founding price for the first 50 clubs) | Every league and tournament at the venue, any size, plus branding and staff accounts. Must stay above the price of the leagues it replaces. |

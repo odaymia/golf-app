@@ -19,7 +19,8 @@ export function startDM(userId) {
 }
 
 // My inbox, newest first:
-// [{ id, other: profile, last: { body, postId, senderId, createdAt } | null, unread }]
+// Club chats carry `crew` { id, name, photoUrl }.
+// [{ id, other: profile, crew, last: { body, postId, senderId, createdAt } | null, unread }]
 export async function listConversations(meId) {
   const mine = await call(supabase.from('conversation_members').select('conversation_id').eq('user_id', meId));
   if (!mine.length) return [];
@@ -37,6 +38,8 @@ export async function listConversations(meId) {
     ),
     hiddenUserIds(meId).catch(() => new Set()),
   ]);
+  // Club chats (supabase/crews.sql) show by the club's name; missing table is fine.
+  const crews = await call(supabase.from('crews').select('id, name, photo_path, conversation_id').in('conversation_id', ids)).catch(() => []);
   const times = await readTimes(ids);
   const otherIds = [...new Set(members.map((m) => m.user_id))];
   const profiles = otherIds.length ? await call(supabase.from('public_profiles').select('*').in('id', otherIds)) : [];
@@ -47,18 +50,20 @@ export async function listConversations(meId) {
       const last = recent.find((r) => r.conversation_id === c.id) ?? null;
       const readAt = times.get(c.id)?.mine;
       const peerReadAt = times.get(c.id)?.peer;
+      const crew = crews.find((x) => x.conversation_id === c.id);
       return {
         id: c.id,
+        crew: crew ? { id: crew.id, name: crew.name, photoUrl: crew.photo_path ? supabase.storage.from('media').getPublicUrl(crew.photo_path).data.publicUrl : null } : null,
         otherId,
         other: profileOf(profiles.find((p) => p.id === otherId)) ?? { id: otherId, username: '', displayName: 'Golfer' },
         lastAt: c.last_message_at,
         last: last && { body: last.body, postId: last.post_id, senderId: last.sender_id, createdAt: last.created_at },
         unread: !!last && last.sender_id !== meId && (!readAt || last.created_at > readAt),
         // Read receipt: they've opened the chat since my last message.
-        seen: !!last && last.sender_id === meId && !!peerReadAt && peerReadAt >= last.created_at,
+        seen: !crew && !!last && last.sender_id === meId && !!peerReadAt && peerReadAt >= last.created_at,
       };
     })
-    .filter((c) => c.last && otherIds.length && !hidden.has(c.otherId))
+    .filter((c) => c.last && (c.crew || (otherIds.length && !hidden.has(c.otherId))))
     .sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
 }
 

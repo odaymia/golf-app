@@ -13,11 +13,15 @@ import InstructorSetup from '../instructor/InstructorSetup.jsx';
 import Studio from '../instructor/Studio.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import CoursePage from './CoursePage.jsx';
+import CrewChat from '../crews/CrewChat.jsx';
+import CrewInfo from '../crews/CrewInfo.jsx';
+import NewCrew from '../crews/NewCrew.jsx';
+import { crewForConversation } from '../../lib/crews.js';
 import { getPublicProfile } from '../../lib/social.js';
 
 // The social side of the app, with its own back stack.
 // start: { name: 'feed' | 'new' | 'user', params }
-export default function Social({ start, user, account, onTab, onSettings }) {
+export default function Social({ start, user, account, onTab, onSettings, onOpenLeague }) {
   // start.under puts a screen beneath it, so Back works (shared post links).
   const initial = (st) => (st.under ? [{ name: st.under, params: {} }, st] : [st]);
   const [stack, setStack] = useState(() => initial(start));
@@ -113,7 +117,22 @@ export default function Social({ start, user, account, onTab, onSettings }) {
     case 'inbox':
       return <Inbox meId={meId} nav={nav} back={back ?? (() => onTab('feed'))} />;
     case 'thread':
-      return <Thread key={top.params.conversationId} {...top.params} meId={meId} nav={nav} back={back ?? (() => onTab('feed'))} />;
+      return <ThreadOrClub key={top.params.conversationId} {...top.params} meId={meId} account={account} onOpenLeague={onOpenLeague} nav={nav} back={back ?? (() => onTab('feed'))} />;
+    // Clubs (private groups with a group chat; components/crews).
+    case 'crew':
+      return (
+        <CrewChat key={top.params.crewId} crewId={top.params.crewId} meId={meId} profile={account} nav={nav} back={back ?? (() => onTab('golf'))} onOpenLeague={onOpenLeague} />
+      );
+    case 'crewInfo':
+      return <CrewInfo key={top.params.crewId} crewId={top.params.crewId} meId={meId} nav={nav} back={back} onGone={() => onTab('golf')} />;
+    case 'newCrew':
+      return (
+        <NewCrew
+          meId={meId}
+          back={back ?? (() => onTab('golf'))}
+          onCreated={(crewId) => setStack((s) => [...s.slice(0, -1), { name: 'crew', params: { crewId } }])}
+        />
+      );
     case 'posts':
       return <PostList key={top.params.startId} {...top.params} meId={meId} nav={nav} back={back} />;
     case 'post':
@@ -121,4 +140,16 @@ export default function Social({ start, user, account, onTab, onSettings }) {
     default:
       return <Feed meId={meId} nav={nav} />;
   }
+}
+
+// A chat opened by id (a notification or an old link): a club's chat opens
+// as the club, anything else as a direct message.
+function ThreadOrClub(props) {
+  const [crewId, setCrewId] = useState(props.peer ? null : undefined);
+  useEffect(() => {
+    if (crewId === undefined) crewForConversation(props.conversationId).then(setCrewId, () => setCrewId(null));
+  }, [crewId, props.conversationId]);
+  if (crewId === undefined) return <div className="screen"><p className="muted center">Loading…</p></div>;
+  if (crewId) return <CrewChat crewId={crewId} meId={props.meId} profile={props.account} nav={props.nav} back={props.back} onOpenLeague={props.onOpenLeague} />;
+  return <Thread {...props} />;
 }
