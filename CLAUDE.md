@@ -253,7 +253,8 @@ src/
     supabase.js     Supabase client (URL + publishable key; safe to ship)
     account.js      The only Supabase code: email-code sign-in, profile,
                     saved players, with an offline cache in localStorage
-  components/       SignIn, Profile (+ My players), Home (+ LeaguesSection),
+  components/       SignIn, Profile (+ My players), Home (+ LeaguesSection,
+                    PastCompetitions),
                     Setup (+ CourseSearch), Play (Score/Money/Card tabs), Settle,
                     League -> LeagueHome / LeagueEvent / LeagueBuilder,
                     AddRound, RoundManage, formatFields,
@@ -1402,7 +1403,17 @@ emojis; handwriting only in the logo (`public/logo.png`).
 - Home: today's round on a pine panel (HomeHero, `lib/homeRound.js`, tested:
   hole, score, position), New round, Coming up (next 7 days only,
   `isComingUp`), Your competitions
-  (dropdowns), invite code.
+  (dropdowns), invite code. The Tournaments, Leagues and Casual rounds
+  dropdowns list and count only what's on now or coming up
+  (`lib/competitions.js`, tested): a tournament is completed once every
+  planned round is final; a league (no planned end), or a tournament that
+  never added its last round, once every round is final and the latest was
+  30+ days ago; a casual round once it's final or
+  untouched for a day (`activeCasualRounds`). `listMyLeagues` brings each
+  one's rounds (status + day) for this. Finished ones are a "Completed …"
+  row at the bottom of each dropdown that opens the Completed page
+  (`PastCompetitions.jsx`, screen 'past': Rounds / Tournaments / Leagues
+  tabs); opening one from there and going Back returns to it.
 - New round: three steps (Course, Players, Games; `components/setup/`);
   going back keeps everything. New tournament: five, with the same step
   indicator (`setup/Steps.jsx`).

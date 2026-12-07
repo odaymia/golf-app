@@ -10,6 +10,7 @@ import NewTournament from './components/tournament/NewTournament.jsx';
 import ClubPage, { NewClub } from './components/ClubPage.jsx';
 import { claimMyInvites, createLeague, createTournament, discardTournament, joinLeague } from './lib/leagueApi.js';
 import SignUpScreen from './components/SignUpScreen.jsx';
+import PastCompetitions from './components/PastCompetitions.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import Settings from './components/settings/Settings.jsx';
 import { useUnreadNotifications } from './components/useUnreadNotifications.js';
@@ -81,6 +82,8 @@ function Screens() {
   const [socialStart, setSocialStart] = useState({ name: 'feed', params: {} });
   const [joinError, setJoinError] = useState('');
   const [signupCode, setSignupCode] = useState(null); // opened a sign-up link
+  const [pastTab, setPastTab] = useState('rounds'); // Completed page: which tab
+  const [fromPast, setFromPast] = useState(false); // opened from Completed: Back returns there
 
   // Signed in? The session is kept on the phone, so this works offline.
   useEffect(() => {
@@ -305,7 +308,15 @@ function Screens() {
   function goHome() {
     setRound(null);
     setClubId(null);
+    setFromPast(false);
     setScreen('home');
+  }
+  // Leaving a round or league: back to Completed when it was opened there.
+  function leave() {
+    if (!fromPast) return goHome();
+    setRound(null);
+    setFromPast(false);
+    setScreen('past');
   }
 
   // Bottom tabs, plus 'new' (New post, from the Feed and your profile). A new object each tap resets that tab to its first screen.
@@ -387,7 +398,7 @@ function Screens() {
           setLeagueStart(null);
           // Opened from a club page: back to it.
           if (clubId) setScreen('club');
-          else goHome();
+          else leave();
         }}
       />
     );
@@ -443,6 +454,22 @@ function Screens() {
         }}
       />
     );
+  if (screen === 'past')
+    return withNav(
+      <PastCompetitions
+        userId={userId}
+        start={pastTab}
+        onBack={goHome}
+        onOpenRound={(id) => {
+          setFromPast(true);
+          openRound(id);
+        }}
+        onOpenLeague={(id) => {
+          setFromPast(true);
+          openLeague(id);
+        }}
+      />,
+    );
   if (screen === 'setup') return <Setup profile={profile} meId={userId} onStart={startRound} onCancel={goHome} />;
   // One round, three views (Scores, Money, Card). 'settle' = on Money, so a
   // reopened app comes back to it.
@@ -455,7 +482,7 @@ function Screens() {
         meId={userId}
         start={screen === 'settle' ? 'money' : 'score'}
         onTab={(t) => setScreen(t === 'money' ? 'settle' : 'play')}
-        onHome={goHome}
+        onHome={leave}
         saveState={saveState}
         onRetry={() => setRound((r) => ({ ...r }))}
       />
@@ -489,6 +516,10 @@ function Screens() {
           setScreen('league');
         }}
         onOpenClub={openClub}
+        onPast={(tab) => {
+          setPastTab(tab);
+          setScreen('past');
+        }}
         onOpenCrew={(crewId) => openSocial('crew', { crewId })}
         onNewCrew={() => openSocial('newCrew')}
         onCreateLeague={(kind) => {

@@ -105,7 +105,13 @@ export async function listMyLeagues() {
       ? await call(supabase.from('league_members').select('league_id, role, plays').eq('user_id', uid)).catch(() => [])
       : [];
     const roleOf = Object.fromEntries(mine.map((m) => [m.league_id, m.role === 'viewer' ? 'watching' : m.plays === false ? 'organizing' : 'playing']));
-    const leagues = rows.map((r) => ({ ...toLeague(r), myRole: roleOf[r.id] ?? 'playing' }));
+    // Each one's rounds (status + day), so Home can move finished ones to
+    // Completed (lib/competitions.js). Unknown (null) keeps it current.
+    const events = rows.length
+      ? await call(supabase.from('league_events').select('league_id, status, event_date').in('league_id', rows.map((r) => r.id))).catch(() => null)
+      : [];
+    const roundsOf = (id) => events && events.filter((e) => e.league_id === id).map((e) => ({ status: e.status, date: e.event_date }));
+    const leagues = rows.map((r) => ({ ...toLeague(r), myRole: roleOf[r.id] ?? 'playing', rounds: roundsOf(r.id) }));
     write(`${CACHE}list`, leagues);
     return leagues;
   } catch (e) {

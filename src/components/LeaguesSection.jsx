@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { joinLeague, listMyLeagues } from '../lib/leagueApi.js';
-import { describeLeague, leagueSettings } from '../lib/league/format.js';
+import { leagueSettings } from '../lib/league/format.js';
+import { splitLeagues, todayString } from '../lib/competitions.js';
+import { CompletedLink, LeagueRow } from './PastCompetitions.jsx';
 import Dropdown from './Dropdown.jsx';
 import { Icon } from './ui.jsx';
 
@@ -15,42 +17,40 @@ export function useMyLeagues() {
   return leagues;
 }
 
-// Tournaments and Leagues rows for the home screen.
-export function LeagueDropdowns({ leagues, onOpen, onCreate }) {
-  const tournaments = (leagues ?? []).filter((l) => l.s.kind === 'tournament');
-  const regular = (leagues ?? []).filter((l) => l.s.kind !== 'tournament');
-  const rows = (items, empty) => (
+// Tournaments and Leagues rows for the home screen: only ones on now or
+// coming up; finished ones are a "Completed …" row that opens the
+// Completed page (onPast(tab), lib/competitions.js).
+export function LeagueDropdowns({ leagues, onOpen, onCreate, onPast }) {
+  const { current, completed } = splitLeagues(leagues, todayString());
+  const isT = (l) => l.s.kind === 'tournament';
+  const tournaments = current.filter(isT);
+  const regular = current.filter((l) => !isT(l));
+  const rows = (items, empty, pastCount) => (
     <>
       {leagues === null && <p className="hg-empty">Loading…</p>}
-      {leagues !== null && items.length === 0 && <p className="hg-empty">{empty}</p>}
+      {leagues !== null && items.length === 0 && <p className="hg-empty">{pastCount ? empty.replace('yet', 'on now') : empty}</p>}
       {items.map((l) => (
-        <button key={l.id} className="hg-item" onClick={() => onOpen(l.id)}>
-          <span className="hg-item-text">
-            <strong>
-              {l.name}
-              {l.myRole === 'watching' && <span className="mini-badge">Watching</span>}
-              {l.myRole === 'organizing' && <span className="mini-badge">Organizer</span>}
-            </strong>
-            <span>{describeLeague(l.s)}</span>
-          </span>
-          <Icon name="next" size={18} />
-        </button>
+        <LeagueRow key={l.id} league={l} onOpen={onOpen} />
       ))}
     </>
   );
+  const pastT = completed.filter(isT).length;
+  const pastL = completed.length - pastT;
   return (
     <>
       <Dropdown id="tournaments" title="Tournaments" count={leagues === null ? null : tournaments.length}>
-        {rows(tournaments, 'No tournaments yet.')}
+        {rows(tournaments, 'No tournaments yet.', pastT)}
         <button className="hg-add" onClick={() => onCreate('tournament')}>
           + Create a tournament
         </button>
+        <CompletedLink label="Completed tournaments" count={pastT} onClick={() => onPast('tournaments')} />
       </Dropdown>
       <Dropdown id="leagues" title="Leagues" count={leagues === null ? null : regular.length}>
-        {rows(regular, 'No leagues yet.')}
+        {rows(regular, 'No leagues yet.', pastL)}
         <button className="hg-add" onClick={() => onCreate('league')}>
           + Create a league
         </button>
+        <CompletedLink label="Completed leagues" count={pastL} onClick={() => onPast('leagues')} />
       </Dropdown>
     </>
   );

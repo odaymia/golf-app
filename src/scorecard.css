@@ -1064,3 +1064,15 @@ html.touring, html.touring body { overflow: hidden; }
 .ta-done { display: flex; justify-content: center; }
 .ta-check { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 99px; background: var(--citron); color: var(--pine); }
 .ta-check .icon path { stroke-width: 2.6; }
+
+/* ---------- Completed rounds, tournaments, leagues (PastCompetitions.jsx) ---------- */
+.hg-past {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 8px; padding: 0 2px;
+  border: none; border-top: 1px solid var(--divider); background: none; color: var(--cobalt-ink); font-size: 16px; font-weight: 700; text-align: left;
+}
+.hg-past span { flex: 1; }
+.hg-past em { font-style: normal; color: var(--secondary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hg-past .icon { color: var(--cobalt-ink); }
+.past .tt { margin-bottom: 6px; }
+.past-list .hg-item-row, .past-list > .hg-item { border-bottom: 1px solid var(--divider); }
+.past-list .state-note { margin-top: 18px; }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { listRounds, deleteRound } from '../lib/storage.js';
-import { pullMyRounds, removeSharedRound } from '../lib/casualRounds.js';
-import { GAME_INFO } from '../lib/roundSetup.js';
+import { listRounds } from '../lib/storage.js';
+import { pullMyRounds } from '../lib/casualRounds.js';
+import { splitCasual } from '../lib/competitions.js';
+import { CasualRoundRow, CompletedLink } from './PastCompetitions.jsx';
 import { activeCasualRounds, casualCard, leagueCard, orderCards } from '../lib/homeRound.js';
 import { JoinCode, LeagueDropdowns, useMyLeagues } from './LeaguesSection.jsx';
 import { ComingUp, InviteCards, useHomeStatus } from './HomeLeagueCards.jsx';
@@ -18,7 +19,7 @@ const greeting = (h = new Date().getHours()) => (h < 12 ? 'Good morning' : h < 1
 // The first screen everyone sees: the round to play or continue, what's
 // coming up, then leagues, tournaments and past rounds.
 // fetchers: overrides for previews ({ fetchStatus, fetchLeague }).
-export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpenLeague, onCreateLeague, onOpenEvent, onOpenClub, onOpenCrew, onNewCrew, fetchers, leagues: givenLeagues, clubs: givenClubs, crews }) {
+export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpenLeague, onCreateLeague, onOpenEvent, onOpenClub, onOpenCrew, onNewCrew, onPast, fetchers, leagues: givenLeagues, clubs: givenClubs, crews }) {
   const [rounds, setRounds] = useState(null);
   const myLeagues = useMyLeagues();
   const leagues = givenLeagues ?? myLeagues;
@@ -51,24 +52,8 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
     return orderCards([...status.today.map((t) => leagueCard(t, leagueData[t.leagueId])), ...casual.filter(Boolean)]);
   }, [rounds, status.today, leagueData, userId]);
   const checking = loading && rounds === null;
-
-  async function remove(r) {
-    if (r.shared) {
-      const owner = r.ownerId === userId;
-      if (!confirm(owner ? 'Delete this round for everyone in it? This cannot be undone.' : 'Remove this round from your list? It stays for the other players.'))
-        return;
-      try {
-        await removeSharedRound(r, userId);
-      } catch (e) {
-        alert(e.message);
-        return;
-      }
-    } else {
-      if (!confirm('Delete this round? This cannot be undone.')) return;
-      await deleteRound(r.id);
-    }
-    setRounds(await listRounds());
-  }
+  // Only rounds being played are listed; finished ones are on the Completed page.
+  const casual = useMemo(() => splitCasual(rounds ?? []), [rounds]);
 
   const openCard = (c) => (c.roundId ? onOpen(c.roundId, c.finished) : onOpenEvent(c.leagueId, c.eventId, c.finished ? 'results' : 'score'));
   const first = profile.name.trim().split(/\s+/)[0] || 'golfer';
@@ -119,30 +104,15 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
             <Icon name="next" />
           </button>
         ))}
-        <LeagueDropdowns leagues={leagues} onOpen={onOpenLeague} onCreate={onCreateLeague} />
-        <Dropdown id="casual" title="Casual rounds" value={rounds?.length ? 'View history' : null} count={rounds?.length === 0 ? 0 : null}>
+        <LeagueDropdowns leagues={leagues} onOpen={onOpenLeague} onCreate={onCreateLeague} onPast={onPast} />
+        <Dropdown id="casual" title="Casual rounds" count={rounds === null ? null : casual.current.length}>
           {rounds === null && <p className="hg-empty">Loading…</p>}
           {rounds?.length === 0 && <p className="hg-empty">No rounds yet. Start one and it will be kept here.</p>}
-          {rounds?.map((r) => {
-            const done = r.players.length ? r.course.holes.filter((_, h) => r.players.every((p) => r.scores[p.id]?.[h] != null)).length : 0;
-            return (
-              <div key={r.id} className="hg-item-row">
-                <button className="hg-item" onClick={() => onOpen(r.id)}>
-                  <span className="hg-item-text">
-                    <strong>{r.course.name}</strong>
-                    <span>
-                      {new Date(r.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ·{' '}
-                      {r.status === 'final' ? 'Final' : `Thru ${done}`} · {r.players.map((p) => p.name.split(' ')[0]).join(', ')}
-                    </span>
-                    <span>{r.games.map((g) => GAME_INFO[g.type]?.name).join(', ') || 'No games'}</span>
-                  </span>
-                </button>
-                <button className="hg-del" onClick={() => remove(r)} aria-label={r.shared && r.ownerId !== userId ? 'Remove round from my list' : 'Delete round'}>
-                  ✕
-                </button>
-              </div>
-            );
-          })}
+          {rounds?.length > 0 && casual.current.length === 0 && <p className="hg-empty">No rounds being played right now.</p>}
+          {casual.current.map((r) => (
+            <CasualRoundRow key={r.id} round={r} userId={userId} onOpen={onOpen} onRemoved={() => listRounds().then(setRounds)} />
+          ))}
+          <CompletedLink label="Completed rounds" count={casual.completed.length} onClick={() => onPast('rounds')} />
         </Dropdown>
         <RunningTabs me={userId} myName={profile.name} />
       </section>
