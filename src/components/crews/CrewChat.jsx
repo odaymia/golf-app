@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { deleteCrewMessage, listCrewMessages, loadCrew, markCrewRead, personName, sendCrewMessage, sendCrewPhoto } from '../../lib/crews.js';
 import { dayLabel, sameDay } from '../../lib/crewChat.js';
 import { blockUser } from '../../lib/social.js';
+import { appLinkQuery, splitLinks } from '../../lib/linkify.js';
 import Avatar from '../social/Avatar.jsx';
 import { Icon, StateNote } from '../ui.jsx';
 import { CrewBadge } from './CrewsSection.jsx';
@@ -181,13 +182,13 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
                 {m.kind === 'photo' && (
                   <figure className="crew-photo">
                     {m.photoUrl && <img src={m.photoUrl} alt="" loading="lazy" style={m.data?.width ? { aspectRatio: `${m.data.width} / ${m.data.height}` } : undefined} />}
-                    {m.body && m.body !== 'Photo' && <figcaption className="bubble">{m.body}</figcaption>}
+                    {m.body && m.body !== 'Photo' && <figcaption className="bubble"><LinkedText text={m.body} /></figcaption>}
                   </figure>
                 )}
                 {m.kind === 'poll' && <PollCard m={m} {...shared} />}
                 {m.kind === 'plan' && <PlanCard m={m} {...shared} />}
                 {m.kind === 'event' && <EventCard m={m} profile={profile} onOpenLeague={onOpenLeague} />}
-                {!card && m.kind !== 'photo' && <p className="bubble">{m.body}</p>}
+                {!card && m.kind !== 'photo' && <p className="bubble"><LinkedText text={m.body} /></p>}
               </div>
               {mine && picked === m.id && (
                 <button className="link small-link unsend" onClick={() => remove(m)}>
@@ -236,6 +237,26 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
       {sheet === 'event' && <EventSheet meId={meId} onSend={send} onClose={() => setSheet(null)} />}
     </div>
   );
+}
+
+// Message text with its links tappable. A link into Scribble (a sign-up or
+// invite) opens right here in the app; anything else opens in the browser.
+function LinkedText({ text }) {
+  return splitLinks(text).map((p, i) => {
+    if (!p.href) return p.text;
+    const query = appLinkQuery(p.href);
+    const open = (e) => {
+      e.stopPropagation(); // not a tap on the message (Delete / Report)
+      if (query == null) return;
+      e.preventDefault();
+      window.location.href = (location.pathname.startsWith('/app') ? '/app/' : '/') + query;
+    };
+    return (
+      <a key={i} className="chat-link" href={p.href} target="_blank" rel="noopener noreferrer" onClick={open}>
+        {p.text}
+      </a>
+    );
+  });
 }
 
 function ChatTop({ back, children }) {

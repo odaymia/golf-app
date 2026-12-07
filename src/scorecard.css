@@ -951,3 +951,4 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .crew-msg-actions { display: flex; gap: 14px; margin: 2px 4px 0; }
 .crew-go { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 30; margin: 16px calc(-1 * var(--pad, 16px)) 0; padding: 12px var(--pad, 16px); background: var(--paper); border-top: 1px solid var(--divider); }
 .typing .crew-go { bottom: 0; }
+.chat-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
