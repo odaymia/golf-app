@@ -459,6 +459,7 @@ function Screens() {
       <PastCompetitions
         userId={userId}
         start={pastTab}
+        onTab={setPastTab}
         onBack={goHome}
         onOpenRound={(id) => {
           setFromPast(true);

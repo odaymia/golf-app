@@ -84,8 +84,13 @@ export function CompletedLink({ label, count, onClick }) {
   );
 }
 
-export default function PastCompetitions({ userId, start = 'rounds', onBack, onOpenRound, onOpenLeague }) {
-  const [tab, setTab] = useState(start);
+// onTab: remembers the tab, so coming Back from a round opens the same one.
+export default function PastCompetitions({ userId, start = 'rounds', onTab, onBack, onOpenRound, onOpenLeague }) {
+  const [tab, setTabHere] = useState(start);
+  const setTab = (t) => {
+    setTabHere(t);
+    onTab?.(t);
+  };
   const [rounds, setRounds] = useState(null);
   const leagues = useMyLeagues();
   const [reloads, setReloads] = useState(0);
