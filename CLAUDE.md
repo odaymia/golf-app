@@ -370,6 +370,10 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
     points); ties split via `computePayoutsCents` (league/payouts.js);
     balances = winnings − entry; nothing owed before a full hole. Setup:
     "By place" next to the other payout buttons (entry defaults to $20).
+    Its Money breakdown shows only the pot and places ("wins $40"), not the
+    list of totals after the entry that other games show (it read like
+    different numbers); each player's total is still in the row header and
+    everyone's net above.
     Old rounds with a stand-alone `places` game still score (`scorePlaces`).
   - Split match (casual, 2 vs 2 teams or 1 vs 1): `game.segments`
     `[{ from, to, format }]`; each stretch is its own match worth `stake`, a

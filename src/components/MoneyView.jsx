@@ -88,10 +88,11 @@ export function GameBreakdown({ round, computed, meId = null }) {
   );
 }
 
-function GameDetail({ g, round, computed }) {
+export function GameDetail({ g, round, computed }) {
   const { players } = round;
   const names = nameMap(players);
   const [open, setOpen] = useState(null);
+  const byPlace = g.game.type === 'places' || (g.game.mode === 'places' && g.purse != null);
   return (
     <>
       {g.game.type === 'match' &&
@@ -117,14 +118,18 @@ function GameDetail({ g, round, computed }) {
           ))}
         </ul>
       )}
-      <dl className="bd-nets">
-        {players.map((p) => (
-          <div key={p.id}>
-            <dt>{p.name}</dt>
-            <dd className={moneyTone(g.balances[p.id])}>{signedMoney(g.balances[p.id])}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* Paid by place: the pot lines already say who wins what, and a second
+          list of totals (winnings minus the entry) read like different numbers. */}
+      {!byPlace && (
+        <dl className="bd-nets">
+          {players.map((p) => (
+            <div key={p.id}>
+              <dt>{p.name}</dt>
+              <dd className={moneyTone(g.balances[p.id])}>{signedMoney(g.balances[p.id])}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </>
   );
 }
