@@ -214,7 +214,7 @@ the user's identity, **not** used for tracking.
 | User Content → **Emails or Text Messages** (direct messages, league chat) | App Functionality |
 | User Content → **Other User Content** (posts, comments, scores, course ratings) | App Functionality |
 | Identifiers → **User ID** | App Functionality |
-| Usage Data → **Product Interaction** (days the app was opened, rounds started) | Analytics |
+| Usage Data → **Product Interaction** (days the app was opened, minutes it's open, rounds started) | Analytics |
 | Other Data → handicap index, home course, GHIN number (self-reported) | App Functionality |
 
 Not collected: location, contacts, health, financial info, browsing or search

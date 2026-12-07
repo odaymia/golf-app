@@ -1,6 +1,7 @@
 // Usage numbers for the owner dashboard (supabase/admin_stats.sql): one
 // "opened the app today" per person per day, and casual rounds started (those
-// live only on the phone). Nothing else is tracked. Always fails soft: the
+// live only on the phone), plus minutes on screen (startHeartbeat below,
+// supabase/admin_detail.sql). Nothing else is tracked. Always fails soft: the
 // app never waits on or shows an error for these.
 import { supabase } from './supabase.js';
 
@@ -25,4 +26,34 @@ export async function logEvent(kind) {
   } catch {
     // fail soft
   }
+}
+
+// Time in the app (supabase/admin_detail.sql): while the app is on screen,
+// one log_heartbeat() a minute (the first right away). Nothing while it's in
+// the background or offline; errors are ignored. The server adds at most one
+// minute per minute. Returns a stop function.
+export function startHeartbeat({ doc = globalThis.document, nav = globalThis.navigator, rpc = () => supabase.rpc('log_heartbeat'), every = 60_000 } = {}) {
+  if (!doc) return () => {};
+  let timer = null;
+  const ping = () => {
+    if (doc.visibilityState !== 'visible' || nav?.onLine === false) return;
+    try {
+      Promise.resolve(rpc()).catch(() => {});
+    } catch {
+      // fail soft
+    }
+  };
+  const sync = () => {
+    clearInterval(timer);
+    timer = null;
+    if (doc.visibilityState !== 'visible') return;
+    ping();
+    timer = setInterval(ping, every);
+  };
+  sync();
+  doc.addEventListener('visibilitychange', sync);
+  return () => {
+    clearInterval(timer);
+    doc.removeEventListener('visibilitychange', sync);
+  };
 }

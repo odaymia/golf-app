@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cumulative, fillDays, fillWeeks, retentionPct, statsCsv, stickiness, weekOf, weekOverWeek } from './metrics.js';
+import { agoText, cumulative, fillDays, fillWeeks, retentionPct, statsCsv, stickiness, minutesText, perSession, userRounds, weekOf, weekOverWeek } from './metrics.js';
 
 describe('owner dashboard metrics', () => {
   it('finds the Monday of a week', () => {
@@ -72,8 +72,48 @@ describe('users table', () => {
   });
   it('exports a users CSV', () => {
     const csv = usersCsv(users).split('\n');
-    expect(csv[0]).toBe('Name,Username,Email,Joined,Last opened,Active days (30),Leagues/tournaments,Free for life');
-    expect(csv[1]).toBe('Omar Daymia,omar,o@x.com,2026-10-01,2026-11-22,20,3,');
-    expect(usersCsv([{ ...users[1], free_since: '2026-12-04', free_note: 'Club pro' }]).split('\n')[1]).toMatch(/,1,Club pro$/);
+    expect(csv[0]).toBe('Name,Username,Email,Joined,Last opened,Active days (30),Leagues/tournaments,Minutes in app (30),Free for life');
+    expect(csv[1]).toBe('Omar Daymia,omar,o@x.com,2026-10-01,2026-11-22,20,3,,');
+    expect(usersCsv([{ ...users[0], minutes_30: 95 }]).split('\n')[1]).toMatch(/,3,95,$/);
+    expect(usersCsv([{ ...users[1], free_since: '2026-12-04', free_note: 'Club pro' }]).split('\n')[1]).toMatch(/,1,,Club pro$/);
+  });
+});
+
+describe('time in app and user rounds', () => {
+  it('words minutes', () => {
+    expect(minutesText(0)).toBe('0 min');
+    expect(minutesText(45)).toBe('45 min');
+    expect(minutesText(95)).toBe('1 h 35 min');
+    expect(minutesText(600)).toBe('10 h');
+    expect(minutesText(null)).toBe('0 min');
+  });
+
+  it('words how long ago', () => {
+    const now = Date.parse('2026-12-06T12:00:00Z');
+    expect(agoText('2026-12-06T11:59:30Z', now)).toBe('just now');
+    expect(agoText('2026-12-06T11:40:00Z', now)).toBe('20 min ago');
+    expect(agoText('2026-12-06T09:00:00Z', now)).toBe('3 h ago');
+    expect(agoText('2026-12-05T11:00:00Z', now)).toBe('1 day ago');
+    expect(agoText('2026-12-01T11:00:00Z', now)).toBe('5 days ago');
+    expect(agoText(null, now)).toBe('');
+  });
+
+  it('merges casual and league rounds, newest first', () => {
+    const rows = userRounds({
+      casual: [{ id: 'r1', course: 'Steele Canyon', date: '2026-12-01T20:00:00Z', players: 4, holes: 18, final: true }],
+      league: [
+        { event_id: 'e1', kind: 'tournament', league: 'Member Guest', round: 'Round 1', course: 'Torrey Pines', date: '2026-12-05', holes: 9, final: false },
+        { event_id: 'e0', kind: 'league', league: 'Mens', round: 'Week 1', course: 'Balboa', date: '2026-11-20', holes: 18, final: true },
+      ],
+    });
+    expect(rows.map((r) => r.key)).toEqual(['l:e1', 'c:r1', 'l:e0']);
+    expect(rows[0]).toMatchObject({ type: 'Tournament', name: 'Member Guest · Round 1', holes: 9, final: false });
+    expect(rows[1]).toMatchObject({ type: 'Casual', name: '4 players', date: '2026-12-01' });
+    expect(userRounds(null)).toEqual([]);
+  });
+
+  it('averages minutes per session', () => {
+    expect(perSession(60, 5)).toBe(12);
+    expect(perSession(10, 0)).toBe(null);
   });
 });

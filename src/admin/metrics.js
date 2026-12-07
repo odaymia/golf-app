@@ -127,7 +127,55 @@ export function usersCsv(list) {
     const s = v == null ? '' : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const rows = [['Name', 'Username', 'Email', 'Joined', 'Last opened', 'Active days (30)', 'Leagues/tournaments', 'Free for life']];
-  for (const u of list) rows.push([u.name, u.username, u.email, (u.joined ?? '').slice(0, 10), u.last_seen ?? '', u.active_days_30 ?? 0, u.leagues ?? 0, u.free_since ? u.free_note || 'Yes' : '']);
+  const rows = [['Name', 'Username', 'Email', 'Joined', 'Last opened', 'Active days (30)', 'Leagues/tournaments', 'Minutes in app (30)', 'Free for life']];
+  for (const u of list) rows.push([u.name, u.username, u.email, (u.joined ?? '').slice(0, 10), u.last_seen ?? '', u.active_days_30 ?? 0, u.leagues ?? 0, u.minutes_30 ?? '', u.free_since ? u.free_note || 'Yes' : '']);
   return rows.map((r) => r.map(cell).join(',')).join('\n');
 }
+
+// --- Time in the app and rounds (admin_detail.sql) ------------------------------
+
+// 0 -> "0 min", 95 -> "1 h 35 min", 600 -> "10 h".
+export function minutesText(n) {
+  const m = Math.max(0, Math.round(Number(n) || 0));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+}
+
+// "just now", "5 min ago", "3 h ago", "2 days ago"; '' for nothing.
+export function agoText(iso, now = Date.now()) {
+  if (!iso) return '';
+  const mins = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (mins < 2) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const h = Math.floor(mins / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.floor(h / 24);
+  return `${d} day${d === 1 ? '' : 's'} ago`;
+}
+
+// Casual and league/tournament rounds in one list, newest first.
+export function userRounds(detail) {
+  const casual = (detail?.casual ?? []).map((r) => ({
+    key: `c:${r.id}`,
+    type: 'Casual',
+    name: r.players > 1 ? `${r.players} players` : 'Solo',
+    course: r.course || 'Course',
+    date: (r.date ?? '').slice(0, 10),
+    holes: r.holes ?? 0,
+    final: !!r.final,
+  }));
+  const league = (detail?.league ?? []).map((r) => ({
+    key: `l:${r.event_id}`,
+    type: r.kind === 'tournament' ? 'Tournament' : 'League',
+    name: [r.league, r.round].filter(Boolean).join(' · '),
+    course: r.course || 'Course',
+    date: (r.date ?? '').slice(0, 10),
+    holes: r.holes ?? 0,
+    final: !!r.final,
+  }));
+  return [...casual, ...league].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+// Average minutes per session ("about 12 min a visit"), or null.
+export const perSession = (minutes, sessions) => (sessions > 0 ? Math.round(minutes / sessions) : null);

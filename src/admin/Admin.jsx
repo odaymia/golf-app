@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSession, onAuthChange, signOut } from '../lib/account.js';
-import { amIAdmin, loadAdminStats, loadAdminUsers, loadFreeAccess, setFreeAccess } from '../lib/adminStats.js';
+import { amIAdmin, loadAdminStats, loadAdminUsers, loadFreeAccess, loadLive, loadUserDetail, loadUserMinutes, setFreeAccess } from '../lib/adminStats.js';
 import SignIn from '../components/SignIn.jsx';
 import { BarChart, LineChart, Sparkline } from './charts.jsx';
-import { cumulative, fillDays, fillWeeks, filterUsers, retentionPct, shortDate, sortUsers, statsCsv, stickiness, usersCsv, weekOf, weekOverWeek } from './metrics.js';
+import { agoText, cumulative, fillDays, fillWeeks, filterUsers, retentionPct, shortDate, sortUsers, minutesText, perSession, statsCsv, stickiness, userRounds, usersCsv, weekOf, weekOverWeek } from './metrics.js';
 
 const fmt = (n) => (n == null ? '–' : Number(n).toLocaleString());
 
@@ -77,6 +77,7 @@ export default function Admin() {
           <p>{state.message}</p>
         </div>
       )}
+      {stats && <LiveNow />}
       {stats && <Dashboard stats={stats} />}
       {stats && <UsersTable key={stats.generated_at} />}
     </div>
@@ -301,10 +302,11 @@ const USER_COLS = [
   ['last_seen', 'Last opened', 'desc'],
   ['active_days_30', 'Active days (30)', 'desc'],
   ['leagues', 'Leagues', 'desc'],
+  ['minutes_30', 'Time in app (30)', 'desc'],
   ['free_since', 'Free for life', 'desc'],
 ];
 
-export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, setFree = setFreeAccess }) {
+export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, setFree = setFreeAccess, loadMinutes = loadUserMinutes, loadDetail = loadUserDetail }) {
   const [list, setUsers] = useState(null);
   const [free, setFreeMap] = useState(null); // { userId: { note, since } }; null = not loaded
   const [freeError, setFreeError] = useState('');
@@ -312,12 +314,19 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState({ key: 'joined', dir: 'desc' });
+  const [minutes, setMinutes] = useState(null); // { userId: { minutes_30, … } }; null = not loaded
+  const [open, setOpen] = useState(null); // the user whose detail is showing
 
   useEffect(() => {
     load()
       .then(setUsers)
       .catch((e) => setError(e.message));
   }, [load]);
+  useEffect(() => {
+    loadMinutes()
+      .then(setMinutes)
+      .catch(() => setMinutes({})); // admin_detail.sql not run yet: blank column
+  }, [loadMinutes]);
   useEffect(() => {
     loadFree()
       .then(setFreeMap)
@@ -346,7 +355,12 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
     }
   }
 
-  const users = list?.map((u) => ({ ...u, free_since: free?.[u.user_id]?.since ?? '', free_note: free?.[u.user_id]?.note ?? '' }));
+  const users = list?.map((u) => ({
+    ...u,
+    free_since: free?.[u.user_id]?.since ?? '',
+    free_note: free?.[u.user_id]?.note ?? '',
+    minutes_30: minutes ? Number(minutes[u.user_id]?.minutes_30 ?? 0) : null,
+  }));
   const shown = users ? sortUsers(filterUsers(users, q), sort.key, sort.dir) : [];
   const sortBy = (key, firstDir) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: firstDir }));
   return (
@@ -354,7 +368,7 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
       <div className="ad-users-head">
         <div>
           <h2>Users{users ? ` · ${users.length.toLocaleString()}` : ''}</h2>
-          <p className="ad-muted">Everyone with an account. Private: only owners can see this.</p>
+          <p className="ad-muted">Everyone with an account. Click someone for their rounds and time in the app. Private: only owners can see this.</p>
         </div>
         <div className="ad-users-tools">
           <input className="ad-search" placeholder="Search name, username or email" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -385,9 +399,11 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
             </thead>
             <tbody>
               {shown.map((u) => (
-                <tr key={u.user_id}>
+                <tr key={u.user_id} className="ad-row" onClick={() => setOpen(u)}>
                   <td>
-                    {u.name || <span className="ad-muted">No name yet</span>}
+                    <button className="ad-link" onClick={(e) => (e.stopPropagation(), setOpen(u))}>
+                      {u.name || <span className="ad-muted">No name yet</span>}
+                    </button>
                     {u.username && <span className="ad-muted"> @{u.username}</span>}
                   </td>
                   <td>{u.email}</td>
@@ -395,7 +411,8 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
                   <td className="num">{u.last_seen ? shortDate(u.last_seen) : '–'}</td>
                   <td className="num">{u.active_days_30 ?? 0}</td>
                   <td className="num">{u.leagues ?? 0}</td>
-                  <td className="num">
+                  <td className="num">{u.minutes_30 == null ? '–' : minutesText(u.minutes_30)}</td>
+                  <td className="num" onClick={(e) => e.stopPropagation()}>
                     {u.free_since && <span title={u.free_note || undefined}>Since {shortDate(u.free_since.slice(0, 10))}{u.free_note ? ` · ${u.free_note}` : ''} </span>}
                     {free && (
                       <button className="ad-btn ad-mini" disabled={!!busy} onClick={() => toggleFree(u)} aria-label={`${u.free_since ? 'Take back free access from' : 'Give free access to'} ${u.name || u.email}`}>
@@ -407,7 +424,7 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
               ))}
               {!shown.length && (
                 <tr>
-                  <td colSpan={7} className="ad-muted">
+                  <td colSpan={USER_COLS.length} className="ad-muted">
                     No one matches “{q}”.
                   </td>
                 </tr>
@@ -416,6 +433,200 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
           </table>
         </div>
       )}
+      {open && <UserDetail user={open} load={loadDetail} onClose={() => setOpen(null)} />}
     </section>
   );
 }
+
+// Right now: people in the app (last 2 minutes) and rounds being scored
+// (a score in the last 15 minutes). Refreshes every 30 s while on screen.
+export function LiveNow({ load = loadLive, every = 30_000 }) {
+  const [live, setLive] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let gone = false;
+    const get = () => {
+      if (document.visibilityState !== 'visible') return;
+      load()
+        .then((d) => !gone && (setLive(d), setError('')))
+        .catch((e) => !gone && setError(e.message));
+    };
+    get();
+    const t = setInterval(get, every);
+    document.addEventListener('visibilitychange', get);
+    return () => {
+      gone = true;
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', get);
+    };
+  }, [load, every]);
+  const rounds = live?.rounds ?? [];
+  return (
+    <section className="ad-card ad-live">
+      <div className="ad-live-head">
+        <h2>
+          <span className="ad-live-dot" aria-hidden="true" /> Right now
+        </h2>
+        <span className="ad-muted">{live ? `Updates every 30 seconds · ${new Date(live.generated_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : error || 'Loading…'}</span>
+      </div>
+      {live && (
+        <>
+          <div className="ad-live-nums">
+            <div>
+              <strong>{fmt(live.in_app)}</strong>
+              <span>in the app now</span>
+            </div>
+            <div>
+              <strong>{fmt(live.playing)}</strong>
+              <span>playing a round</span>
+            </div>
+            <div>
+              <strong>{fmt(rounds.length)}</strong>
+              <span>round{rounds.length === 1 ? '' : 's'} being scored</span>
+            </div>
+            <div>
+              <strong>{minutesText(live.minutes_today)}</strong>
+              <span>spent in the app today</span>
+            </div>
+          </div>
+          {rounds.length > 0 && (
+            <table className="ad-table">
+              <thead>
+                <tr>
+                  <th>Round</th>
+                  <th>Course</th>
+                  <th className="num">Players</th>
+                  <th className="num">Holes</th>
+                  <th className="num">Last score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rounds.map((r, i) => (
+                  <tr key={i}>
+                    <td>{r.name}</td>
+                    <td>{r.course || '–'}</td>
+                    <td className="num">{r.players}</td>
+                    <td className="num">{r.holes}</td>
+                    <td className="num">{agoText(r.last_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {!rounds.length && <p className="ad-muted">No one is scoring a round right now (a score in the last 15 minutes).</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+// One person: time in the app and every round they've played.
+export function UserDetail({ user, load = loadUserDetail, onClose }) {
+  const [detail, setDetail] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setDetail(null);
+    setError('');
+    load(user.user_id)
+      .then(setDetail)
+      .catch((e) => setError(e.message));
+  }, [user.user_id, load]);
+  useEffect(() => {
+    const esc = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  const u = detail?.usage ?? {};
+  const rounds = userRounds(detail);
+  const each = perSession(u.minutes_30, u.sessions_30);
+  const onPhoneOnly = Math.max(0, (detail?.casual_started ?? 0) - (detail?.casual?.length ?? 0));
+  return (
+    <div className="ad-overlay" onClick={onClose}>
+      <aside className="ad-drawer" role="dialog" aria-label={`${user.name || user.email} details`} onClick={(e) => e.stopPropagation()}>
+        <div className="ad-drawer-head">
+          <div>
+            <h2>{user.name || 'No name yet'}</h2>
+            <p className="ad-muted">
+              {user.username ? `@${user.username} · ` : ''}
+              {user.email}
+              {user.joined ? ` · joined ${shortDate(user.joined.slice(0, 10))}` : ''}
+            </p>
+          </div>
+          <button className="ad-btn ghost" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        {error && <p className="ad-muted" role="alert">{error}</p>}
+        {!detail && !error && <p className="ad-muted">Loading…</p>}
+        {detail && (
+          <>
+            <h3>Time in the app</h3>
+            <div className="ad-live-nums ad-small">
+              <div>
+                <strong>{minutesText(u.minutes_7)}</strong>
+                <span>last 7 days</span>
+              </div>
+              <div>
+                <strong>{minutesText(u.minutes_30)}</strong>
+                <span>last 30 days</span>
+              </div>
+              <div>
+                <strong>{minutesText(u.minutes_total)}</strong>
+                <span>all time</span>
+              </div>
+              <div>
+                <strong>{fmt(u.sessions_30)}</strong>
+                <span>visits in 30 days{each != null ? ` · about ${minutesText(each)} each` : ''}</span>
+              </div>
+            </div>
+            <p className="ad-muted">
+              {u.seen_at ? `Last in the app ${agoText(u.seen_at)}` : u.last_visit ? `Last opened ${shortDate(u.last_visit)}` : 'Hasn’t opened the app since time tracking started'}
+              {u.days_30 ? ` · opened it on ${u.days_30} day${u.days_30 === 1 ? '' : 's'} in the last 30` : ''}
+              {u.tracking_since ? ` · time counted since ${shortDate(u.tracking_since)}` : ''}
+            </p>
+            {(u.daily ?? []).length > 0 && <BarChart points={fillDays(u.daily, todayPacific(), 30)} label="Minutes in the app per day" format={(p) => shortDate(p.x)} />}
+
+            <h3>Rounds · {rounds.length}</h3>
+            {rounds.length > 0 ? (
+              <div className="ad-scroll">
+                <table className="ad-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Type</th>
+                      <th>Round</th>
+                      <th>Course</th>
+                      <th className="num">Holes</th>
+                      <th className="num">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rounds.map((r) => (
+                      <tr key={r.key}>
+                        <td>{r.date ? shortDate(r.date) : '–'}</td>
+                        <td>{r.type}</td>
+                        <td>{r.name}</td>
+                        <td>{r.course}</td>
+                        <td className="num">{r.holes}</td>
+                        <td className="num">{r.final ? 'Final' : r.holes >= 18 ? 'Done' : 'In progress'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="ad-muted">No rounds on the server yet.</p>
+            )}
+            {onPhoneOnly > 0 && (
+              <p className="ad-muted">
+                Plus {onPhoneOnly} casual round{onPhoneOnly === 1 ? '' : 's'} started on their phone before rounds were shared (details stay on the phone).
+              </p>
+            )}
+          </>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+const todayPacific = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });

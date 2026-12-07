@@ -313,6 +313,8 @@ supabase/profile_search.sql  public_profiles row for every named member (+ name 
 supabase/admin_stats.sql  app_admins, app_visits, app_events, log_visit(),
                     log_event(), am_i_admin(), admin_stats(), admin_users()
                     (owner dashboard)
+supabase/admin_detail.sql  app_usage + app_presence, log_heartbeat(), admin_live(),
+                    admin_user_minutes(), admin_user_detail() (dashboard detail)
 supabase/course_ratings.sql  course_ratings (5 categories, 1-5), course_rating_summary(),
                     ai_recaps + claim_recap() (20 recaps/day per person),
                     round_recaps (shared league recaps)
@@ -666,7 +668,27 @@ per person (lib/usage.js, called at sign-in) into `app_visits`, and
 `log_event('round_started')` for casual rounds (they live on the phone).
 Download CSV for decks. Days are Pacific time. Users table
 (`admin_users()`, owners only): every account's name, username, email,
-joined, last opened, active days in 30, leagues; search, sort, CSV.
+joined, last opened, active days in 30, leagues, time in app (30 days);
+search, sort, CSV.
+- More detail (supabase/admin_detail.sql): time in the app = `startHeartbeat`
+  (lib/usage.js, tested; started in App.jsx once signed in) calls
+  `log_heartbeat()` right away and once a minute while the app is on screen
+  (nothing in the background or offline, errors ignored). The server adds at
+  most one minute per minute to `app_usage` (person, Pacific day: minutes,
+  sessions) and keeps `app_presence.seen_at`; 5+ minutes away starts a new
+  session. No screens, taps or places are recorded (privacy policy says so;
+  App Store: Product Interaction). Owners only, no RLS policies.
+  **Right now** (`admin_live()`, `LiveNow`, refreshes every 30 s while the tab
+  is visible): in the app (seen in the last 2 min), golfers playing and the
+  rounds being scored (a score in the last 15 min: `casual_entries` not
+  final, or `event_scores`/`score_entries` `updated_at` on a round not
+  final), minutes in the app today. Clicking a user opens `UserDetail`
+  (`admin_user_detail(id)`): minutes last 7/30 days and all time, visits,
+  last in the app, minutes per day chart, and every round (shared casual
+  rounds + league/tournament score cards: course, date, holes, final;
+  `userRounds` in metrics.js), plus a count of old phone-only casual rounds.
+  Time column: `admin_user_minutes()`. SQL rules tested in PGlite
+  (scratch script, not in the repo).
 
 ## Accounts
 

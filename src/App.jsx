@@ -23,7 +23,7 @@ import { getSession, loadProfile, onAuthChange } from './lib/account.js';
 // scoring), kept on the phone so closing the app and opening it again goes
 // straight back there.
 import { readPlace, writePlace } from './lib/place.js';
-import { logEvent, logVisit } from './lib/usage.js';
+import { logEvent, logVisit, startHeartbeat } from './lib/usage.js';
 import { readBillingTestParam } from './lib/plans.js';
 import { saveCheckoutResult } from './lib/billing.js';
 import { watchLiveLeaderboardTokens } from './lib/liveActivity.js';
@@ -110,6 +110,8 @@ export default function App() {
   const ready = !!profile?.name;
   // Unread notifications, for the badge on the Profile tab.
   const unreadCount = useUnreadNotifications(ready ? userId : null);
+  // Time in the app for the owner dashboard: a ping a minute while on screen.
+  useEffect(() => (ready && userId ? startHeartbeat() : undefined), [ready, userId]);
   useEffect(() => {
     if (!ready) return;
     claimMyInvites().catch(() => {});

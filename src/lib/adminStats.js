@@ -33,3 +33,27 @@ export async function setFreeAccess(userId, on, note = '') {
   const { error } = await supabase.rpc('set_free_access', { p_user: userId, p_on: on, p_note: note });
   if (error) throw new Error(error.message);
 }
+
+// supabase/admin_detail.sql -------------------------------------------------
+const needDetail = (error, fn) => new Error(new RegExp(fn).test(error.message) ? 'Run supabase/admin_detail.sql in Supabase to see this.' : error.message);
+
+// Right now: { in_app, playing, minutes_today, rounds: [{ kind, name, course, players, holes, last_at }] }.
+export async function loadLive() {
+  const { data, error } = await supabase.rpc('admin_live');
+  if (error) throw needDetail(error, 'admin_live');
+  return data;
+}
+
+// Time in the app per person, as { userId: { minutes_7, minutes_30, minutes_total, seen_at } }.
+export async function loadUserMinutes() {
+  const { data, error } = await supabase.rpc('admin_user_minutes');
+  if (error) throw needDetail(error, 'admin_user_minutes');
+  return Object.fromEntries((data ?? []).map((r) => [r.user_id, r]));
+}
+
+// One person: { usage, casual_started, casual: [...], league: [...] }.
+export async function loadUserDetail(userId) {
+  const { data, error } = await supabase.rpc('admin_user_detail', { p_user: userId });
+  if (error) throw needDetail(error, 'admin_user_detail');
+  return data;
+}
