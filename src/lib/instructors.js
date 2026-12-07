@@ -199,7 +199,7 @@ export async function requestReview({ instructorId, meId, file, note, onProgress
   if (!file?.type?.startsWith('video/')) throw new Error('Pick a video of your swing.');
   if (file.size > MAX_VIDEO_BYTES * 2) throw new Error('That video is over 100 MB. Trim it to just the swing.');
   onProgress?.('Preparing video…');
-  const prepared = await prepareVideo(file);
+  const prepared = await prepareVideo(file, { shrink: false });
   const stamp = Date.now();
   const base = `reviews/${instructorId}/${meId}/${stamp}`;
   const videoPath = `${base}.${extFor(file)}`;

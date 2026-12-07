@@ -1829,6 +1829,39 @@ tr.clickable {
   font-size: 12px;
 }
 
+/* Upload progress on New post: a shade over each thumbnail that lifts as it
+   uploads, with the percent, and one bar for the whole post. */
+.thumb-progress {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(to top, rgb(0 0 0 / 15%) var(--done), rgb(0 0 0 / 55%) var(--done));
+}
+
+.thumb-progress.done {
+  background: rgb(0 0 0 / 15%);
+}
+
+.post-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+  margin: 0 0 10px;
+}
+
+.post-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  transition: width 0.25s linear;
+}
+
 .tagged {
   display: flex;
   justify-content: space-between;

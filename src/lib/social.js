@@ -3,7 +3,9 @@
 // that touches those tables and the "media" storage bucket (direct messages
 // live in messages.js).
 import { supabase } from './supabase.js';
-import { prepareImage, prepareVideo, extFor } from './media.js';
+import { prepareImage, prepareVideo, extFor, canShrinkVideo } from './media.js';
+import { uploadFile } from './storageUpload.js';
+import { fileFraction, overallProgress, progressWeight, runLimited, MAX_VIDEO_PICK_BYTES } from './upload.js';
 import { mediaPath, MAX_VIDEO_BYTES } from './socialFormat.js';
 import { rankPosts } from './searchHistory.js';
 
@@ -533,49 +535,82 @@ export async function getPost(id, meId) {
   return (await withMyLikes([toPost(row)], meId))[0];
 }
 
-// files: File[] (photos/videos). onProgress(done, total).
+// files: File[] (photos/videos). onProgress({ fraction, stage, files }):
+// fraction 0-1 for the whole post, stage 'shrinking' | 'uploading' | 'saving',
+// files = each file's own fraction.
+// Fast path: videos are shrunk to 720p on the phone first (media.js), up to
+// three files upload at once, big ones in resumable pieces (storageUpload.js).
+// Files go up before the post exists (it has its id already), so nobody sees
+// a post without its photos while they upload.
+// Biggest video someone can pick: 50 MB as is, or much bigger when this
+// browser can shrink it first (what's uploaded must still be under 50 MB).
+export function videoPickLimit() {
+  return canShrinkVideo() ? MAX_VIDEO_PICK_BYTES : MAX_VIDEO_BYTES;
+}
+
 export async function createPost({ userId, caption, course, files, onProgress, audience = 'public' }) {
   const bucketName = audience === 'subscribers' ? PREMIUM : BUCKET;
   for (const f of files) {
-    if (f.type.startsWith('video/') && f.size > MAX_VIDEO_BYTES) {
-      throw new Error(`“${f.name}” is over 50 MB. Trim it to a shorter clip and try again.`);
+    if (f.type.startsWith('video/') && f.size > videoPickLimit()) {
+      throw new Error(`“${f.name}” is over ${Math.round(videoPickLimit() / 1024 / 1024)} MB. Trim it to a shorter clip and try again.`);
     }
   }
-  const post = await call(
-    supabase
-      .from('posts')
-      .insert({
-        caption: caption.trim(),
-        course_key: course?.key ?? null,
-        course_name: course?.name ?? null,
-        course_place: course?.place ?? null,
-        ...(audience === 'subscribers' ? { audience } : {}),
-      })
-      .select()
-      .single(),
-  );
+  const postId = crypto.randomUUID();
+  const state = files.map((f) => ({ weight: progressWeight(f), shrinking: false, shrink: 0, upload: 0 }));
+  const report = (stage) =>
+    onProgress?.({
+      stage: stage ?? (state.some((x) => x.shrinking && x.shrink < 1) ? 'shrinking' : 'uploading'),
+      fraction: overallProgress(state.map((x) => ({ weight: x.weight, fraction: fileFraction(x) }))),
+      files: state.map(fileFraction),
+    });
+  report('uploading');
+
   const uploaded = [];
+  let preparing = Promise.resolve(); // one video shrinks at a time; uploads overlap it
   try {
-    const rows = [];
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
+    const rows = await runLimited(files, 3, async (f, i) => {
       const isVideo = f.type.startsWith('video/');
-      const prepared = isVideo ? await prepareVideo(f) : await prepareImage(f);
-      const path = mediaPath(userId, post.id, i, isVideo ? extFor(f) : 'jpg');
-      await call(
-        supabase.storage
-          .from(bucketName)
-          .upload(path, prepared.blob, { contentType: isVideo ? f.type || 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }),
+      const step = preparing.then(() =>
+        isVideo
+          ? prepareVideo(f, {
+              onShrink: (p) => {
+                state[i].shrinking = true;
+                state[i].shrink = p;
+                report();
+              },
+            })
+          : prepareImage(f),
       );
-      uploaded.push(path);
-      let posterPath = null;
-      if (isVideo && prepared.poster) {
-        posterPath = mediaPath(userId, post.id, `${i}-poster`, 'jpg');
-        await call(supabase.storage.from(bucketName).upload(posterPath, prepared.poster, { contentType: 'image/jpeg', cacheControl: '31536000' }));
-        uploaded.push(posterPath);
+      preparing = step.catch(() => {});
+      const prepared = await step;
+      if (isVideo && prepared.blob.size > MAX_VIDEO_BYTES) {
+        throw new Error(
+          prepared.shrunk
+            ? `“${f.name}” is too long to post (over 50 MB even after shrinking). Trim it to a shorter clip.`
+            : `“${f.name}” is over 50 MB. Trim it to a shorter clip and try again.`,
+        );
       }
-      rows.push({
-        post_id: post.id,
+      state[i].shrink = 1;
+      const type = isVideo ? prepared.type : 'image/jpeg';
+      const path = mediaPath(userId, postId, i, isVideo ? extFor({ type }) : 'jpg');
+      const posterPath = isVideo && prepared.poster ? mediaPath(userId, postId, `${i}-poster`, 'jpg') : null;
+      // Both settle before failing, so a clean-up can't miss a file.
+      const sent = await Promise.allSettled([
+        uploadFile(bucketName, path, prepared.blob, {
+          contentType: type,
+          onProgress: (p) => {
+            state[i].upload = p;
+            report();
+          },
+        }).then(() => uploaded.push(path)),
+        posterPath && uploadFile(bucketName, posterPath, prepared.poster, { contentType: 'image/jpeg' }).then(() => uploaded.push(posterPath)),
+      ]);
+      const bad = sent.find((r) => r.status === 'rejected');
+      if (bad) throw bad.reason;
+      state[i].upload = 1;
+      report();
+      return {
+        post_id: postId,
         position: i,
         kind: isVideo ? 'video' : 'image',
         path,
@@ -583,15 +618,29 @@ export async function createPost({ userId, caption, course, files, onProgress, a
         ...(bucketName === PREMIUM ? { bucket: PREMIUM } : {}),
         width: prepared.width,
         height: prepared.height,
-      });
-      onProgress?.(i + 1, files.length);
+      };
+    });
+    report('saving');
+    await call(
+      supabase.from('posts').insert({
+        id: postId,
+        caption: caption.trim(),
+        course_key: course?.key ?? null,
+        course_name: course?.name ?? null,
+        course_place: course?.place ?? null,
+        ...(audience === 'subscribers' ? { audience } : {}),
+      }),
+    );
+    try {
+      if (rows.length) await call(supabase.from('post_media').insert(rows));
+    } catch (e) {
+      await supabase.from('posts').delete().eq('id', postId);
+      throw e;
     }
-    if (rows.length) await call(supabase.from('post_media').insert(rows));
-    return post.id;
+    return postId;
   } catch (e) {
-    // Don't leave a half-made post behind.
+    // Don't leave half-uploaded files behind.
     if (uploaded.length) await supabase.storage.from(bucketName).remove(uploaded);
-    await supabase.from('posts').delete().eq('id', post.id);
     throw e;
   }
 }

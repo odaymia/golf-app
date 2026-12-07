@@ -25,6 +25,9 @@ export default defineConfig(({ mode }) => {
             admin: resolve(__dirname, 'admin/index.html'),
             live: resolve(__dirname, 'live/index.html'),
           },
+          // The video shrinker (lib/media.js) loads only when a video is
+          // posted, as its own file kept out of the offline cache below.
+          output: { manualChunks: (id) => (id.includes('/node_modules/mediabunny/') ? 'mediabunny' : undefined) },
         },
       },
   plugins: [
@@ -54,8 +57,9 @@ export default defineConfig(({ mode }) => {
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // The owner dashboard and the public leaderboard always load fresh
-        // (never served from the app's offline cache).
-        globIgnores: ['admin/**', 'assets/admin-*', 'live/**', 'assets/live-*'],
+        // (never served from the app's offline cache); the video shrinker
+        // (~800 KB) loads only when someone posts a video.
+        globIgnores: ['admin/**', 'assets/admin-*', 'live/**', 'assets/live-*', 'assets/mediabunny-*'],
         // Offline, any /app/... address opens the app shell.
         navigateFallback: '/app/index.html',
         navigateFallbackAllowlist: [/^\/app(\/|$)/],

@@ -1,4 +1,5 @@
 // Prepare photos and videos on the phone before upload. Browser-only.
+import { videoPlan } from './upload.js';
 
 function canvasToBlob(canvas, quality) {
   return new Promise((resolve, reject) =>
@@ -54,9 +55,9 @@ export async function prepareLogo(file, max = 512) {
   );
 }
 
-// Videos: keep the file, and grab a frame as the cover for the grid.
-export async function prepareVideo(file) {
-  const url = URL.createObjectURL(file);
+// A video's size, length and a frame for the grid cover, read by the browser.
+async function readVideo(blob) {
+  const url = URL.createObjectURL(blob);
   try {
     const video = document.createElement('video');
     video.muted = true;
@@ -79,13 +80,90 @@ export async function prepareVideo(file) {
     canvas.height = Math.round(video.videoHeight * scale) || 640;
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
     const poster = await canvasToBlob(canvas, 0.8);
-    return { blob: file, poster, width: video.videoWidth, height: video.videoHeight, duration: video.duration };
+    return { poster, width: video.videoWidth, height: video.videoHeight, duration: video.duration };
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
+// Can this browser re-encode video (WebCodecs)? Safari/iPhone 16.4+, Chrome,
+// Edge, Android Chrome; not Firefox on some systems.
+export function canShrinkVideo() {
+  return typeof window !== 'undefined' && 'VideoEncoder' in window && 'VideoDecoder' in window;
+}
+
+// Re-encode to 720p H.264 MP4 (see videoPlan in upload.js) with Mediabunny,
+// loaded only when a video is posted. Returns null when it isn't worth it or
+// can't be done here (the original is uploaded then). onProgress(0-1).
+export async function shrinkVideo(file, onProgress) {
+  const mb = await import('mediabunny');
+  const input = new mb.Input({ source: new mb.BlobSource(file), formats: [mb.MP4, mb.QTFF, mb.WEBM, mb.MATROSKA] });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) return null;
+    const duration = await input.computeDuration();
+    const plan = videoPlan({ width: track.displayWidth, height: track.displayHeight, duration, size: file.size });
+    if (!plan.shrink) return null;
+    const ok = await mb.canEncodeVideo('avc', { width: plan.width, height: plan.height, bitrate: plan.bitrate });
+    if (!ok) return null;
+    const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() });
+    const conversion = await mb.Conversion.init({
+      input,
+      output,
+      video: { width: plan.width, height: plan.height, fit: 'contain', codec: 'avc', bitrate: plan.bitrate },
+      audio: { codec: 'aac' },
+      showWarnings: false,
+    });
+    // Never drop the picture or the sound to save space.
+    if (!conversion.isValid || conversion.discardedTracks.some((d) => d.track.isVideoTrack() || d.track.isAudioTrack())) return null;
+    conversion.onProgress = (p) => onProgress?.(p);
+    await conversion.execute();
+    const blob = new Blob([output.target.buffer], { type: 'video/mp4' });
+    return { blob, width: plan.width, height: plan.height };
+  } finally {
+    input.dispose?.();
+  }
+}
+
+// Videos: shrink to 720p when that saves a lot and the browser can, else keep
+// the file as is; grab a frame as the cover for the grid. onShrink(0-1) while
+// shrinking (only called when it does). shrink: false keeps the original
+// (swing reviews: the instructor wants every detail).
+export async function prepareVideo(file, { onShrink, shrink = true } = {}) {
+  let info = null;
+  let readError = null;
+  try {
+    info = await readVideo(file);
+  } catch (e) {
+    readError = e;
+  }
+  let shrunk = null;
+  if (shrink && canShrinkVideo()) {
+    try {
+      shrunk = await shrinkVideo(file, onShrink);
+      if (shrunk && shrunk.blob.size >= file.size) shrunk = null;
+    } catch (e) {
+      console.warn('Could not shrink video; uploading the original.', e);
+      shrunk = null;
+    }
+  }
+  // This browser couldn't play the original (e.g. HEVC), but the shrunk copy is
+  // plain H.264: take the cover from that.
+  if (!info && shrunk) info = await readVideo(shrunk.blob).catch(() => null);
+  if (!info) throw readError ?? new Error('That video format isn’t supported here.');
+  return {
+    blob: shrunk ? shrunk.blob : file,
+    type: shrunk ? 'video/mp4' : file.type || 'video/mp4',
+    shrunk: !!shrunk,
+    poster: info.poster,
+    width: shrunk ? shrunk.width : info.width,
+    height: shrunk ? shrunk.height : info.height,
+    duration: info.duration,
+  };
+}
+
 export function extFor(file) {
+  if (file.type === 'video/mp4') return 'mp4';
   if (file.type === 'video/quicktime') return 'mov';
   if (file.type === 'video/webm') return 'webm';
   if (file.type.startsWith('video/')) return 'mp4';

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPost } from '../../lib/social.js';
+import { createPost, videoPickLimit } from '../../lib/social.js';
 import { getInstructor } from '../../lib/instructors.js';
 import { Seg } from '../controls.jsx';
-import { courseTag, MAX_MEDIA, MAX_VIDEO_BYTES } from '../../lib/socialFormat.js';
+import { courseTag, MAX_MEDIA } from '../../lib/socialFormat.js';
+import { progressLabel } from '../../lib/upload.js';
 import { listCourses } from '../../lib/storage.js';
 import CourseSearch from '../CourseSearch.jsx';
 
@@ -38,8 +39,9 @@ export default function NewPost({ meId, onPosted, onCancel }) {
   function addFiles(list) {
     setError('');
     const picked = [...list].filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
-    const big = picked.find((f) => f.type.startsWith('video/') && f.size > MAX_VIDEO_BYTES);
-    if (big) setError(`“${big.name}” is over 50 MB. Trim it to a shorter clip.`);
+    const limit = videoPickLimit();
+    const big = picked.find((f) => f.type.startsWith('video/') && f.size > limit);
+    if (big) setError(`“${big.name}” is over ${Math.round(limit / 1024 / 1024)} MB. Trim it to a shorter clip.`);
     const ok = picked.filter((f) => f !== big);
     setFiles((prev) =>
       [...prev, ...ok.map((file) => ({ file, url: URL.createObjectURL(file), kind: file.type.startsWith('video/') ? 'video' : 'image' }))].slice(
@@ -59,7 +61,7 @@ export default function NewPost({ meId, onPosted, onCancel }) {
   async function share() {
     if (!files.length && !caption.trim()) return setError('Add a photo, a video or some words.');
     setError('');
-    setProgress({ done: 0, total: files.length });
+    setProgress({ fraction: 0, stage: files.length ? 'uploading' : 'saving', files: [] });
     try {
       await createPost({
         userId: meId,
@@ -67,7 +69,7 @@ export default function NewPost({ meId, onPosted, onCancel }) {
         course: courseTag(course),
         files: files.map((f) => f.file),
         audience: teaches ? audience : 'public',
-        onProgress: (done, total) => setProgress({ done, total }),
+        onProgress: setProgress,
       });
       onPosted();
     } catch (e) {
@@ -105,7 +107,7 @@ export default function NewPost({ meId, onPosted, onCancel }) {
           <button className="pick-media" onClick={() => input.current.click()} disabled={busy}>
             <span className="pick-icon">＋</span>
             <strong>Add photos or videos</strong>
-            <span className="muted">Up to {MAX_MEDIA}. Videos up to 50 MB.</span>
+            <span className="muted">Up to {MAX_MEDIA}. Long videos are shrunk to send faster.</span>
           </button>
         ) : (
           <div className="new-media">
@@ -113,6 +115,11 @@ export default function NewPost({ meId, onPosted, onCancel }) {
               <div key={f.url} className="new-thumb">
                 {f.kind === 'video' ? <video src={f.url} muted playsInline preload="metadata" /> : <img src={f.url} alt="" />}
                 {f.kind === 'video' && <span className="grid-badge">▶</span>}
+                {busy && progress.files[i] != null && (
+                  <span className={`thumb-progress${progress.files[i] >= 1 ? ' done' : ''}`} style={{ '--done': `${Math.round(progress.files[i] * 100)}%` }}>
+                    {progress.files[i] >= 1 ? '✓' : `${Math.floor(progress.files[i] * 100)}%`}
+                  </span>
+                )}
                 <button className="thumb-remove" onClick={() => removeFile(i)} disabled={busy} aria-label="Remove">
                   ✕
                 </button>
@@ -186,8 +193,13 @@ export default function NewPost({ meId, onPosted, onCancel }) {
       )}
 
       {error && <div className="card error-box">{error}</div>}
+      {busy && files.length > 0 && (
+        <div className="post-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(progress.fraction * 100)}>
+          <span style={{ width: `${Math.round(progress.fraction * 100)}%` }} />
+        </div>
+      )}
       <button className="btn btn-primary btn-xl" onClick={share} disabled={busy}>
-        {busy ? (progress.total ? `Uploading ${progress.done} of ${progress.total}…` : 'Posting…') : 'Share'}
+        {busy ? progressLabel(progress) : 'Share'}
       </button>
     </div>
   );

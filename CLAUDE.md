@@ -1231,8 +1231,25 @@ search, sort, CSV.
   and loop while 60% on screen, pause off screen; a tap toggles sound for
   all videos (`feedSound.js`), double-tap likes.
 - Media: photos are shrunk on the phone to 1440px JPEG (`lib/media.js`),
-  avatars to 480px; videos upload as-is (50 MB cap) with a frame grabbed as
-  the grid cover. Public URLs, newest first everywhere.
+  avatars to 480px. Videos are shrunk on the phone to 720p H.264 MP4 at
+  ~3 Mbps (`videoPlan` in `lib/upload.js`, tested: only when bigger than
+  720p or a much higher bitrate) with Mediabunny over WebCodecs (Safari/iOS
+  16.4+, Chrome), loaded only when a video is posted (its own `mediabunny-*`
+  chunk, kept out of the service worker precache). Shrinking keeps the
+  original when it fails, isn't supported, would drop the sound, or isn't
+  smaller. Picks up to 1 GB when the browser can shrink (else 50 MB); what's
+  uploaded must be under 50 MB (bucket limit). A frame is grabbed as the grid
+  cover. Swing reviews keep the original (`prepareVideo(file, { shrink: false })`).
+- Posting (`createPost` in social.js): files upload before the post row
+  exists (the post id is made on the phone), so nobody sees a post without
+  its photos; then posts + post_media are inserted (files removed if that
+  fails). One video shrinks at a time while up to three files upload
+  (`runLimited`). `lib/storageUpload.js` talks to the Storage API with
+  XMLHttpRequest for real progress: under 6 MB one request, bigger ones
+  Supabase's resumable (TUS) upload in 6 MB pieces, each retried on weak
+  signal (`retryable`, `retryDelay`). NewPost shows a bar for the post, a
+  percent on each thumbnail, and "Shrinking video… / Uploading… 42%".
+  Public URLs, newest first everywhere.
 - Location pages: posts tagged with a searched course share its
   `oga-<id>` key, so `CoursePage` gathers everyone's photos of that course.
 - A username is required before using social; the profile page asks.
