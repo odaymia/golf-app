@@ -1382,6 +1382,19 @@ emojis; handwriting only in the logo (`public/logo.png`).
   `lib/display.js` (tested). Use these before writing new styles.
 - Bottom menu: Golf, Feed, Profile. New posts start from the + on Feed and
   Profile; rounds from Golf.
+- First-time tour (`components/Tour.jsx`, cards and rules in `lib/tour.js`,
+  tested): a deck of 8 cards (welcome, new round, side games + settle-up,
+  leagues/tournaments + join with a code, Your clubs, Feed, Profile, done),
+  each with a small drawing of that screen on a pine panel; full screen on a
+  phone, a centered card on a computer. A deck, not callouts on the real
+  screens, because a new member's screens are empty. Opens once on this
+  phone after a new member saves their first-time profile (`markTourDue`,
+  then `tourDue` once signed in; existing members never get it); finishing
+  or Skip saves `scribble:tour-seen`. Settings → Take the tour replays it
+  (`openTour()` fires the `scribble:tour` event `TourHost` listens for).
+  Next / Back / Skip, swipe, arrow keys, Escape; Android Back presses
+  `.tour-back` (Back, or Skip on the first card). Update the cards when a
+  main feature or tab changes.
 - Home: today's round on a pine panel (HomeHero, `lib/homeRound.js`, tested:
   hole, score, position), New round, Coming up (next 7 days only,
   `isComingUp`), Your competitions

@@ -45,6 +45,14 @@ describe('Android back button', () => {
     expect(pressBack(page(el('bn-tab', { on: true })))).toBe(false);
     expect(pressBack(page())).toBe(false); // sign-in
   });
+  it('steps the first-time tour back, and closes it from the first card', () => {
+    const behind = el('hd-back');
+    const back = el('tour-back');
+    pressBack(page(behind, el('tour', { kids: [back] })));
+    expect([behind.clicks, back.clicks]).toEqual([0, 1]);
+    // Nothing to press inside it: Back is used up, the app stays open.
+    expect(pressBack(page(el('bn-tab', { on: true }), el('tour')))).toBe(true);
+  });
   it('skips a Back button that is hidden', () => {
     expect(backTarget(page(el('hd-back', { visible: false }), el('bn-tab', { on: true })))).toBe(null);
   });

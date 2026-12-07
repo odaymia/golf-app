@@ -29,6 +29,9 @@ import { saveCheckoutResult } from './lib/billing.js';
 import { watchLiveLeaderboardTokens } from './lib/liveActivity.js';
 import { onPushTap, startPush, watchPushTaps } from './lib/pushNotifications.js';
 import { useCasualLiveLeaderboard } from './components/useLiveLeaderboard.js';
+// First-time tour: once on this phone after a new member's first profile.
+import TourHost from './components/Tour.jsx';
+import { markTourDue, openTour, tourDue } from './lib/tour.js';
 
 // Billing (docs/billing-setup.md): ?billing=test|off turns test mode on or
 // off on this phone; back from Stripe: ?checkout=done|cancel&league=ID
@@ -53,7 +56,17 @@ const LINKED_POST = (() => {
   return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
 })();
 
+// The tour sits beside every screen so it can open over whichever is showing.
 export default function App() {
+  return (
+    <>
+      <Screens />
+      <TourHost />
+    </>
+  );
+}
+
+function Screens() {
   const [session, setSession] = useState(undefined); // undefined = still checking
   const [profile, setProfile] = useState(undefined);
   const [profileError, setProfileError] = useState('');
@@ -112,6 +125,10 @@ export default function App() {
   const unreadCount = useUnreadNotifications(ready ? userId : null);
   // Time in the app for the owner dashboard: a ping a minute while on screen.
   useEffect(() => (ready && userId ? startHeartbeat() : undefined), [ready, userId]);
+  // A new member just made their profile (or reloaded before finishing the tour).
+  useEffect(() => {
+    if (ready && tourDue()) openTour();
+  }, [ready]);
   useEffect(() => {
     if (!ready) return;
     claimMyInvites().catch(() => {});
@@ -332,7 +349,17 @@ export default function App() {
     );
   if (profile === undefined) return <div className="screen" />;
   if (!profile.name)
-    return <Profile firstTime user={user} profile={profile} onSaved={setProfile} />;
+    return (
+      <Profile
+        firstTime
+        user={user}
+        profile={profile}
+        onSaved={(p) => {
+          markTourDue();
+          setProfile(p);
+        }}
+      />
+    );
 
   if (signupCode)
     return (

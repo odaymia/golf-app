@@ -9,6 +9,7 @@ import { Switch } from '../controls.jsx';
 import { aiRecapAllowed, setAiRecapAllowed } from '../../lib/aiConsent.js';
 import BillingSettings from './BillingSettings.jsx';
 import { plansLive } from '../../lib/plans.js';
+import { openTour } from '../../lib/tour.js';
 
 // The settings menu (on your profile): sections of rows like other social
 // apps; each row opens its own page.
@@ -149,6 +150,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial,
       </Group>
 
       <Group title="Support and about">
+        <Row label="Take the tour" value="A quick look at what's here" onClick={openTour} />
         <Row label="Report a problem" href="mailto:support@scribblegolfclub.com?subject=Problem%20in%20Scribble%20Golf%20Club" />
         <Row label="Terms of use" href="https://scribblegolfclub.com/terms/" />
         <Row label="Privacy policy" href="https://scribblegolfclub.com/privacy/" />
