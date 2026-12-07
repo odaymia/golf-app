@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { agoText, cumulative, fillDays, fillWeeks, retentionPct, statsCsv, stickiness, minutesText, perSession, userRounds, weekOf, weekOverWeek } from './metrics.js';
+import { agoText, cumulative, fillDays, fillWeeks, retentionPct, statsCsv, stickiness, deleteWarning, minutesText, perSession, userRounds, weekOf, weekOverWeek } from './metrics.js';
 
 describe('owner dashboard metrics', () => {
   it('finds the Monday of a week', () => {
@@ -109,7 +109,12 @@ describe('time in app and user rounds', () => {
     expect(rows.map((r) => r.key)).toEqual(['l:e1', 'c:r1', 'l:e0']);
     expect(rows[0]).toMatchObject({ type: 'Tournament', name: 'Member Guest · Round 1', holes: 9, final: false });
     expect(rows[1]).toMatchObject({ type: 'Casual', name: '4 players', date: '2026-12-01' });
+    expect(rows[0]).toMatchObject({ id: 'e1', competition: 'Member Guest' });
+    expect(rows[1].id).toBe('r1');
     expect(userRounds(null)).toEqual([]);
+    expect(deleteWarning(rows[1], 'round')).toMatch(/casual round at Steele Canyon .*for everyone/s);
+    expect(deleteWarning(rows[0], 'round')).toMatch(/"Member Guest · Round 1".*rest of the tournament stays/s);
+    expect(deleteWarning(rows[0], 'competition')).toMatch(/whole tournament "Member Guest".*can't be undone/s);
   });
 
   it('averages minutes per session', () => {

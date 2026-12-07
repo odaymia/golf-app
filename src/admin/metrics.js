@@ -158,6 +158,7 @@ export function agoText(iso, now = Date.now()) {
 export function userRounds(detail) {
   const casual = (detail?.casual ?? []).map((r) => ({
     key: `c:${r.id}`,
+    id: r.id,
     type: 'Casual',
     name: r.players > 1 ? `${r.players} players` : 'Solo',
     course: r.course || 'Course',
@@ -167,6 +168,8 @@ export function userRounds(detail) {
   }));
   const league = (detail?.league ?? []).map((r) => ({
     key: `l:${r.event_id}`,
+    id: r.event_id,
+    competition: r.league || '',
     type: r.kind === 'tournament' ? 'Tournament' : 'League',
     name: [r.league, r.round].filter(Boolean).join(' · '),
     course: r.course || 'Course',
@@ -179,3 +182,13 @@ export function userRounds(detail) {
 
 // Average minutes per session ("about 12 min a visit"), or null.
 export const perSession = (minutes, sessions) => (sessions > 0 ? Math.round(minutes / sessions) : null);
+
+// What deleting does, in words for the confirm box. what: 'round' | 'competition'.
+export function deleteWarning(r, what) {
+  const when = r.date ? shortDate(r.date) : 'no date';
+  if (r.type === 'Casual') return `Delete this casual round at ${r.course} (${when})?\n\nIt's deleted for everyone in it: scores, side games and recaps. This can't be undone.`;
+  const kind = r.type.toLowerCase();
+  if (what === 'competition')
+    return `Delete the whole ${kind} "${r.competition}"?\n\nEvery round, player, score and chat message in it is deleted for everyone. This can't be undone.`;
+  return `Delete "${r.name}" at ${r.course} (${when})?\n\nThat round's scores are deleted for everyone in the ${kind}. The rest of the ${kind} stays. This can't be undone.`;
+}

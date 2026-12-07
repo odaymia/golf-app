@@ -315,6 +315,8 @@ supabase/admin_stats.sql  app_admins, app_visits, app_events, log_visit(),
                     (owner dashboard)
 supabase/admin_detail.sql  app_usage + app_presence, log_heartbeat(), admin_live(),
                     admin_user_minutes(), admin_user_detail() (dashboard detail)
+supabase/admin_delete.sql  admin_delete_casual_round(), admin_delete_league_round(),
+                    admin_delete_competition() (owner deletes from the dashboard)
 supabase/course_ratings.sql  course_ratings (5 categories, 1-5), course_rating_summary(),
                     ai_recaps + claim_recap() (20 recaps/day per person),
                     round_recaps (shared league recaps)
@@ -689,6 +691,13 @@ search, sort, CSV.
   `userRounds` in metrics.js), plus a count of old phone-only casual rounds.
   Time column: `admin_user_minutes()`. SQL rules tested in PGlite
   (scratch script, not in the repo).
+- Deleting from a person's panel (supabase/admin_delete.sql, owners only,
+  for everyone, can't be undone; the dashboard asks first with
+  `deleteWarning` in metrics.js): **Round** on any row
+  (`admin_delete_casual_round()` / `admin_delete_league_round()`) and
+  **Whole tournament/league** on league rows (`admin_delete_competition(event)`
+  deletes the round's league; refused when it has a paid purchase: refund in
+  Stripe first). Everything under them cascades; running tabs stay.
 
 ## Accounts
 

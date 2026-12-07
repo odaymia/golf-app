@@ -57,3 +57,12 @@ export async function loadUserDetail(userId) {
   if (error) throw needDetail(error, 'admin_user_detail');
   return data;
 }
+
+// supabase/admin_delete.sql: delete for everyone (owners only). Can't be undone.
+async function adminDelete(fn, args) {
+  const { error } = await supabase.rpc(fn, args);
+  if (error) throw new Error(new RegExp(fn).test(error.message) ? 'Run supabase/admin_delete.sql in Supabase first.' : error.message);
+}
+export const deleteCasualRound = (id) => adminDelete('admin_delete_casual_round', { p_round: id });
+export const deleteLeagueRound = (eventId) => adminDelete('admin_delete_league_round', { p_event: eventId });
+export const deleteCompetition = (eventId) => adminDelete('admin_delete_competition', { p_event: eventId });

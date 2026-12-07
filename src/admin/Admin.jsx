@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSession, onAuthChange, signOut } from '../lib/account.js';
-import { amIAdmin, loadAdminStats, loadAdminUsers, loadFreeAccess, loadLive, loadUserDetail, loadUserMinutes, setFreeAccess } from '../lib/adminStats.js';
+import { amIAdmin, deleteCasualRound, deleteCompetition, deleteLeagueRound, loadAdminStats, loadAdminUsers, loadFreeAccess, loadLive, loadUserDetail, loadUserMinutes, setFreeAccess } from '../lib/adminStats.js';
 import SignIn from '../components/SignIn.jsx';
 import { BarChart, LineChart, Sparkline } from './charts.jsx';
-import { agoText, cumulative, fillDays, fillWeeks, filterUsers, retentionPct, shortDate, sortUsers, minutesText, perSession, statsCsv, stickiness, userRounds, usersCsv, weekOf, weekOverWeek } from './metrics.js';
+import { agoText, cumulative, deleteWarning, fillDays, fillWeeks, filterUsers, retentionPct, shortDate, sortUsers, minutesText, perSession, statsCsv, stickiness, userRounds, usersCsv, weekOf, weekOverWeek } from './metrics.js';
 
 const fmt = (n) => (n == null ? '–' : Number(n).toLocaleString());
 
@@ -521,16 +521,42 @@ export function LiveNow({ load = loadLive, every = 30_000 }) {
 }
 
 // One person: time in the app and every round they've played.
-export function UserDetail({ user, load = loadUserDetail, onClose }) {
+const DELETES = { casual: deleteCasualRound, round: deleteLeagueRound, competition: deleteCompetition };
+
+export function UserDetail({ user, load = loadUserDetail, onClose, remove = DELETES, ask = (t) => window.confirm(t) }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(''); // key of the row being deleted
+  const [note, setNote] = useState('');
+  const reload = useCallback(
+    () =>
+      load(user.user_id)
+        .then(setDetail)
+        .catch((e) => setError(e.message)),
+    [user.user_id, load],
+  );
   useEffect(() => {
     setDetail(null);
     setError('');
-    load(user.user_id)
-      .then(setDetail)
-      .catch((e) => setError(e.message));
-  }, [user.user_id, load]);
+    setNote('');
+    reload();
+  }, [reload]);
+
+  // Delete a round, or the whole tournament/league it's in, for everyone.
+  async function del(r, what) {
+    if (!ask(deleteWarning(r, what))) return;
+    setBusy(r.key + what);
+    setNote('');
+    try {
+      await (r.type === 'Casual' ? remove.casual : remove[what])(r.id);
+      setNote(what === 'competition' ? `Deleted ${r.competition}.` : `Deleted the round at ${r.course}.`);
+      await reload();
+    } catch (e) {
+      setNote(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
   useEffect(() => {
     const esc = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', esc);
@@ -587,6 +613,11 @@ export function UserDetail({ user, load = loadUserDetail, onClose }) {
             {(u.daily ?? []).length > 0 && <BarChart points={fillDays(u.daily, todayPacific(), 30)} label="Minutes in the app per day" format={(p) => shortDate(p.x)} />}
 
             <h3>Rounds · {rounds.length}</h3>
+            {note && (
+              <p className="ad-note-line" role="status">
+                {note}
+              </p>
+            )}
             {rounds.length > 0 ? (
               <div className="ad-scroll">
                 <table className="ad-table">
@@ -598,6 +629,7 @@ export function UserDetail({ user, load = loadUserDetail, onClose }) {
                       <th>Course</th>
                       <th className="num">Holes</th>
                       <th className="num">Status</th>
+                      <th className="num">Delete</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -609,6 +641,16 @@ export function UserDetail({ user, load = loadUserDetail, onClose }) {
                         <td>{r.course}</td>
                         <td className="num">{r.holes}</td>
                         <td className="num">{r.final ? 'Final' : r.holes >= 18 ? 'Done' : 'In progress'}</td>
+                        <td className="num ad-del">
+                          <button className="ad-btn ad-mini ad-danger" disabled={!!busy} onClick={() => del(r, 'round')} aria-label={`Delete the round at ${r.course} on ${r.date}`}>
+                            {busy === r.key + 'round' ? 'Deleting…' : 'Round'}
+                          </button>
+                          {r.type !== 'Casual' && (
+                            <button className="ad-btn ad-mini ad-danger" disabled={!!busy} onClick={() => del(r, 'competition')} aria-label={`Delete the whole ${r.type.toLowerCase()} ${r.competition}`}>
+                              {busy === r.key + 'competition' ? 'Deleting…' : `Whole ${r.type.toLowerCase()}`}
+                            </button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

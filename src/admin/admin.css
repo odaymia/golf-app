@@ -76,3 +76,9 @@ section.ad-card { margin-bottom: 16px; }
 .ad-drawer h2 { margin: 0; font-size: 20px; font-family: Fraunces, Georgia, serif; color: #033a1a; }
 .ad-drawer h3 { margin: 20px 0 6px; font-size: 15px; }
 @media (max-width: 1000px) { .ad-live-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ad-danger { background: transparent; color: #b42318; border: 1px solid #e8c4bf; }
+.ad-danger:hover:not(:disabled) { background: #b42318; color: #fff; }
+.ad-del { white-space: nowrap; }
+.ad-del .ad-btn + .ad-btn { margin-left: 6px; }
+.ad-note-line { margin: 4px 0 8px; padding: 8px 12px; border-radius: 10px; background: #f4f1e8; font-size: 13.5px; }
+.ad-drawer .ad-table td:first-child { white-space: nowrap; }
