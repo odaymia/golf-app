@@ -1107,3 +1107,15 @@ html.touring, html.touring body { overflow: hidden; }
 .past .tt { margin-bottom: 6px; }
 .past-list .hg-item-row, .past-list > .hg-item { border-bottom: 1px solid var(--divider); }
 .past-list .state-note { margin-top: 18px; }
+
+/* ---------- Post action icons (social/PostIcons.jsx): golf-ball heart and bubble, tee plane, flag ---------- */
+.post-actions button { width: 46px; height: 46px; color: var(--pine); }
+.post-actions .like-btn.on, .post-actions .save-btn.on { color: var(--pine); }
+.post-icon path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.post-icon .body { stroke: none; }
+.post-icon .edge { stroke: currentColor; stroke-width: 1.7; }
+.post-icon .dimples { stroke-width: 1.05; opacity: 0.85; }
+.post-icon .lines { stroke-width: 1.6; }
+.post-icon .base { stroke-width: 2.6; }
+.post-icon.on .body { fill: var(--pine); } /* the app's pine green, like Home's panel */
+.post-icon.on .dimples { stroke: var(--citron); opacity: 1; }

@@ -1,4 +1,5 @@
 import { Icon } from '../ui.jsx';
+import { CommentIcon, LikeIcon, SaveIcon, SendIcon } from './PostIcons.jsx';
 import { useRef, useState } from 'react';
 import { likePost, unlikePost, deletePost, reportPost, blockUser, savePost, unsavePost } from '../../lib/social.js';
 import { countLabel, timeAgoLong } from '../../lib/socialFormat.js';
@@ -223,30 +224,16 @@ export default function PostCard({ post, meId, nav, onChanged, onDeleted }) {
           </div>
         )}
         <button className={`like-btn ${liked ? 'on' : ''}`} onClick={() => toggleLike()} aria-pressed={liked} aria-label={liked ? 'Unlike' : 'Like'}>
-          <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
-            <path
-              d="M12 20s-7-4.4-9.2-8.6C1.3 8.4 3 5 6.4 5c2 0 3.3 1.1 4.1 2.3h3C14.3 6.1 15.6 5 17.6 5 21 5 22.7 8.4 21.2 11.4 19 15.6 12 20 12 20z"
-              fill={liked ? 'currentColor' : 'none'}
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <LikeIcon on={liked} />
         </button>
         <button className="comment-btn" onClick={() => nav('post', { postId: post.id })} aria-label="Comments">
-          <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
-            <path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          </svg>
+          <CommentIcon />
         </button>
         <button className="share-btn" onClick={() => setSheet('share')} aria-label="Share">
-          <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
-            <path d="M21 3 3 10.5l7 2.5 2.5 7z M21 3 10 13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          </svg>
+          <SendIcon />
         </button>
         <button className={`save-btn ${saved ? 'on' : ''}`} onClick={toggleSave} aria-pressed={saved} aria-label={saved ? 'Unsave' : 'Save'}>
-          <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
-            <path d="M6 3h12v18l-6-5-6 5z" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          </svg>
+          <SaveIcon on={saved} />
         </button>
       </div>
       {toast && (

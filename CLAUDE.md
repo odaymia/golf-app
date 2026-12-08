@@ -1139,7 +1139,9 @@ search, sort, CSV.
   card): header (avatar, username, course tag, ⋯ which opens a bottom sheet:
   Delete / Report / Block / Cancel), full-width media (a "1/3" counter and
   dots in the action row for carousels; double-tap shows a heart burst),
-  action row (like, comment, share left; save right), then likes, caption
+  action row (like, comment, share left; save right; golf icons in
+  `PostIcons.jsx`: dimpled heart, golf-ball bubble, plane off a tee, flag;
+  liked/saved fill pine with citron dimples), then likes, caption
   with the bold username (captions over 110 characters fold with "more"),
   "View all N comments" and `timeAgoLong` ("3 hours ago" for the first
   24 hours, then "Yesterday", then the date posted). Profiles: avatar
