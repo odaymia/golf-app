@@ -341,6 +341,8 @@ supabase/signup.sql  Online sign-up: signup_info(), sign_up(), withdraw_signup()
 supabase/public_board.sql  public_board(code): the public leaderboard link (/live/)
 supabase/crews.sql    Clubs (friends' groups): crews, crew_members, messages.kind/data,
                     message_votes, create_crew(), add/remove members, vote_message()
+supabase/event_details.sql  event_details(code) for the club chat tournament card's
+                    Details; vote_message() also takes In / Out on that card
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
                     search_courses(); loaded but NOT used by the app
 ```
@@ -609,8 +611,16 @@ with Course accounts below (the old "clubs" table).
   it; past the spots, a wait list in the order people said yes;
   `planTally`), **Poll** (2-6 choices, optional pick-several; `pollTally`),
   **Tournament or league** (one you organize; sending turns its online
-  sign-up on, and everyone gets a **Play** button that calls `sign_up()`,
-  so the field fills itself; "✓ You're in · Open" after).
+  sign-up on, so the field fills itself). Its card (`EventCard`) is a pine
+  panel like Home's: date and course, players in / spots left, who said
+  In / Out, then **Details** (a sheet: format, handicaps, Stableford points,
+  flights, entry fee, pot and places paid, each round's day, course, tees,
+  round format and tee times, sign-up; `lib/eventDetails.js`, tested, from
+  `event_details()` in supabase/event_details.sql, falling back to
+  `signup_info()` before that's run) and **I'm in** (citron; calls
+  `sign_up()`, "✓ I'm in · Open" after) / **I'm out** (gives a spot back
+  with `withdraw_signup()` after asking). In / Out are saved as the
+  message's votes like a round plan's (`vote_message` takes 'event').
 - Anyone in a club adds people (100 max); the owner renames, sets the
   picture, removes people and deletes it; anyone can leave. When the owner
   leaves, the longest-serving member takes over; the last one out deletes

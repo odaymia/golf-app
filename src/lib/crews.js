@@ -111,7 +111,7 @@ export async function listCrewMessages(conversationId, limit = 150) {
   const rows = await call(
     supabase.from('messages').select('id, sender_id, body, kind, data, created_at').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(limit),
   );
-  const voteIds = rows.filter((r) => r.kind === 'poll' || r.kind === 'plan').map((r) => r.id);
+  const voteIds = rows.filter((r) => ['poll', 'plan', 'event'].includes(r.kind)).map((r) => r.id);
   const votes = voteIds.length ? await call(supabase.from('message_votes').select('message_id, user_id, choice, created_at').in('message_id', voteIds)) : [];
   return rows.reverse().map((r) => ({
     id: r.id,

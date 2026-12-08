@@ -28,7 +28,7 @@ export function AddSheet({ onPick, onClose }) {
     ['photo', 'Photo', 'From your phone'],
     ['plan', 'Round plan', 'A day, a course: who’s in?'],
     ['poll', 'Poll', 'Ask the group'],
-    ['event', 'Tournament or league', 'Everyone can tap Play to sign up'],
+    ['event', 'Tournament or league', 'Everyone can tap I’m in to sign up'],
   ];
   return (
     <Sheet title="Send to the club" onClose={onClose}>
@@ -138,7 +138,7 @@ export function PlanSheet({ onSend, onClose }) {
 }
 
 // Pick one of the leagues/tournaments I run. Sending it turns its online
-// sign-up on, so Play works for everyone in the club.
+// sign-up on, so I’m in works for everyone in the club.
 export function EventSheet({ meId, onSend, onClose }) {
   const [list, setList] = useState(null);
   const [busy, setBusy] = useState(null);
@@ -165,7 +165,7 @@ export function EventSheet({ meId, onSend, onClose }) {
   }
   return (
     <Sheet title="Send a tournament or league" onClose={onClose}>
-      <p className="muted small">Everyone in the club gets a Play button. Tapping it signs them up, so the field fills itself. Online sign-up turns on if it was off.</p>
+      <p className="muted small">Everyone in the club sees the details and an I’m in button. Tapping it signs them up, so the field fills itself. Online sign-up turns on if it was off.</p>
       {list === null && <p className="muted">Loading…</p>}
       {list?.length === 0 && !error && <p className="muted">You aren’t running a tournament or league yet. Make one from Golf → Your competitions, then send it here.</p>}
       <ul className="crew-add">

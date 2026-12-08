@@ -6,7 +6,7 @@
 //   photo  data { path, width, height }, body = caption or "Photo"
 //   poll   data { question, options: [text], multi }
 //   plan   data { date: '2026-12-12', time: '08:10', course, spots, note }  (a round: who's in)
-//   event  data { leagueId, code, name, kind: 'tournament' | 'league', date, course }  (Play = sign up)
+//   event  data { leagueId, code, name, kind: 'tournament' | 'league', date, course }  (I’m in = sign up; I’m in / I’m out saved like a plan's)
 import { shortDate } from './display.js';
 
 export const MAX_POLL_OPTIONS = 6;
@@ -27,7 +27,7 @@ export function messageBody(kind, data, text = '') {
   if (kind === 'photo') return clean(text, 300) || 'Photo';
   if (kind === 'poll') return `Poll: ${data.question}`;
   if (kind === 'plan') return `Round: ${[planWhen(data), data.course].filter(Boolean).join(' at ')}`;
-  if (kind === 'event') return `${data.kind === 'tournament' ? 'Tournament' : 'League'}: ${data.name}. Tap Play to sign up.`;
+  if (kind === 'event') return `${data.kind === 'tournament' ? 'Tournament' : 'League'}: ${data.name}. Tap I’m in to sign up.`;
   return clean(text, 2000);
 }
 

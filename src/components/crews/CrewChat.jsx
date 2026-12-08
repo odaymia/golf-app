@@ -187,7 +187,7 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
                 )}
                 {m.kind === 'poll' && <PollCard m={m} {...shared} />}
                 {m.kind === 'plan' && <PlanCard m={m} {...shared} />}
-                {m.kind === 'event' && <EventCard m={m} profile={profile} onOpenLeague={onOpenLeague} />}
+                {m.kind === 'event' && <EventCard m={m} {...shared} profile={profile} onOpenLeague={onOpenLeague} />}
                 {!card && m.kind !== 'photo' && <p className="bubble"><LinkedText text={m.body} /></p>}
               </div>
               {mine && picked === m.id && (

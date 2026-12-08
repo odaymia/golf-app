@@ -925,6 +925,37 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .crew-answer { display: flex; gap: 8px; margin-top: 10px; }
 .crew-answer .btn { flex: 1; min-height: 44px; padding: 8px 10px; font-size: 15px; white-space: nowrap; }
 .crew-play { width: 100%; margin-top: 10px; min-height: 46px; font-size: 16px; }
+
+/* Tournament / league card: a pine panel like Home's, citron I'm in. */
+.crew-card.crew-event { background: var(--pine); border-color: var(--pine); color: #fff; padding: 14px 14px 12px; }
+.crew-event .crew-card-kind { color: var(--citron); }
+.crew-event h3 { margin: 4px 0 4px; font-family: var(--display); font-size: 21px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+.crew-event-when { margin: 0; font-size: 14.5px; font-weight: 600; color: rgb(255 255 255 / 85%); }
+.crew-event-count { margin: 8px 0 0; font-size: 14px; color: rgb(255 255 255 / 85%); }
+.crew-event .crew-who { color: rgb(255 255 255 / 72%); }
+.crew-event .crew-card-foot { color: rgb(255 255 255 / 75%); }
+.crew-event .crew-err { color: #ffc9c2; }
+.crew-event button { font: inherit; font-weight: 800; border-radius: 12px; min-height: 46px; padding: 8px 10px; white-space: nowrap; }
+.crew-event-details { width: 100%; margin-top: 12px; border: 1px solid rgb(255 255 255 / 45%); background: transparent; color: #fff; font-size: 15.5px; }
+.crew-event-details:active { background: rgb(255 255 255 / 10%); }
+.crew-event-answer { display: flex; gap: 8px; margin-top: 8px; }
+.crew-event-answer button { flex: 1; font-size: 15.5px; }
+.crew-event-in { border: none; background: var(--citron); color: var(--pine); }
+.crew-card > .crew-event-in { width: 100%; margin-top: 8px; }
+.crew-event-in:active:not(:disabled) { background: #cfe789; }
+.crew-event-out { border: 1px solid rgb(255 255 255 / 45%); background: transparent; color: #fff; }
+.crew-event-out.on { background: #fff; border-color: #fff; color: var(--pine); }
+.crew-event button:disabled { opacity: 0.55; }
+
+/* Details sheet */
+.event-details .crew-sheet-head { align-items: flex-start; gap: 12px; }
+.event-details .crew-sheet-head h2 { font-size: 22px; }
+.ed-section { padding: 12px 0 4px; border-top: 1px solid var(--divider); }
+.ed-section h3 { margin: 0 0 6px; font-family: var(--display); font-size: 17px; font-weight: 800; }
+.ed-section dl { margin: 0; }
+.ed-section dl div { display: grid; grid-template-columns: 96px 1fr; gap: 10px; padding: 6px 0; }
+.ed-section dt { font-size: 14px; color: var(--secondary); }
+.ed-section dd { margin: 0; font-size: 15px; font-weight: 600; color: var(--pine); overflow-wrap: anywhere; }
 .crew-compose { align-items: center; }
 .crew-plus { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--divider); background: var(--surface); color: var(--pine); display: grid; place-items: center; }
 

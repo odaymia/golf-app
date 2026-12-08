@@ -251,7 +251,7 @@ begin
   if msg.id is null or not is_conversation_member(msg.conversation_id) then
     raise exception 'You’re not in this chat.' using errcode = 'P0001';
   end if;
-  if msg.kind = 'plan' then
+  if msg.kind in ('plan', 'event') then -- event: In / Out on a tournament card (event_details.sql)
     if n > 1 or (n = 1 and p_choices[1] not in ('in', 'out')) then raise exception 'Say in or out.' using errcode = 'P0001'; end if;
   elsif msg.kind = 'poll' then
     if n > 1 and coalesce((msg.data ->> 'multi')::boolean, false) is not true then

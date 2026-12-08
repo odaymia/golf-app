@@ -232,6 +232,18 @@ export async function signupInfo(code) {
   }
 }
 
+// signupInfo plus the format, payouts and each round's course and tee
+// times, for the Details sheet on a club chat's tournament card
+// (supabase/event_details.sql). Before that SQL is run: signupInfo.
+export async function eventInfo(code) {
+  try {
+    return await call(supabase.rpc('event_details', { p_code: code }));
+  } catch (e) {
+    if (/event_details/.test(e.message)) return signupInfo(code);
+    throw e;
+  }
+}
+
 // Take a spot in the field. Returns the league id.
 export function signUp(code, profile) {
   return call(

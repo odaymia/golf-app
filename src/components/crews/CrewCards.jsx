@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { voteMessage } from '../../lib/crews.js';
 import { namesText, planTally, planWhen, pollChoose, pollTally } from '../../lib/crewChat.js';
-import { signupInfo, signUp } from '../../lib/leagueApi.js';
+import { eventInfo, signUp, withdrawSignup } from '../../lib/leagueApi.js';
+import { eventDetails } from '../../lib/eventDetails.js';
 import { SIGNUP_CLOSED, signupCount, signupState } from '../../lib/signup.js';
 import { shortDate } from '../../lib/display.js';
 
@@ -101,55 +103,138 @@ export function PlanCard({ m, meId, nameOf, onChanged }) {
   );
 }
 
-// A tournament or league sent to the club: Play takes a spot (online sign-up).
-export function EventCard({ m, profile, onOpenLeague, fetchInfo = signupInfo }) {
+// A tournament or league sent to the club, on a pine panel like Home's:
+// Details (format, rounds, courses, tee times, entry fee, payouts), then
+// I'm in (takes a spot: online sign-up) or I'm out. Answers are saved on the
+// message like a round plan's, so everyone sees who's in and out.
+// initial: info to show before the first load (tests).
+export function EventCard({ m, meId, nameOf, onChanged, profile, onOpenLeague, fetchInfo = eventInfo, initial }) {
   const d = m.data;
-  const [info, setInfo] = useState(undefined);
+  const [info, setInfo] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [details, setDetails] = useState(false);
+  const [loads, setLoads] = useState(0);
   useEffect(() => {
     fetchInfo(d.code).then(setInfo, () => setInfo(null));
-  }, [d.code, fetchInfo]);
+  }, [d.code, fetchInfo, loads]);
 
-  async function play() {
+  const state = info ? signupState(info.settings?.signup, info.players) : null;
+  const playing = info?.me === 'player';
+  const organizer = info?.me === 'organizer';
+  const t = planTally({}, m.votes ?? [], meId);
+  const answer = playing ? 'in' : t.mine === 'out' ? 'out' : null;
+  const first = info?.rounds?.[0] ? { date: info.rounds[0].date, course: info.rounds[0].course?.name } : info?.firstRound;
+
+  // Saving the answer on the message is only for showing who's in; the spot
+  // itself is what counts, so a failed vote doesn't undo it.
+  const vote = (choice) => voteMessage(m.id, choice ? [choice] : []).catch(() => {});
+
+  async function run(job) {
     setBusy(true);
     setError('');
     try {
-      onOpenLeague(await signUp(d.code, profile));
+      await job();
+      setLoads((n) => n + 1);
+      await onChanged?.();
     } catch (e) {
       setError(e.message);
+    } finally {
       setBusy(false);
     }
   }
+  const sayIn = () =>
+    run(async () => {
+      if (!playing) await signUp(d.code, profile);
+      await vote('in');
+    });
+  const sayOut = () =>
+    run(async () => {
+      if (playing) {
+        if (!confirm(`Give your spot in ${info.name} back?`)) return;
+        await withdrawSignup(info.leagueId);
+      }
+      await vote(t.mine === 'out' ? null : 'out');
+    });
 
-  const state = info ? signupState(info.settings?.signup, info.players) : null;
-  const inIt = info?.me === 'player' || info?.me === 'organizer';
-  const first = info?.firstRound;
   return (
     <div className="crew-card crew-event">
       <p className="crew-card-kind">{d.kind === 'tournament' ? 'Tournament' : 'League'}</p>
       <h3>{info?.name ?? d.name}</h3>
-      {(first || d.date) && (
-        <p className="crew-plan-course">
+      {(first?.date || d.date) && (
+        <p className="crew-event-when">
           {shortDate(first?.date ?? d.date)}
           {(first?.course ?? d.course) ? ` · ${first?.course ?? d.course}` : ''}
         </p>
       )}
-      {info && <p className="crew-plan-count">{signupCount(info.players, state.spotsLeft)}</p>}
+      {info && <p className="crew-event-count">{signupCount(info.players, state.spotsLeft)}</p>}
+      {t.in.length > 0 && <p className="crew-who">In: {namesText(t.in, nameOf, meId)}</p>}
+      {t.out.length > 0 && <p className="crew-who">Out: {namesText(t.out, nameOf, meId)}</p>}
       {info === null && <p className="crew-card-foot">This one has been deleted.</p>}
-      {info &&
-        (inIt ? (
-          <button className="btn btn-ghost outline crew-play" onClick={() => onOpenLeague(info.leagueId)}>
-            {info.me === 'organizer' ? 'Open it' : '✓ You’re in · Open'}
+      {info && (
+        <>
+          <button className="crew-event-details" onClick={() => setDetails(true)}>
+            Details
           </button>
-        ) : state.open ? (
-          <button className="btn btn-primary crew-play" onClick={play} disabled={busy}>
-            {busy ? 'Signing you up…' : 'Play'}
-          </button>
-        ) : (
-          <p className="crew-card-foot">{SIGNUP_CLOSED[state.reason]}</p>
-        ))}
+          {organizer ? (
+            <button className="crew-event-in on" onClick={() => onOpenLeague(info.leagueId)}>
+              Open it
+            </button>
+          ) : (
+            <div className="crew-event-answer">
+              <button
+                className={`crew-event-in ${answer === 'in' ? 'on' : ''}`}
+                onClick={() => (playing ? onOpenLeague(info.leagueId) : sayIn())}
+                disabled={busy || (!playing && !state.open)}
+                aria-pressed={answer === 'in'}
+              >
+                {busy && !playing ? 'Signing you up…' : playing ? '✓ I’m in · Open' : 'I’m in'}
+              </button>
+              <button className={`crew-event-out ${answer === 'out' ? 'on' : ''}`} onClick={sayOut} disabled={busy} aria-pressed={answer === 'out'}>
+                {answer === 'out' ? '✓ I’m out' : 'I’m out'}
+              </button>
+            </div>
+          )}
+          {!playing && !organizer && !state.open && <p className="crew-card-foot">{SIGNUP_CLOSED[state.reason]}</p>}
+        </>
+      )}
       {error && <p className="crew-err">{error}</p>}
+      {details && info && <EventDetailsSheet info={info} onClose={() => setDetails(false)} />}
     </div>
+  );
+}
+
+// Everything about it, in one sheet (lib/eventDetails.js).
+function EventDetailsSheet({ info, onClose }) {
+  const d = eventDetails(info);
+  // Drawn on the page, not inside the green card, so it keeps the sheet's own look.
+  return createPortal(
+    <div className="sheet-backdrop" onClick={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <div className="sheet crew-sheet event-details" role="dialog" aria-modal="true" aria-label={`${d.title} details`} onClick={(e) => e.stopPropagation()}>
+        <div className="crew-sheet-head">
+          <div>
+            <p className="crew-card-kind">{d.kind}</p>
+            <h2>{d.title}</h2>
+          </div>
+          <button className="btn btn-ghost" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        {d.sections.map((sec) => (
+          <section key={sec.title} className="ed-section">
+            <h3>{sec.title}</h3>
+            <dl>
+              {sec.rows.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+    </div>,
+    document.body,
   );
 }

@@ -11,7 +11,7 @@ describe('club chat', () => {
     expect(messageBody('photo', {}, '')).toBe('Photo');
     expect(messageBody('poll', { question: 'Where Saturday?' })).toBe('Poll: Where Saturday?');
     expect(messageBody('plan', { date: '2026-12-12', time: '08:10', course: 'Steele Canyon' })).toMatch(/^Round: .*Dec 12 · 8:10 AM at Steele Canyon$/);
-    expect(messageBody('event', { kind: 'tournament', name: 'Member-Guest' })).toBe('Tournament: Member-Guest. Tap Play to sign up.');
+    expect(messageBody('event', { kind: 'tournament', name: 'Member-Guest' })).toBe('Tournament: Member-Guest. Tap I’m in to sign up.');
   });
 
   it('polls: checks, tally, choosing', () => {

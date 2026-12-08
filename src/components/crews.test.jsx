@@ -68,4 +68,26 @@ describe('clubs', () => {
     expect(html).toMatch(/Club Champs/);
     expect(html).toMatch(/Sycuan/);
   });
+
+  it('tournament card: Details, I’m in and I’m out, with who said what', () => {
+    const m = { id: 'e', kind: 'event', data: { leagueId: 'L', code: 'ABC', name: 'Club Champs', kind: 'tournament' }, votes: [
+      { userId: 'u2', choice: 'in', at: '1' },
+      { userId: 'u3', choice: 'out', at: '2' },
+    ] };
+    const info = { leagueId: 'L', name: 'Club Champs', players: 3, me: null, settings: { kind: 'tournament', signup: { on: true, limit: 12 } }, rounds: [{ date: '2099-06-06', course: { name: 'Sycuan' } }] };
+    const names = { u2: 'Mike', u3: 'Dave' };
+    const html = text(<EventCard m={m} meId="me" nameOf={(id) => names[id]} profile={{ name: 'Me' }} onOpenLeague={() => {}} fetchInfo={() => new Promise(() => {})} initial={info} />);
+    expect(html).toMatch(/Sycuan/);
+    expect(html).toMatch(/3 players in · 9 spots left/);
+    expect(html).toMatch(/In: Mike/);
+    expect(html).toMatch(/Out: Dave/);
+    expect(html).toMatch(/Details.*I’m in.*I’m out/);
+  });
+  it('tournament card once I’m in: open it from the card', () => {
+    const m = { id: 'e', kind: 'event', data: { code: 'ABC', name: 'X', kind: 'league' }, votes: [] };
+    const info = { leagueId: 'L', name: 'X', players: 1, me: 'player', settings: { kind: 'league', signup: { on: false } } };
+    const html = text(<EventCard m={m} meId="me" nameOf={() => ''} profile={{}} onOpenLeague={() => {}} fetchInfo={() => new Promise(() => {})} initial={info} />);
+    expect(html).toMatch(/✓ I’m in · Open/);
+    expect(html).not.toMatch(/isn’t open/);
+  });
 });
