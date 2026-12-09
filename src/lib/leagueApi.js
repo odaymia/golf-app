@@ -251,6 +251,36 @@ export function signUp(code, profile) {
   );
 }
 
+// Team formats: sign up with my teammates (their account ids) and, when the
+// organizer lets teams name themselves, our team name. Returns the league id.
+export async function signUpTeam(code, profile, partnerIds, teamName) {
+  try {
+    return await call(
+      supabase.rpc('sign_up_team', {
+        p_code: code,
+        p_member_name: profile.name,
+        p_index: profile.index,
+        p_ghin: profile.ghinNumber || null,
+        p_partners: partnerIds,
+        p_team: teamName?.trim() || null,
+      }),
+    );
+  } catch (e) {
+    if (/sign_up_team/.test(e.message)) throw new Error('Team sign-up isn’t set up yet. Ask the organizer to add your team.');
+    throw e;
+  }
+}
+
+// Rename my team (when teams name themselves). Returns the saved name.
+export async function renameMyTeam(leagueId, name) {
+  try {
+    return await call(supabase.rpc('rename_my_team', { p_league: leagueId, p_name: name }));
+  } catch (e) {
+    if (/rename_my_team/.test(e.message)) throw new Error('Renaming teams isn’t set up yet. Ask the organizer.');
+    throw e;
+  }
+}
+
 // Give the spot back (before you have scores).
 export function withdrawSignup(leagueId) {
   return call(supabase.rpc('withdraw_signup', { p_league: leagueId }));

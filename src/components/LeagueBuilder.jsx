@@ -15,7 +15,7 @@ import {
   UNITS,
 } from '../lib/league/format.js';
 import { NumberField, OptionCards, Seg, Stepper, Toggle } from './controls.jsx';
-import { HandicapFields, SidesFields, TeamScoreField } from './formatFields.jsx';
+import { HandicapFields, SidesFields, TeamNamesField, TeamScoreField } from './formatFields.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import StablefordScoring from './StablefordScoring.jsx';
 import { PayoutsEditor } from './Payouts.jsx';
@@ -128,6 +128,7 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
           <StablefordScoring value={s.stableford} net={s.net} onChange={(stableford) => set({ stableford })} />
         )}
         {s.unit === 'teams' && s.scoring !== 'match' && <TeamScoreField s={s} set={set} />}
+        {s.unit === 'teams' && <TeamNamesField s={s} set={set} />}
         {s.scoring === 'match' && s.unit !== 'individual' && (
           <p className="hint">
             {s.unit === 'ryder'

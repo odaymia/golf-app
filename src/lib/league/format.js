@@ -75,13 +75,21 @@ export function ballsCounted(teamScore, teamSize) {
   return Math.min(n, teamSize);
 }
 
+// Scramble (one team ball) fits teams of 2 or 4.
+export const scrambleSizes = [2, 4];
+
 export const teamScoreOptions = (teamSize) => [
   ['bestBall', 'Best 1'],
   ...[2, 3, 4].filter((n) => n < teamSize).map((n) => [`best${n}`, `Best ${n}`]),
   ['aggregate', `All ${teamSize}`],
+  ...(scrambleSizes.includes(teamSize) ? [['scramble', 'Scramble']] : []),
 ];
 
 export function teamScoreHelp(teamScore, teamSize) {
+  if (teamScore === 'scramble')
+    return teamSize === 4
+      ? 'One ball per team: everyone hits, the team picks the best shot. One score per hole. Team handicap 25% + 20% + 15% + 10% of the players’ handicaps, lowest first.'
+      : 'One ball per team: both hit, the team picks the best shot. One score per hole. Team handicap 35% of the lower handicap + 15% of the higher.';
   const n = ballsCounted(teamScore, teamSize);
   if (n === teamSize) return 'Everyone’s score on the team is added up on each hole.';
   return n === 1 ? 'The best score on the team counts on each hole.' : `The team’s best ${n} scores on each hole are added up.`;
@@ -126,7 +134,8 @@ export function defaultLeagueSettings() {
     sideColors: DEFAULT_SIDE_COLORS, // Ryder Cup: one per side (teamColors.js)
     scoring: 'stroke',
     net: true,
-    teamScore: 'bestBall', // bestBall | best2 | best3 | best4 | aggregate (ballsCounted)
+    teamScore: 'bestBall', // bestBall | best2 | best3 | best4 | aggregate (ballsCounted) | scramble (one team ball)
+    teamNames: true, // team formats: teams pick their own name at sign-up (false = the organizer names them)
     season: 'points',
     fieldSize: 8, // players in the league; sets how many places earn points
     pointsPreset: 'fedex',
@@ -163,9 +172,11 @@ export function normalizeSettings(s) {
     out.season = seasonOptions(out.unit, out.scoring, kind)[0];
   out.rounds = Math.max(1, Math.min(10, Math.round(out.rounds ?? 1)));
   out.handicap.mode = 'index'; // old 'league' handicaps are gone (leagueHandicap.js)
-  if (!/^(aggregate|best[2-4])$/.test(out.teamScore)) out.teamScore = 'bestBall';
+  if (!/^(aggregate|best[2-4]|scramble)$/.test(out.teamScore)) out.teamScore = 'bestBall';
   if (out.unit !== 'teams') out.teamSize = 2;
   if (!teamSizes(kind).includes(out.teamSize)) out.teamSize = 2;
+  if (out.teamScore === 'scramble' && !scrambleSizes.includes(out.teamSize)) out.teamScore = 'bestBall';
+  out.teamNames = out.teamNames !== false;
   // Keep one points row per finishing place.
   const places = placesFor(out);
   const table = out.pointsTable ?? [];
@@ -180,13 +191,22 @@ export function shortFormat(s) {
   if (s.unit === 'ryder') return `${s.sides[0]} vs ${s.sides[1]} · ${s.net ? 'net' : 'gross'} match play`;
   const how = `${s.net ? 'Net' : 'Gross'} ${s.scoring === 'stableford' ? 'Stableford' : SCORING[s.scoring].label.toLowerCase()}`;
   const counted = ballsCounted(s.teamScore, s.teamSize);
-  const teams = s.unit === 'teams' ? `${s.teamSize}-player teams${s.scoring !== 'match' && counted > 1 && counted < s.teamSize ? `, best ${counted} count` : ''}` : null;
+  const teams =
+    s.unit !== 'teams'
+      ? null
+      : s.scoring !== 'match' && s.teamScore === 'scramble'
+        ? `${s.teamSize}-player scramble`
+        : `${s.teamSize}-player teams${s.scoring !== 'match' && counted > 1 && counted < s.teamSize ? `, best ${counted} count` : ''}`;
   return [how, teams, s.kind === 'tournament' ? null : s.season === 'points' ? 'Season points' : SEASONS[s.season].label].filter(Boolean).join(' · ');
 }
 
 export function describeLeague(s) {
   const who =
-    s.unit === 'ryder' ? `Ryder Cup: ${s.sides[0]} vs ${s.sides[1]}` : s.unit === 'teams' ? `${s.teamSize}-player teams` : 'Single players';
+    s.unit === 'ryder'
+      ? `Ryder Cup: ${s.sides[0]} vs ${s.sides[1]}`
+      : s.unit === 'teams'
+        ? `${s.teamSize}-player ${s.scoring !== 'match' && s.teamScore === 'scramble' ? 'scramble teams' : 'teams'}`
+        : 'Single players';
   const how = `${s.net ? 'Net' : 'Gross'} ${SCORING[s.scoring].label.toLowerCase()}`;
   if (s.kind === 'tournament') {
     const rounds = s.rounds > 1 ? `${s.rounds} rounds` : 'One day';

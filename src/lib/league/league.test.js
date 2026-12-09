@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { PARS, HCPS } from '../games/test-helpers.js';
-import { stablefordPoints, naturalBonus, holeStableford, rank, awardPoints, computeEvent } from './event.js';
+import { stablefordPoints, naturalBonus, holeStableford, rank, awardPoints, computeEvent, teamHandicap } from './event.js';
 import { standings, computeLeague, roundRobinWeek } from './season.js';
 import { indexesByEvent, playingHandicap } from './leagueHandicap.js';
 import {
@@ -244,8 +244,8 @@ describe('team events', () => {
   });
 
   it('team score choices fit the team size', () => {
-    expect(teamScoreOptions(2).map((x) => x[1])).toEqual(['Best 1', 'All 2']);
-    expect(teamScoreOptions(4).map((x) => x[1])).toEqual(['Best 1', 'Best 2', 'Best 3', 'All 4']);
+    expect(teamScoreOptions(2).map((x) => x[1])).toEqual(['Best 1', 'All 2', 'Scramble']);
+    expect(teamScoreOptions(4).map((x) => x[1])).toEqual(['Best 1', 'Best 2', 'Best 3', 'All 4', 'Scramble']);
     expect(teamScoreOptions(8).map((x) => x[1])).toEqual(['Best 1', 'Best 2', 'Best 3', 'Best 4', 'All 8']);
     expect(ballsCounted('best3', 2)).toBe(2);
     expect(leagueSettings({ teamScore: 'best2' }).teamScore).toBe('best2');
@@ -516,5 +516,50 @@ describe('round robin', () => {
 
   it('odd numbers get a bye', () => {
     expect(roundRobinWeek(['a', 'b', 'c'], 0)).toHaveLength(1);
+  });
+});
+
+describe('scramble teams (one team ball, stroke play / Stableford)', () => {
+  const field = [mem('a', { index: 10, team: 'Eagles' }), mem('b', { index: 20, team: 'Eagles' }), mem('c', { index: 0, team: 'Hawks' }), mem('d', { index: 4, team: 'Hawks' })];
+  const run = (patch, scores) => computeEvent({ settings: settings({ kind: 'tournament', unit: 'teams', teamScore: 'scramble', ...patch }), event: { course }, members: field, scores });
+
+  it('one score a hole off the team handicap (35% low + 15% high)', () => {
+    // Eagles: 35% of 10 + 15% of 20 = 6.5 -> 7. Hawks: 15% of 4 = 0.6 -> 1.
+    // Eagles' score is only on a's card; Hawks' on both.
+    const r = run({}, { a: card(), c: card({ 1: 3 }), d: card({ 1: 3 }) });
+    expect(r.players.a.playing).toBe(7);
+    expect(r.players.b.playing).toBe(7);
+    expect(r.players.d.playing).toBe(1);
+    expect(r.board.map((e) => [e.key, e.value, e.toPar, e.thru])).toEqual([
+      ['Eagles', 65, -7, 18],
+      ['Hawks', 70, -2, 18],
+    ]);
+    expect(r.board[0].teamBall).toBe(true);
+    // Gross: no strokes.
+    expect(run({ net: false }, { a: card(), c: card({ 1: 3 }), d: card({ 1: 3 }) }).board.map((e) => [e.key, e.toPar])).toEqual([
+      ['Hawks', -1],
+      ['Eagles', 0],
+    ]);
+  });
+
+  it('counts a hole once anyone on the team has it, and Stableford uses the team strokes', () => {
+    const r = run({ scoring: 'stableford', net: false }, { a: card({}, 9), b: card({ 10: 3 }).map((g, i) => (i === 9 ? 3 : null)) });
+    const eagles = r.board.find((e) => e.key === 'Eagles');
+    expect(eagles.thru).toBe(10);
+    expect(eagles.value).toBe(9 * 2 + 3);
+  });
+
+  it('a team of 4: 25/20/15/10 of the handicaps, lowest first', () => {
+    expect(teamHandicap('scramble', [20, 4, 12, 8])).toBe(6); // 1 + 1.6 + 1.8 + 2 = 6.4
+    expect(teamHandicap('scramble', [10, 20])).toBe(7);
+  });
+
+  it('settings: offered for teams of 2 and 4 only', () => {
+    expect(teamScoreOptions(2).map((o) => o[0])).toContain('scramble');
+    expect(teamScoreOptions(4).map((o) => o[0])).toContain('scramble');
+    expect(teamScoreOptions(8).map((o) => o[0])).not.toContain('scramble');
+    expect(settings({ unit: 'teams', teamSize: 4, teamScore: 'scramble' }).teamScore).toBe('scramble');
+    expect(settings({ kind: 'tournament', unit: 'teams', teamSize: 8, teamScore: 'scramble' }).teamScore).toBe('bestBall');
+    expect(shortFormat(settings({ kind: 'tournament', unit: 'teams', teamScore: 'scramble' }))).toBe('Net stroke play · 2-player scramble');
   });
 });

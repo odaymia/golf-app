@@ -865,6 +865,11 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .signup-facts span { color: var(--secondary); }
 .signup-facts strong { text-align: right; }
 .signup-screen .act { margin-top: 12px; width: 100%; }
+.signup-h { font-family: var(--display); font-size: 20px; margin: 4px 0 4px; }
+.signup-team-name { display: flex; flex-direction: column; gap: 6px; margin: 16px 0 4px; }
+.signup-team-name label { font-weight: 700; font-size: 14px; }
+.signup-team-name input { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--divider); border-radius: 10px; font: inherit; font-size: 16px; background: var(--surface, #fff); color: var(--pine); }
+.signup-team-name .btn-row { display: flex; justify-content: flex-end; gap: 16px; }
 
 /* ---- Clubs (private groups of friends with a group chat; components/crews) ---- */
 .crew-badge { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: var(--pine); color: var(--citron); font-weight: 800; letter-spacing: 0.02em; object-fit: cover; }

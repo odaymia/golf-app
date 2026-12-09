@@ -143,8 +143,12 @@ export function EventCard({ m, meId, nameOf, onChanged, profile, onOpenLeague, f
       setBusy(false);
     }
   }
+  // Team events sign up the whole team: open the sign-up screen to pick teammates.
+  const teamEvent = info?.settings?.unit === 'teams';
   const sayIn = () =>
-    run(async () => {
+    !playing && teamEvent
+      ? window.dispatchEvent(new CustomEvent('scribble:open-signup', { detail: d.code }))
+      : run(async () => {
       if (!playing) await signUp(d.code, profile);
       await vote('in');
     });

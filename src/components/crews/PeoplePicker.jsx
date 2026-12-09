@@ -4,7 +4,8 @@ import Avatar from '../social/Avatar.jsx';
 
 // Search Scribble golfers (friends first) and pick several.
 // picked: [{ id, name, avatarUrl }]; skip: ids already in the club.
-export default function PeoplePicker({ meId, picked, onChange, skip = [] }) {
+// max: at most this many (picking one more drops the earliest pick).
+export default function PeoplePicker({ meId, picked, onChange, skip = [], max = null }) {
   const [q, setQ] = useState('');
   const [found, setFound] = useState([]);
   useEffect(() => {
@@ -13,7 +14,10 @@ export default function PeoplePicker({ meId, picked, onChange, skip = [] }) {
   }, [q, meId]);
 
   const has = (id) => picked.some((p) => p.id === id);
-  const toggle = (g) => onChange(has(g.id) ? picked.filter((p) => p.id !== g.id) : [...picked, { id: g.id, name: g.name, avatarUrl: g.avatarUrl }]);
+  const toggle = (g) => {
+    const next = has(g.id) ? picked.filter((p) => p.id !== g.id) : [...picked, { id: g.id, name: g.name, avatarUrl: g.avatarUrl }];
+    onChange(max && next.length > max ? next.slice(-max) : next);
+  };
   const list = found.filter((g) => g.id !== meId);
   return (
     <div className="crew-pick">

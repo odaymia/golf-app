@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { clearHole, pendingScoreCount, saveScore, updateEvent } from '../lib/leagueApi.js';
-import { computeEvent, holeStableford, MATCH_FORMATS } from '../lib/league/event.js';
+import { computeEvent, holeStableford, isScramble, MATCH_FORMATS } from '../lib/league/event.js';
 import { canScore, groupOf } from '../lib/league/groups.js';
 import { roundField } from '../lib/league/foursomeGames.js';
 import { discrepancies, discrepancyHoles, isSplit, matchLabel, parseSplit } from '../lib/league/ryder.js';
@@ -360,7 +360,8 @@ export default function LeagueScore({ data, event, me, result, indexes, settings
   const holeFormat = isSplit(event.matchFormat)
     ? parseSplit(event.matchFormat, holes.length).find((x) => hole >= x.from && hole <= x.to)?.format
     : event.matchFormat;
-  const oneBall = !!MATCH_FORMATS[holeFormat]?.teamBall;
+  const scrambleTeams = isScramble(settings);
+  const oneBall = scrambleTeams || !!MATCH_FORMATS[holeFormat]?.teamBall;
   for (const p of people) {
     if (seen.has(p.id)) continue;
     const m = matchFor(p.id);
@@ -373,7 +374,7 @@ export default function LeagueScore({ data, event, me, result, indexes, settings
       ids,
       team: !!side,
       name: ids.map((id) => data.members.find((x) => x.id === id)?.name).join(' & '),
-      format: m?.teamBall ? MATCH_FORMATS[m.format].short : side ? MATCH_FORMATS[holeFormat]?.short ?? null : null,
+      format: m?.teamBall ? MATCH_FORMATS[m.format].short : side ? (scrambleTeams ? 'Scramble' : MATCH_FORMATS[holeFormat]?.short ?? null) : null,
     });
   }
   const rowScore = (row, i) => (wiped[`${row.ids[0]}:${i}`] ? null : cards[row.ids[0]][i] ?? scored[row.ids[0]]?.[i] ?? null);

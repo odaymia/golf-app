@@ -12,6 +12,10 @@ export function holeStableford(settings, gross, strokes, par) {
   return holePoints(settings.stableford ?? {}, settings.net ? gross - strokes : gross, gross, par);
 }
 
+// Stroke play / Stableford teams playing one team ball (a scramble).
+export const isScramble = (settings) =>
+  settings.unit === 'teams' && settings.scoring !== 'match' && settings.teamScore === 'scramble';
+
 // Team (or side) name for a member; individual leagues key by member id.
 export function entityKey(settings, members, ids) {
   if (settings.unit === 'individual') return ids.join('+');
@@ -59,10 +63,25 @@ export function computeEvent({ settings, event, members, scores, indexes }) {
   const blank = () => holes.map(() => null);
 
   // Handicaps and per-player totals.
+  // A scramble team plays one ball off one team handicap (teamHandicap), so
+  // every player on it gets the team's strokes.
+  const own = Object.fromEntries(
+    members.map((m) => [m.id, playingHandicap(indexes?.[m.id] ?? m.index ?? 0, event.course, settings.handicap)]),
+  );
+  const scramble = isScramble(settings);
+  const teamHcp = {};
+  if (scramble) {
+    const byTeam = {};
+    for (const m of members) if (m.team) (byTeam[m.team] ??= []).push(m.id);
+    for (const ids of Object.values(byTeam)) {
+      const t = teamHandicap('scramble', ids.map((id) => own[id]));
+      for (const id of ids) teamHcp[id] = t;
+    }
+  }
   const players = {};
   for (const m of members) {
     const gross = scores[m.id] ?? blank();
-    const playing = playingHandicap(indexes?.[m.id] ?? m.index ?? 0, event.course, settings.handicap);
+    const playing = teamHcp[m.id] ?? own[m.id];
     const strokes = holes.map((h) => strokesOnHole(playing, h.hcp, n));
     let thru = 0;
     let grossTotal = 0;
@@ -141,6 +160,24 @@ export function computeEvent({ settings, event, members, scores, indexes }) {
     }
     for (const [team, allIds] of teams) {
       const ids = allIds.filter((id) => players[id].thru > 0);
+      if (scramble && ids.length) {
+        // One team ball: the score is saved on every partner's card; a hole
+        // counts once anyone on the team has it.
+        let value = 0;
+        let parPlayed = 0;
+        let thru = 0;
+        for (let h = 0; h < n; h++) {
+          const id = ids.find((x) => players[x].gross[h] != null);
+          if (id == null) continue;
+          const g = players[id].gross[h];
+          const st = players[id].strokes[h];
+          thru++;
+          value += stableford ? holeStableford(settings, g, st, holes[h].par) : settings.net ? g - st : g;
+          parPlayed += holes[h].par;
+        }
+        entries.push({ key: team, name: team, ids, value, toPar: stableford ? null : value - parPlayed, thru, complete: thru === n, teamBall: true });
+        continue;
+      }
       if (ids.length === 0) continue;
       const counted = ballsCounted(settings.teamScore, ids.length);
       let value = 0;

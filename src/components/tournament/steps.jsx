@@ -9,7 +9,7 @@ import { tournamentPlan } from '../../lib/plans.js';
 import { shortDate } from '../../lib/display.js';
 import CoursePicker from '../CoursePicker.jsx';
 import { OptionCards, Seg, Stepper, Toggle } from '../controls.jsx';
-import { HandicapFields, SidesFields, TeamScoreField } from '../formatFields.jsx';
+import { HandicapFields, SidesFields, TeamNamesField, TeamScoreField } from '../formatFields.jsx';
 import { PayoutsEditor } from '../Payouts.jsx';
 import { Part } from '../setup/ReviewStep.jsx';
 import StablefordScoring from '../StablefordScoring.jsx';
@@ -190,6 +190,7 @@ export function TeamsStep({ d, s, set, setTop, goTo }) {
       {t.teamSize && (
         <>
           <TeamScoreField s={s} set={set} teamSize={t.teamSize} />
+          <TeamNamesField s={s} set={set} />
           <p className="hint">
             {s.fieldSize <= t.teamSize
               ? `${s.fieldSize} players is only one team. You need more players for teams of ${t.teamSize}.`

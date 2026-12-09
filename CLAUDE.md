@@ -746,7 +746,13 @@ search, sort, CSV.
 - `leagues.settings` (jsonb) holds the format; `normalizeSettings` fills
   defaults and drops invalid combos. `teamScore` (stroke/Stableford teams):
   bestBall / best2 / best3 / best4 (the best N scores on each hole count;
-  `ballsCounted` caps N at the team size) / aggregate (everyone). With best 2
+  `ballsCounted` caps N at the team size) / aggregate (everyone) /
+  scramble (teams of 2 or 4 only, `isScramble` in league/event.js: one team
+  ball, the score saved on every partner's card and counted once a hole,
+  off one team handicap from `teamHandicap('scramble', …)`: 2 players 35%
+  low + 15% high, 4 players 25/20/15/10% lowest first (USGA recommended);
+  every player on the team gets the team's strokes, so cards and boards
+  match; score entry shows one row per team). With best 2
   and up, finished rounds rank by score to par so a short team isn't favored.
   Units: individual / teams (2, 4 or 8) /
   ryder (two named sides). Scoring: stroke / stableford / match, net or
@@ -1092,6 +1098,19 @@ search, sort, CSV.
   `signup_info()` is for signed-in members only. A player can **Give my
   spot back** before they have scores (`withdraw_signup()`: out of groups,
   matches removed). `?join=` links are unchanged.
+  Team formats (`unit` 'teams') sign up the whole team (`sign_up_team()`,
+  same file): the one signing up picks their teammates (`PeoplePicker`
+  with `max`, team size - 1 Scribble members), the team needs that many
+  spots left, and each teammate is added with the team name, their index
+  only if they share it, and the usual Accept / Decline on Home (invites.sql
+  trigger). `settings.teamNames` (organizer switch "Teams pick their own
+  name", default on, in LeagueBuilder and New tournament → Teams): on =
+  an optional name at sign-up (unique in the league, case ignored) and
+  Change team name later on the sign-up screen (`rename_my_team()`); off =
+  the players' first names ("Mike & Dave", numbered if taken). A club
+  chat card's I'm in on a team event opens the sign-up screen
+  (`scribble:open-signup` event) instead of signing up alone. PGlite
+  checks for both during development (scratch scripts, not in the repo).
 - Builder: the Handicaps step only shows for net scoring (gross hides it
   and says why); saved handicap settings are kept either way.
 - A tournament is a league with `settings.kind = 'tournament'` (same tables,

@@ -36,9 +36,25 @@ export function TeamScoreField({ s, set, teamSize = s.teamSize }) {
   const value = ballsCounted(s.teamScore, teamSize) === teamSize ? 'aggregate' : s.teamScore;
   return (
     <>
-      <p className="hint">How many scores count each hole</p>
+      <p className="hint">Team score on each hole</p>
       <Seg value={value} options={teamScoreOptions(teamSize)} onChange={(teamScore) => set({ teamScore })} />
       <p className="hint">{teamScoreHelp(value, teamSize)}</p>
+    </>
+  );
+}
+
+// Team formats: may teams name themselves when they sign up (and rename
+// later), or does the organizer name them? Off = teams go by the players'
+// first names until the organizer renames them.
+export function TeamNamesField({ s, set }) {
+  return (
+    <>
+      <Toggle label="Teams pick their own name" checked={s.teamNames !== false} onChange={(on) => set({ teamNames: on })} />
+      <p className="hint">
+        {s.teamNames !== false
+          ? 'When a team signs up, they can type a team name and change it later.'
+          : 'Teams go by their players’ first names (“Mike & Dave”). You can rename them under Players.'}
+      </p>
     </>
   );
 }

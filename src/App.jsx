@@ -82,6 +82,12 @@ function Screens() {
   const [socialStart, setSocialStart] = useState({ name: 'feed', params: {} });
   const [joinError, setJoinError] = useState('');
   const [signupCode, setSignupCode] = useState(null); // opened a sign-up link
+  // A team event's I'm in (club chat card) opens the sign-up screen to pick teammates.
+  useEffect(() => {
+    const open = (e) => e.detail && setSignupCode(e.detail);
+    window.addEventListener('scribble:open-signup', open);
+    return () => window.removeEventListener('scribble:open-signup', open);
+  }, []);
   const [pastTab, setPastTab] = useState('rounds'); // Completed page: which tab
   const [fromPast, setFromPast] = useState(false); // opened from Completed: Back returns there
 
@@ -377,6 +383,7 @@ function Screens() {
       <SignUpScreen
         code={signupCode}
         profile={profile}
+        meId={userId}
         onClose={() => setSignupCode(null)}
         onOpen={(id) => {
           setSignupCode(null);

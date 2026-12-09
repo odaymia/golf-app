@@ -52,10 +52,19 @@ export function strokeTable(playing, holes) {
   return table;
 }
 
-// Team handicap for one-ball formats, from the players' playing handicaps:
-// scramble 35% of the lower + 15% of the higher; foursomes half the total.
+// Team handicap for one-ball formats, from the players' playing handicaps
+// (USGA recommended allowances, lowest handicap first):
+//   2-player scramble 35% + 15%; 3-player 30% + 20% + 10%;
+//   4-player 25% + 20% + 15% + 10%; foursomes half the total.
+export const SCRAMBLE_PERCENT = { 3: [30, 20, 10], 4: [25, 20, 15, 10] };
+
 export function teamHandicap(format, handicaps) {
-  const [lo, hi] = [...handicaps].sort((x, y) => x - y);
-  if (format === 'scramble') return Math.round(0.35 * lo + 0.15 * (hi ?? lo));
+  const sorted = [...handicaps].sort((x, y) => x - y);
+  const [lo, hi] = sorted;
+  if (format === 'scramble') {
+    if (sorted.length <= 2) return Math.round(0.35 * lo + 0.15 * (hi ?? lo));
+    const pct = SCRAMBLE_PERCENT[Math.min(4, sorted.length)];
+    return Math.round(pct.reduce((t, p, i) => t + p * sorted[i], 0) / 100);
+  }
   return Math.round(((lo ?? 0) + (hi ?? 0)) / 2);
 }
