@@ -226,6 +226,7 @@ src/
     instructor/     fees.js (platform fee split, integer cents, tested);
                     payments.js (PAYMENTS_LIVE=false; Stripe hooks in here)
     courseImport.js Pure: API course -> our course shape, with warnings
+    courseFixes.js  Corrected tees for courses whose open data is out of date
     storage.js      The only IndexedDB code (rounds + saved courses)
     casualSync.js   Pure: shared casual rounds: foursomes, entries, merge
                     (newest per key wins), setup for the server (tested)
@@ -1460,6 +1461,14 @@ slopes. Turning it back on would mean searching it in courseSearch.js.
   course. Now: Steele Canyon (Jamul, CA) Vineyard/Canyon, Canyon/Ranch,
   Ranch/Vineyard; Singing Hills Golf Resort at Sycuan (El Cajon, CA) Willow
   Glen and Oak Glen (GolfPass ratings, Nov 2026). Add more there.
+- Tee corrections (`lib/courseFixes.js`, tested): when a database course's
+  tee ratings are out of date, its men's tees go in `FIXES` under its
+  `oga-<id>` key (name, yards, rating, slope from the club's current
+  ratings; women's "(W)" tees kept). Applied in `courseFromApi` (API and
+  backup) and `listCourses` (copies saved on phones), so the course keeps
+  its key, ratings and photos. Rounds already made keep their snapshot:
+  the organizer re-picks the course (Change) and tees to use the new
+  numbers. Now: Maderas Golf Club (Poway, CA), Dec 2026.
 - Data gaps: a card numbered past 9
   is 18 holes; missing pars become 4 and, when most stroke indexes are known
   without repeats, missing holes get the unused ones; warnings name the holes.

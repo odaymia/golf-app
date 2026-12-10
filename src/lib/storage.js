@@ -1,6 +1,8 @@
 // The only module that touches IndexedDB. Rounds and saved courses live
 // on the device so the app works with no signal on the course.
 
+import { fixCourse } from './courseFixes.js';
+
 const DB_NAME = 'golf-app';
 const DB_VERSION = 1;
 
@@ -62,7 +64,8 @@ export function saveCourse(course) {
 }
 
 export async function listCourses() {
-  const all = (await run('courses', 'readonly', (s) => s.getAll())) ?? [];
+  // fixCourse: copies saved before a tee correction get the right tees.
+  const all = ((await run('courses', 'readonly', (s) => s.getAll())) ?? []).map(fixCourse);
   return all.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 

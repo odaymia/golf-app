@@ -3,6 +3,7 @@
 // with a safe default and reported as a plain-English warning; the player
 // can fix it in the holes editor before teeing off.
 import { DEFAULT_HCPS } from './roundSetup.js';
+import { fixCourse } from './courseFixes.js';
 
 export const ATTRIBUTION = '© OpenStreetMap contributors · contains data from OpenGolfAPI (opengolfapi.org) · ODbL 1.0';
 
@@ -110,14 +111,15 @@ export function courseFromApi(detail) {
 
   const place = [detail.city, detail.state].filter(Boolean).join(', ');
   return {
-    course: {
+    // fixCourse: corrected tees for courses whose open data is out of date.
+    course: fixCourse({
       id: courseIdFor(detail.id),
       name: detail.course_name || detail.club_name || 'Course',
       place,
       holes,
       tees,
       source: { provider: 'opengolfapi', id: detail.id, attribution: ATTRIBUTION },
-    },
+    }),
     warnings,
   };
 }
