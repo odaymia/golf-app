@@ -130,12 +130,15 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
-**1.0.4 (build 202612091528, uploaded Dec 9, 2026; not 202612091420, which never showed up), What's New:**
+**1.0.4 (build 202612092103, uploaded Dec 9, 2026 with league playoffs; pick this build, not 202612091528 or 202612091420), What's New:**
 
-Team tournaments got easier to run.
+Team tournaments and leagues got easier to run.
 
 • Sign up as a team: pick your teammate on the sign-up link and you're in together
 • Scramble tournaments: one score per team on each hole, with a team handicap
+• League playoffs: a match play bracket with byes for the top seeds, or cut rounds like 12, then 8, then the final 4
+• Payouts every round (separate ones for majors) and playoff payouts
+• Organizers can track who has paid their league fee
 • Organizers choose whether teams name themselves
 • A new tournament card in club chats: Details, I'm in and I'm out
 • Golf-style icons on feed posts
