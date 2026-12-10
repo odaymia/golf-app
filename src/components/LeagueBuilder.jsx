@@ -20,6 +20,8 @@ import ConfirmDialog from './ConfirmDialog.jsx';
 import StablefordScoring from './StablefordScoring.jsx';
 import { PayoutsEditor } from './Payouts.jsx';
 import { normalizePayouts } from '../lib/league/payouts.js';
+import { playoffsAllowed } from '../lib/league/playoffs.js';
+import PlayoffsFields from './PlayoffsFields.jsx';
 
 const numberOrNull = (text) => {
   const n = Number(String(text).trim());
@@ -152,6 +154,28 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
             entrants={s.fieldSize && s.season === 'points' ? s.fieldSize : 0}
             onChange={(payouts) => setS((prev) => ({ ...prev, payouts }))}
           />
+          {!isTournament && (
+            <>
+              <p className="hint">Every round can pay its own top places too. Set it once here; a round can still change its own under the round’s Manage.</p>
+              <PayoutsEditor
+                title={s.season === 'points' ? 'Payouts every regular round' : 'Payouts every round'}
+                cfg={s.roundPayouts.regular}
+                entrants={s.fieldSize}
+                onChange={(regular) => set({ roundPayouts: { ...s.roundPayouts, regular } })}
+              />
+              {s.season === 'points' && (
+                <>
+                  <PayoutsEditor
+                    title="Payouts for majors"
+                    cfg={s.roundPayouts.major}
+                    entrants={s.fieldSize}
+                    onChange={(major) => set({ roundPayouts: { ...s.roundPayouts, major } })}
+                  />
+                  {!s.roundPayouts.major.on && <p className="hint">Off: majors pay like regular rounds.</p>}
+                </>
+              )}
+            </>
+          )}
         </section>
       )}
 
@@ -212,10 +236,12 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
       </section>
       )}
 
+      {playoffsAllowed(s) && <PlayoffsFields s={s} set={set} number={step(4)} />}
+
       {/* Gross scoring doesn't use handicaps, so the step only shows for net. */}
       {s.net && (
         <section className="card">
-          <h2>{step(4)}. Handicaps</h2>
+          <h2>{step(4) + (playoffsAllowed(s) ? 1 : 0)}. Handicaps</h2>
           <HandicapFields s={s} set={set} />
         </section>
       )}

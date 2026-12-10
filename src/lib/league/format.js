@@ -2,6 +2,8 @@
 // Pure data + validation, no React.
 import { DEFAULT_SIDE_COLORS, normalizeSideColors } from './teamColors.js';
 import { defaultStablefordScoring, normalizeScoring } from '../games/stableford.js';
+import { normalizePlayoffs } from './playoffs.js';
+import { normalizePayouts } from './payouts.js';
 
 export const UNITS = {
   individual: { label: 'Single players', help: 'Everyone plays their own ball and is ranked on their own.' },
@@ -177,6 +179,11 @@ export function normalizeSettings(s) {
   if (!teamSizes(kind).includes(out.teamSize)) out.teamSize = 2;
   if (out.teamScore === 'scramble' && !scrambleSizes.includes(out.teamSize)) out.teamScore = 'bestBall';
   out.teamNames = out.teamNames !== false;
+  // Playoffs after the season (league/playoffs.js) and default payouts for
+  // every round by tier (league/payouts.js roundPayouts); leagues only.
+  out.playoffs = normalizePlayoffs(s.playoffs);
+  if (kind === 'tournament' || out.unit === 'ryder') out.playoffs.on = false;
+  out.roundPayouts = { regular: normalizePayouts(s.roundPayouts?.regular), major: normalizePayouts(s.roundPayouts?.major) };
   // Keep one points row per finishing place.
   const places = placesFor(out);
   const table = out.pointsTable ?? [];

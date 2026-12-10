@@ -48,7 +48,9 @@ export function casualCard(round, userId) {
 
 // Where I stand in a league / tournament round.
 // { position, positionText, score, scoreLabel, thru, hole, match } or null.
-export function myStanding({ settings, results, standings }, event, memberId) {
+export function myStanding({ settings: leagueWide, results, standings, eventSettings }, event, memberId) {
+  // Playoff rounds are scored their own way (league/playoffs.js).
+  const settings = eventSettings?.[event.id] ?? leagueWide;
   const result = results[event.id];
   const me = result?.players[memberId];
   if (!me) return null;
@@ -110,13 +112,14 @@ export function leagueCard(item, data) {
   const computed = { settings, ...computeLeague({ settings, members: data.members, events: data.events, scores: data.scores }) };
   const s = myStanding(computed, event, item.memberId);
   if (!s || !s.started) return base;
+  const scoring = (computed.eventSettings?.[event.id] ?? settings).scoring;
   return {
     ...base,
     started: true,
     finished: s.groupDone,
     stats: [
       s.groupDone ? { label: 'Thru', value: 'F' } : { label: 'Hole', value: String(s.hole), circled: true },
-      ...(settings.scoring === 'match'
+      ...(scoring === 'match'
         ? s.match
           ? [{ label: 'Match', value: s.match.text }]
           : []

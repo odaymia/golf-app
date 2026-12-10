@@ -12,7 +12,8 @@ deploy, own Supabase project.
 1. Foursome MVP: pick course, add players, pick games, hole-by-hole scoring,
    live settle-up ("Mike owes Dave $14"). **Built (Phase 1).**
 2. Leagues: season schedule, pairings, standings, points.
-   **Built:** league builder, invite codes, rounds, matches, standings.
+   **Built:** league builder, invite codes, rounds, matches, standings,
+   playoffs (bracket or cut rounds), league fee tracker, round payouts.
 3. Tournaments: flights, shotgun/tee times, big leaderboard, side pots, payouts.
    **Built:** tournaments (one-day or multi-round; stroke, Stableford, teams,
    Ryder Cup) with live leaderboards, flights, tee times and payouts.
@@ -248,6 +249,9 @@ src/
                     checks, Set up tabs, what can change later (tested)
       sideGames.js  Side games for a league/tournament round (skins, Stableford,
                     stroke across the field) via the casual money engine
+      playoffs.js   League playoffs: match play bracket with byes, or cut
+                    rounds (12 -> 8 -> 4), ties, places, round setup (tested)
+      fees.js       League fee tracker: due / paid / owed per player (tested)
       league.test.js, pro.test.js, pairings.test.js, sideGames.test.js
     leagueApi.js    The only league Supabase code; offline cache + score queue
     supabase.js     Supabase client (URL + publishable key; safe to ship)
@@ -338,6 +342,7 @@ supabase/money_tab.sql  Running tabs: tab_entries, add_to_tab(), tab_sources_add
 supabase/clubs.sql    Club accounts: clubs, club_staff, leagues.club_id, staff on every club
                     league (create_club, invite_club_staff, set_league_club, …)
 supabase/signup.sql  Online sign-up: signup_info(), sign_up(), withdraw_signup()
+supabase/league_fees.sql  league_fees: each player's season fee paid / not paid (commissioners only)
 supabase/public_board.sql  public_board(code): the public leaderboard link (/live/)
 supabase/chat_extras.sql  Club chat: message_reactions + react_message(), pins
                     (pin_message()), chat_seen_times() (Seen by)
@@ -1068,9 +1073,59 @@ search, sort, CSV.
   Tournament: from overall standings, "If it ended now" until every planned
   round is final. League: from season standings. Round payouts:
   `event.sideGames.payouts` in a round's Manage → Side games & payouts,
-  from the round's board. Casual rounds: a payout option of stroke play and
+  from the round's board. Leagues also set default round payouts once in
+  the builder's Payouts step: `settings.roundPayouts = { regular, major }`
+  (majors use the regular one unless major payouts are on; only points
+  seasons have majors). `roundPayouts(settings, event)` picks: the round's
+  own when on, else its tier's; playoff rounds get none (they pay through
+  playoff payouts). Casual rounds: a payout option of stroke play and
   Stableford (below), not a game of its own. Shared split picker:
   `PlacesPicker`.
+- League playoffs (`league/playoffs.js`, tested; UI `Playoffs.jsx` = a
+  Playoffs tab on the league (and a desktop console section) while on,
+  `PlayoffsFields.jsx` = the builder's Playoffs step; leagues only, not
+  Ryder Cups or tournaments). Plan and state in `settings.playoffs`, no
+  schema change: `{ on, format: 'bracket' | 'elimination', qualifiers,
+  tiebreak: 'seed' | 'extra', scoring (elimination: stroke/stableford),
+  fields (elimination: players at the start of each round, e.g. [12, 8,
+  4]), byes (elimination: top seeds who skip round 1), payouts, seeds
+  (frozen at "Start playoffs" from the season standings; Undo while no
+  playoff round exists), rounds: [eventId per playoff round], decisions:
+  { key: [winner keys] } }`. Keys = member ids or team names (standings keys).
+  - Playoff rounds are ordinary `league_events` listed in `rounds`
+    (`tier` can't say playoff: its check constraint). `computeLeague`
+    scores them with `eventSettings` (bracket = match play, elimination =
+    the playoff scoring), leaves them out of season standings and returns
+    `playoffs` (`computePlayoffs`) and `eventSettings` per event; screens
+    that show a round (LeagueEvent, RoundManage, the lock-screen card, Home
+    hero) use the per-event settings. A deleted playoff round frees its spot.
+  - Bracket: next power of two, top seeds get the byes (12: seeds 1-4),
+    standard seeding (1 and 2 meet only in the final), normal match play
+    with closeouts (`event.js` matches carry `slot`; the bracket finds a
+    match by its two players). Elimination: each round fresh, top N move on,
+    the finals' best score is champion.
+  - Ties (organizer's choice): 'seed' = halved match / tie at the cut / tie
+    for the title goes to the better season finish; 'extra' = the organizer
+    taps who won the extra holes (`decisions`: `b<round>:<slot>`,
+    `cut<round>`, `win<round>`), nothing moves until then.
+  - Each round: organizer taps "Set up <round>" (AddRound with `extra` =
+    `playoffRoundSetup`: bracket matches + foursomes, or the field's groups,
+    lowest seeds first) once its field is known.
+  - Places for payouts: champion 1st, runner-up 2nd, bracket semifinal
+    losers tie for 3rd (share 3rd + 4th), quarterfinal losers 5th...;
+    elimination: finals order, then those cut in each earlier round by their
+    score that round. Playoff payouts (`playoffs.payouts`, same config as
+    payouts by place; "Purse = league fees collected" fills a fixed purse)
+    show the planned split until the champion is decided.
+- League fees (`league/fees.js`, tested; UI `LeagueFees.jsx` on the Members
+  tab and the desktop console's "League fees"; organizers only; leagues,
+  not tournaments): the season fee is `settings.fee` (dollars); each
+  player's own fee, amount paid, date and note live in `league_fees`
+  (supabase/league_fees.sql, one row per member, only the league's
+  commissioners can read or write; `loadFees`/`saveFee` in leagueApi; the
+  screen says to run the SQL when the table is missing). Totals: collected,
+  still owed, paid x of y. Tracking only: Scribble never holds or moves
+  the money.
 - Flights (`league/flights.js`, tested; tournaments of single players,
   stroke or Stableford): `settings.flights = { count 2-6, moved }`, no
   schema change. Split by handicap index, lowest (plus first) in Flight A,
@@ -1095,7 +1150,7 @@ search, sort, CSV.
   tournaments the `TournamentBoard` (flight tabs too), leagues the current
   round's `RoundBoard` (`liveEvent`: latest with scores, else next). Data
   comes only from `public_board(code)` (security definer, anon can call
-  it): name, format (minus payouts), players' names/teams/indexes, rounds,
+  it): name, format (minus payouts, round payouts, playoff payouts and the league fee), players' names/teams/indexes, rounds,
   scores; never emails, invite codes, accounts, side games or money.
   `?tv=1` is the clubhouse screen (`Tv.jsx`, `tvViews`/`tvScreens`): pine,
   huge rows, 10 a screen (6 matches), a screen per flight, turning every

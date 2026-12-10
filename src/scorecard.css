@@ -1163,3 +1163,44 @@ html.touring, html.touring body { overflow: hidden; }
 .post-icon .base { stroke-width: 2.6; }
 .post-icon.on .body { fill: var(--pine); } /* the app's pine green, like Home's panel */
 .post-icon.on .dimples { stroke: var(--citron); opacity: 1; }
+
+
+/* League playoffs (Playoffs.jsx, PlayoffsFields.jsx) */
+.playoffs { margin-top: 6px; }
+.po-champion { margin: 6px 0 14px; padding: 16px 18px; }
+.po-champion .eyebrow { color: var(--citron); margin: 0; }
+.po-champion h2 { margin: 3px 0 0; font-family: var(--body); font-size: 24px; letter-spacing: -0.025em; color: #fff; }
+.po-seeds, .po-board, .po-matches { list-style: none; margin: 0 0 12px; padding: 0; }
+.po-seeds li, .po-board li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--divider); }
+.po-seeds li em, .po-board li em { margin-left: auto; font-style: normal; font-size: 13px; font-weight: 700; color: var(--secondary); }
+.po-seed { flex: none; width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 8px; background: var(--sage); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.po-round { margin: 0 0 18px; }
+.po-round-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+.po-round-head h3 { margin: 0; font-family: var(--display); font-size: 20px; letter-spacing: -0.02em; }
+.po-match { padding: 10px 0; border-bottom: 1px solid var(--divider); }
+.po-side { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.po-side.won { font-weight: 800; }
+.po-side.won .po-seed { background: var(--pine); color: var(--citron); }
+.po-side.mine span:last-child::after, .po-seeds li.mine > span:nth-child(2)::after, .po-board li.mine .po-name::after { content: ' · You'; font-weight: 600; color: var(--cobalt-ink); }
+.po-status { margin: 4px 0 0 36px; font-size: 14px; color: var(--secondary); }
+.po-board .po-name { flex: 1; min-width: 0; }
+.po-board .po-score { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 36px; text-align: right; }
+.po-board .po-thru { width: 22px; text-align: right; font-size: 13px; color: var(--secondary); }
+.po-board li em { margin-left: 4px; min-width: 70px; text-align: right; }
+.po-board li.won .po-seed { background: var(--pine); color: var(--citron); }
+.po-board li.cut-after { border-bottom: 2px solid var(--pine); }
+.po-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+.po-pick > span { flex-basis: 100%; font-size: 14px; font-weight: 600; }
+.po-plan { margin: 8px 0; }
+.plain-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.plain-fieldset:disabled { opacity: 0.6; }
+
+/* League fees (LeagueFees.jsx) */
+.fees .stats { margin: 12px 0; }
+.fee-usual { display: flex; align-items: flex-end; gap: 10px; }
+.fee-usual .field { flex: 1; margin-bottom: 0; }
+.fee-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.fee-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--divider); background: none; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.fee-line > span:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fee-line em { font-style: normal; font-size: 14px; color: var(--secondary); }
+.fee-edit { margin: 8px 0; }

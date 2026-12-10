@@ -11,10 +11,12 @@ import RoundFormatFields from './tournament/RoundFormatFields.jsx';
 
 // Commissioner: add one round to a league or tournament.
 // onDone(event) once it's made; onCancel hides the form (no button without it).
-export default function AddRound({ data, settings, name: firstName, onDone, onCancel = null }) {
+// extra: more for createEvent (a playoff round's matchups and groups), which
+// also hides the regular/major choice; title: the card's heading.
+export default function AddRound({ data, settings, name: firstName, onDone, onCancel = null, extra = null, title = 'Add a round' }) {
   const tournament = settings.kind === 'tournament';
   const ryder = settings.unit === 'ryder';
-  const usesTiers = settings.season === 'points';
+  const usesTiers = settings.season === 'points' && !extra;
   const [name, setName] = useState(firstName);
   const [date, setDate] = useState(() => {
     const last = orderEvents(data.events).at(-1)?.date;
@@ -41,6 +43,7 @@ export default function AddRound({ data, settings, name: firstName, onDone, onCa
         date,
         tier: usesTiers ? tier : 'regular',
         course: courseSnapshot(pick),
+        ...(extra ?? {}),
         ...(ryder ? { matchFormat: play.format === 'split' ? splitText(split) : play.format, matchPoints: play.points } : {}),
       });
       await onDone(ev);
@@ -52,7 +55,7 @@ export default function AddRound({ data, settings, name: firstName, onDone, onCa
 
   return (
     <section className="card">
-      <h2>Add a round</h2>
+      <h2>{title}</h2>
       <div className="row2">
         <label className="field">
           <span>Name</span>

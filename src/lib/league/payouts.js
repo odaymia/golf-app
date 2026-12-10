@@ -87,6 +87,20 @@ export function computePayoutsCents({ entryCents = 0, purseCents = null, places 
   return { purse, entry, fromEntries, amounts, lines, byKey, balances };
 }
 
+// A league round's payouts: its own (round -> Manage -> Side games & payouts)
+// when on, else the league's default for its tier (settings.roundPayouts:
+// { regular, major }; majors use the regular one unless major payouts are
+// on). Playoff rounds pay through the playoff payouts instead.
+export function roundPayouts(settings, event) {
+  const own = normalizePayouts(event?.sideGames?.payouts);
+  if (own.on || !event || settings?.kind === 'tournament') return own;
+  if (settings?.playoffs?.rounds?.includes(event.id)) return own;
+  const rp = settings?.roundPayouts ?? {};
+  const major = normalizePayouts(rp.major);
+  if (event.tier === 'major' && settings.season === 'points' && major.on) return major;
+  return normalizePayouts(rp.regular);
+}
+
 // "1st", "2nd", "3rd", "11th"...
 export function ordinal(n) {
   const s = ['th', 'st', 'nd', 'rd'];

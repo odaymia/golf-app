@@ -451,11 +451,20 @@ export function removeMember(id) {
 
 // --- Events ----------------------------------------------------------------
 
-export async function createEvent(leagueId, { name, date, course, tier = 'regular', matchFormat = null, matchPoints = 1 }) {
+export async function createEvent(leagueId, { name, date, course, tier = 'regular', matchFormat = null, matchPoints = 1, matchups = null, groups = null }) {
   const row = await call(
     supabase
       .from('league_events')
-      .insert({ league_id: leagueId, name, event_date: date || null, course, ...(tier !== 'regular' ? { tier } : {}), ...(matchFormat ? { match_format: formatWithPoints(matchFormat, matchPoints) } : {}) })
+      .insert({
+        league_id: leagueId,
+        name,
+        event_date: date || null,
+        course,
+        ...(tier !== 'regular' ? { tier } : {}),
+        ...(matchFormat ? { match_format: formatWithPoints(matchFormat, matchPoints) } : {}),
+        ...(matchups ? { matchups } : {}),
+        ...(groups ? { groups } : {}),
+      })
       .select()
       .single(),
   );
@@ -479,6 +488,32 @@ export function updateEvent(id, patch) {
 
 export function deleteEvent(id) {
   return call(supabase.from('league_events').delete().eq('id', id));
+}
+
+// --- League fees (supabase/league_fees.sql; commissioners only) -------------
+
+// { entries: { memberId: { feeCents, paidCents, paidOn, note } }, ready }.
+// ready = false until league_fees.sql has been run.
+export async function loadFees(leagueId) {
+  const { data, error } = await supabase.from('league_fees').select('member_id, fee_cents, paid_cents, paid_on, note').eq('league_id', leagueId);
+  if (error) {
+    if (/league_fees/.test(error.message) && /exist|schema cache/i.test(error.message)) return { entries: {}, ready: false };
+    throw new Error(friendly(error));
+  }
+  const entries = {};
+  for (const r of data ?? []) entries[r.member_id] = { feeCents: r.fee_cents, paidCents: r.paid_cents ?? 0, paidOn: r.paid_on, note: r.note ?? '' };
+  return { entries, ready: true };
+}
+
+// entry from feeEntry() (league/fees.js); null clears the player's row.
+export function saveFee(leagueId, memberId, entry) {
+  if (!entry) return call(supabase.from('league_fees').delete().eq('member_id', memberId));
+  return call(
+    supabase.from('league_fees').upsert(
+      { member_id: memberId, league_id: leagueId, fee_cents: entry.feeCents, paid_cents: entry.paidCents, paid_on: entry.paidOn, note: entry.note || null },
+      { onConflict: 'member_id' },
+    ),
+  );
 }
 
 // --- Scores (offline-safe) ---------------------------------------------------

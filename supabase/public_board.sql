@@ -24,7 +24,7 @@ begin
   select * into l from public.leagues where settings ->> 'publicCode' = p_code limit 1;
   if not found then return null; end if;
   return jsonb_build_object(
-    'league', jsonb_build_object('id', l.id, 'name', l.name, 'settings', l.settings - 'publicCode' - 'payouts'),
+    'league', jsonb_build_object('id', l.id, 'name', l.name, 'settings', (l.settings - 'publicCode' - 'payouts' - 'roundPayouts' - 'fee') #- '{playoffs,payouts}'),
     'members', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', m.id, 'name', m.name, 'index', m.handicap_index, 'team', m.team,

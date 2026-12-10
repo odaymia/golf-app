@@ -21,6 +21,9 @@ import { Seg } from './controls.jsx';
 import FollowButton, { useFollowStates } from './FollowButton.jsx';
 import TournamentBoard from './TournamentBoard.jsx';
 import { PayoutsRow } from './Payouts.jsx';
+import Playoffs from './Playoffs.jsx';
+import LeagueFees from './LeagueFees.jsx';
+import { isPlayoffEvent, playoffRoundOf, roundName } from '../lib/league/playoffs.js';
 import { ActionButton, AppHeader, Icon, LivePill, MoreMenu, PageTitle, SectionHead, StateNote, TextTabs, YouChip } from './ui.jsx';
 
 export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat, onBack }) {
@@ -142,6 +145,7 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
         tabs={[
           ...(hasSetup ? [['setup', 'Set up']] : []),
           ['standings', tournament ? (hasSetup ? 'Board' : 'Leaderboard') : 'Standings'],
+          ...(!tournament && settings.playoffs.on ? [['playoffs', 'Playoffs']] : []),
           ['rounds', 'Rounds'],
           ['members', tournament ? 'Players' : 'Members'],
         ]}
@@ -171,9 +175,13 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
             />
           </>
         ))}
+      {tab === 'playoffs' && settings.playoffs.on && (
+        <Playoffs data={data} computed={computed} me={me} isAdmin={isAdmin} reload={reload} onOpenEvent={onOpenEvent} />
+      )}
       {tab === 'rounds' && <Rounds data={data} computed={computed} isAdmin={isAdmin} meId={me?.id} reload={reload} onOpenEvent={onOpenEvent} />}
       {tab === 'members' && !viewer && <SignupCard data={data} me={me} isAdmin={isAdmin} reload={reload} onLeft={onBack} />}
       {tab === 'members' && <Members data={data} computed={computed} me={me} isAdmin={isAdmin} reload={reload} />}
+      {tab === 'members' && isAdmin && !tournament && <LeagueFees data={data} reload={reload} />}
       {tab !== 'setup' && !viewer && (
         <div className="code-row">
           <span>Invite code</span>
@@ -299,7 +307,11 @@ function Rounds({ data, computed, isAdmin, meId, reload, onOpenEvent }) {
                   <strong>
                     {ev.name}
                     {tournament && Math.max(computed.settings.rounds, events.length) > 1 && ` of ${Math.max(computed.settings.rounds, events.length)}`}
-                    {ev.tier === 'major' && computed.settings.season === 'points' && <span className="major-tag">Major</span>}
+                    {isPlayoffEvent(computed.settings, ev.id) ? (
+                      <span className="major-tag">Playoffs · {roundName(computed.settings.playoffs, playoffRoundOf(computed.settings, ev.id))}</span>
+                    ) : (
+                      ev.tier === 'major' && computed.settings.season === 'points' && <span className="major-tag">Major</span>
+                    )}
                   </strong>
                   <span>
                     {ev.course.name}

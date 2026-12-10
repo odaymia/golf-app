@@ -9,7 +9,7 @@ import { cardFromRows, cardScoreLabel, casualRows, eventRows, pushLeaderboard, s
 // final board, then the card goes away.
 export function useLiveLeaderboard(data, event, computed, me) {
   const result = event ? computed.results[event.id] : null;
-  const settings = computed.settings;
+  const settings = (event && computed.eventSettings?.[event.id]) || computed.settings;
   const playing = !!me && data.members.some((m) => m.id === me.id);
   useEffect(() => {
     if (!event || !result || !playing) return;

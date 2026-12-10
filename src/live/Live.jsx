@@ -75,7 +75,7 @@ export default function Live() {
           <TournamentBoard computed={computed} data={data} reload={noop} onOpenEvent={noop} />
         ) : (
           <RoundBoard
-            settings={settings}
+            settings={computed.eventSettings?.[event.id] ?? settings}
             result={computed.results[event.id]}
             members={data.members}
             holes={event.course.holes}

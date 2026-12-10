@@ -1,14 +1,19 @@
 // Season standings from final events. Pure.
 import { computeEvent, entityName } from './event.js';
 import { indexesByEvent } from './leagueHandicap.js';
+import { computePlayoffs, eventSettings, isPlayoffEvent } from './playoffs.js';
 
 // Every event's result, with the handicap each member played off.
+// Playoff rounds (league/playoffs.js) are scored the playoff way, stay out of
+// the season standings, and feed `playoffs` (null until they've started).
 export function computeLeague({ settings, members, events, scores }) {
   const indexes = indexesByEvent(events, scores, members);
   const results = {};
+  const perEvent = {};
   for (const ev of events) {
+    perEvent[ev.id] = eventSettings(settings, ev);
     results[ev.id] = computeEvent({
-      settings,
+      settings: perEvent[ev.id],
       event: ev,
       members,
       scores: scores[ev.id] ?? {},
@@ -16,13 +21,16 @@ export function computeLeague({ settings, members, events, scores }) {
     });
   }
   const ordered = orderEvents(events);
+  const season = events.filter((e) => !isPlayoffEvent(settings, e.id));
   return {
     indexes,
     results,
+    eventSettings: perEvent,
     standings:
       settings.kind === 'tournament'
         ? tournamentStandings(settings, members, ordered, results)
-        : standings(settings, members, events, results),
+        : standings(settings, members, season, results),
+    playoffs: settings.kind === 'tournament' ? null : computePlayoffs(settings, members, events, results),
   };
 }
 

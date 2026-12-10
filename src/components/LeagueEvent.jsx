@@ -5,6 +5,8 @@ import { useLeagueComputed } from './useLeagueComputed.js';
 import { MyTeeTime, TeeSheet } from './PairingsEditor.jsx';
 import { SideGamesBoard } from './SideGames.jsx';
 import { PayoutsBoard } from './Payouts.jsx';
+import { roundPayouts } from '../lib/league/payouts.js';
+import { playoffRoundOf, roundName } from '../lib/league/playoffs.js';
 import RoundBoard from './RoundBoard.jsx';
 import RoundManage from './RoundManage.jsx';
 import { discrepancies } from '../lib/league/ryder.js';
@@ -33,7 +35,10 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
   useLiveLeaderboard(data, event, computed, me); // iPhone lock-screen board
   if (!event) return null;
   const result = computed.results[event.id];
-  const { settings } = computed;
+  // A playoff round is scored the playoff way (match play bracket, or stroke
+  // play / Stableford cut rounds).
+  const settings = computed.eventSettings?.[event.id] ?? computed.settings;
+  const playoffIndex = playoffRoundOf(computed.settings, event.id);
   const final = event.status === 'final';
   const canScore = !final || isAdmin;
 
@@ -83,7 +88,8 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
         aside={final ? <StatusChip>Final</StatusChip> : Object.values(result.players).some((p) => p.thru > 0) ? <LivePill /> : null}
         sub={
           <>
-            {event.tier === 'major' && settings.season === 'points' && <span className="major-tag">Major</span>} {[shortDate(event.date), event.course.name].filter(Boolean).join(' · ')}
+            {playoffIndex != null && <span className="major-tag">Playoffs · {roundName(settings.playoffs, playoffIndex)}</span>}
+            {playoffIndex == null && event.tier === 'major' && settings.season === 'points' && <span className="major-tag">Major</span>} {[shortDate(event.date), event.course.name].filter(Boolean).join(' · ')}
             <br />
             {event.course.tee.name} tees · {event.course.tee.rating}/{event.course.tee.slope}
           </>
@@ -126,7 +132,7 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
           {settings.scoring !== 'match' && (
             <PayoutsBoard
               title="Payouts · this round"
-              config={event.sideGames?.payouts}
+              config={roundPayouts(computed.settings, event)}
               rows={result.board.map((e) => ({ key: e.key, name: e.name, position: e.position ?? null }))}
               final={final || (result.board.length > 0 && result.board.every((e) => e.complete))}
               people={settings.unit === 'individual'}
@@ -143,7 +149,7 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
           )}
         </>
       )}
-      {tab === 'manage' && isAdmin && <RoundManage data={data} event={event} computed={computed} reload={reload} onDeleted={onBack} />}
+      {tab === 'manage' && isAdmin && <RoundManage data={data} event={event} computed={{ ...computed, settings }} reload={reload} onDeleted={onBack} />}
     </div>
   );
 }

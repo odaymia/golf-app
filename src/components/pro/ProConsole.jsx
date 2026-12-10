@@ -12,6 +12,8 @@ import ProSchedule from './ProSchedule.jsx';
 import ProScores from './ProScores.jsx';
 import ProStandings from './ProStandings.jsx';
 import { ClubLogo } from '../ClubPage.jsx';
+import Playoffs from '../Playoffs.jsx';
+import LeagueFees from '../LeagueFees.jsx';
 
 const SECTIONS = [
   ['overview', 'Overview'],
@@ -52,7 +54,12 @@ export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onL
     }
   }
 
-  const base = hasSetup ? [['setup', 'Set up'], ...SECTIONS] : SECTIONS;
+  // Leagues: Playoffs (when on) and League fees (organizers) after Standings.
+  const extra = [
+    ...(!tournament && computed.settings.playoffs.on ? [['playoffs', 'Playoffs']] : []),
+    ...(!tournament && isAdmin ? [['fees', 'League fees']] : []),
+  ];
+  const base = hasSetup ? [['setup', 'Set up'], ...SECTIONS, ...extra] : [...SECTIONS, ...extra];
   const sections = isAdmin ? [...base, ['format', 'Format & settings']] : base.filter(([k]) => !['scores'].includes(k));
 
   return (
@@ -106,6 +113,10 @@ export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onL
           <ProScores data={data} computed={computed} reload={reload} />
         ) : section === 'standings' ? (
           <ProStandings data={data} computed={computed} reload={reload} openEvent={openEvent} />
+        ) : section === 'playoffs' ? (
+          <Playoffs data={data} computed={computed} me={me} isAdmin={isAdmin} reload={reload} onOpenEvent={openEvent} />
+        ) : section === 'fees' && isAdmin ? (
+          <LeagueFees data={data} reload={reload} open />
         ) : section === 'format' && isAdmin ? (
           <div className="pro-format">
             <LeagueBuilder league={league} club={data.club} onLeaveClub={onLeaveClub} onCancel={() => go('overview')} onSave={onSaveFormat} onDelete={onDelete} />

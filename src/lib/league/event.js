@@ -316,6 +316,7 @@ function scoreMatch(settings, members, players, holes, mu) {
     result,
     range, // 0-based hole indexes this match covers
     set: mu.set ?? null, // matches from one split-round foursome share a set
+    slot: mu.slot ?? null, // playoff bracket: which match of the round (league/playoffs.js)
   };
 }
 
