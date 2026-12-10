@@ -924,9 +924,6 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .crew-bar { position: absolute; inset: 0 auto 0 0; background: var(--cobalt-tint); transition: width 0.25s; }
 .crew-opt { position: relative; flex: 1; display: flex; align-items: center; gap: 8px; }
 .crew-poll li strong { position: relative; font-variant-numeric: tabular-nums; }
-.crew-plan-course { margin: 0; font-weight: 600; }
-.crew-plan-note { margin: 4px 0 0; font-size: 14px; color: var(--secondary); }
-.crew-plan-count { margin: 8px 0 0; font-size: 14px; }
 .crew-answer { display: flex; gap: 8px; margin-top: 10px; }
 .crew-answer .btn { flex: 1; min-height: 44px; padding: 8px 10px; font-size: 15px; white-space: nowrap; }
 .crew-play { width: 100%; margin-top: 10px; min-height: 46px; font-size: 16px; }
@@ -988,6 +985,48 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .crew-go { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 30; margin: 16px calc(-1 * var(--pad, 16px)) 0; padding: 12px var(--pad, 16px); background: var(--paper); border-top: 1px solid var(--divider); }
 .typing .crew-go { bottom: 0; }
 .chat-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+
+/* Round plan: the pine panel (shares .crew-event), course link, preview while writing it */
+.crew-event .crew-plan-link { all: unset; min-height: 0; padding: 0; white-space: normal; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: rgb(255 255 255 / 45%); }
+.crew-plan-link:focus-visible { outline: 2px solid var(--citron); outline-offset: 2px; border-radius: 4px; }
+.crew-event.crew-plan .crew-plan-place { margin: 2px 0 0; font-size: 13.5px; color: rgb(255 255 255 / 70%); }
+.crew-event.crew-plan .crew-plan-note { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: rgb(255 255 255 / 8%); font-size: 14px; color: #fff; }
+.crew-event-in.on { box-shadow: inset 0 0 0 2px #fff; }
+.crew-preview-label { margin: 16px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--secondary); }
+.crew-preview { display: flex; justify-content: center; pointer-events: none; }
+.crew-preview .crew-card { width: 100%; max-width: 320px; }
+.crew-preview .crew-event button:disabled { opacity: 1; }
+.plan-course { margin-top: 4px; }
+
+/* Reactions: chips under a message, a bar when it's tapped */
+.react-icon { display: inline-grid; place-items: center; min-width: 16px; height: 16px; font-size: 11px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; color: var(--pine); }
+svg.react-icon.like path { fill: var(--pine); }
+.react-icon.wow { color: var(--cobalt); font-size: 13px; }
+.react-icon.haha { font-size: 10.5px; }
+.crew-reacts { display: flex; flex-wrap: wrap; gap: 4px; margin: -6px 10px 0; position: relative; z-index: 1; }
+.crew-reacts button { display: inline-flex; align-items: center; gap: 3px; min-height: 26px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--divider); background: var(--surface); font: inherit; font-size: 12px; font-weight: 700; color: var(--pine); box-shadow: 0 1px 2px rgb(24 46 41 / 8%); }
+.crew-reacts button.mine { border-color: var(--cobalt); background: var(--cobalt-tint, #e9eefd); }
+.crew-picked { display: flex; flex-direction: column; gap: 6px; margin: 6px 4px 2px; max-width: 82%; }
+.mine .crew-picked { align-items: flex-end; }
+.crew-react-bar { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--divider); box-shadow: 0 2px 8px rgb(24 46 41 / 10%); align-self: flex-start; }
+.mine .crew-react-bar { align-self: flex-end; }
+.crew-react-bar button { width: 44px; height: 40px; border-radius: 999px; border: 0; background: none; display: grid; place-items: center; }
+.crew-react-bar button.on { background: var(--cobalt-tint, #e9eefd); }
+.crew-react-bar .react-icon { transform: scale(1.4); }
+.crew-reacted { list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--secondary); }
+.bubbles .crew-reacted li { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.crew-seen { margin: 2px 4px 0; font-size: 12px; color: var(--secondary); }
+
+/* Pinned messages: a bar under the top, a tag on the message */
+.crew-pinbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 4px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--divider); background: var(--surface); font: inherit; color: var(--pine); text-align: left; }
+.crew-pinbar > span { display: flex; flex-direction: column; min-width: 0; }
+.crew-pinbar em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--cobalt); }
+.crew-pinbar strong { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pin-icon { flex: none; color: var(--cobalt); }
+.crew-pinned-tag { display: inline-flex; align-items: center; gap: 3px; margin: 0 6px 2px; font-size: 11.5px; font-weight: 700; color: var(--cobalt); }
+.crew-pinned-tag .pin-icon { width: 12px; height: 12px; }
+.crew-bubbles li.flash .crew-msg { animation: crew-flash 1.6s ease-out; border-radius: 18px; }
+@keyframes crew-flash { 0%, 40% { box-shadow: 0 0 0 4px var(--citron); } 100% { box-shadow: 0 0 0 0 transparent; } }
 
 /* ---------- First-time tour (components/Tour.jsx) ---------- */
 /* A deck of cards over the whole app: full screen on a phone, a centered card on a computer. */

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import { MAX_POLL_OPTIONS, cleanPlan, cleanPoll, eventData, planProblem, pollProblem } from '../../lib/crewChat.js';
+import { MAX_POLL_OPTIONS, cleanPlan, cleanPoll, eventData, planProblem, planTally, pollProblem } from '../../lib/crewChat.js';
 import { myOrganizedLeagues, openSignupFor } from '../../lib/crews.js';
 import { shortDate } from '../../lib/display.js';
+import { listCourses } from '../../lib/storage.js';
 import { SwitchRow } from '../controls.jsx';
+import CourseSearch from '../CourseSearch.jsx';
+import { PlanPanel } from './CrewCards.jsx';
 
 // Bottom sheets from the + in a club chat. Each calls onSend(kind, data).
 
@@ -90,10 +93,11 @@ export function PollSheet({ onSend, onClose }) {
 
 export function PlanSheet({ onSend, onClose }) {
   const today = new Date().toLocaleDateString('en-CA');
-  const [plan, setPlan] = useState({ date: '', time: '', course: '', spots: '', note: '' });
+  const [plan, setPlan] = useState({ date: '', time: '', course: '', courseKey: null, place: '', spots: '', note: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (k, v) => setPlan((p) => ({ ...p, [k]: v }));
+  const setCourse = (course, courseKey = null, place = '') => setPlan((p) => ({ ...p, course, courseKey, place }));
   async function send() {
     const problem = planProblem(plan, today);
     if (problem) return setError(problem);
@@ -105,8 +109,13 @@ export function PlanSheet({ onSend, onClose }) {
       setBusy(false);
     }
   }
+  const preview = cleanPlan(plan);
   return (
     <Sheet title="Plan a round" onClose={onClose}>
+      <div className="field">
+        {plan.course && <span>Course</span>}
+        <PlanCourse plan={plan} onPick={setCourse} />
+      </div>
       <div className="row2">
         <label className="field">
           <span>Day</span>
@@ -118,10 +127,6 @@ export function PlanSheet({ onSend, onClose }) {
         </label>
       </div>
       <label className="field">
-        <span>Course</span>
-        <input value={plan.course} onChange={(e) => set('course', e.target.value)} maxLength={80} placeholder="Steele Canyon" />
-      </label>
-      <label className="field">
         <span>Spots (optional)</span>
         <input inputMode="numeric" value={plan.spots} onChange={(e) => set('spots', e.target.value.replace(/\D/g, ''))} placeholder="e.g. 8 for two foursomes" />
       </label>
@@ -129,11 +134,46 @@ export function PlanSheet({ onSend, onClose }) {
         <span>Note (optional)</span>
         <input value={plan.note} onChange={(e) => set('note', e.target.value)} maxLength={300} placeholder="$20 skins, carts booked" />
       </label>
+      <p className="crew-preview-label">What the club sees</p>
+      <div className="crew-preview">
+        <PlanPanel d={{ ...preview, date: preview.date || '' }} t={planTally(preview, [], null)} meId={null} nameOf={() => ''} />
+      </div>
       {error && <p className="crew-err">{error}</p>}
       <button className="btn btn-primary btn-xl" onClick={send} disabled={busy}>
         {busy ? 'Sending…' : 'Send round plan'}
       </button>
     </Sheet>
+  );
+}
+
+// The course: the same search as New round (course database, courses on this
+// phone, misspellings), or a name typed in for a course that isn't there.
+function PlanCourse({ plan, onPick }) {
+  const [recent, setRecent] = useState([]);
+  useEffect(() => {
+    listCourses()
+      .then(setRecent)
+      .catch(() => {});
+  }, []);
+  if (plan.course)
+    return (
+      <div className="tagged home-course plan-course">
+        <div>
+          <strong>{plan.course}</strong>
+          {plan.place && <span className="muted">{plan.place}</span>}
+        </div>
+        <button type="button" className="btn btn-ghost btn-small" onClick={() => onPick('')}>
+          Change
+        </button>
+      </div>
+    );
+  return (
+    <CourseSearch
+      onPick={({ course }) => onPick(course.name, course.id, course.place ?? '')}
+      recent={recent}
+      onPickRecent={(c) => onPick(c.name, c.id, c.place ?? '')}
+      onCustom={(name) => onPick(name)}
+    />
   );
 }
 

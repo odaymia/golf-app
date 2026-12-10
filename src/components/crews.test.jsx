@@ -52,7 +52,15 @@ describe('clubs', () => {
     expect(html).toMatch(/Mike and Dave/);
     expect(html).toMatch(/Wait list: you/);
     expect(html).toMatch(/Can’t make it: Sam/);
-    expect(html).toMatch(/✓ On the wait list/);
+    expect(html).toMatch(/✓ Wait list/);
+  });
+  it('round plan from course search links to the course page', () => {
+    const m = { id: 'r', kind: 'plan', data: { date: '2099-06-06', course: 'Steele Canyon', courseKey: 'oga-9', place: 'Jamul, CA' }, votes: [] };
+    const html = renderToStaticMarkup(<PlanCard m={m} {...shared} onOpenCourse={() => {}} />);
+    expect(html).toMatch(/crew-plan-link/);
+    expect(html).toMatch(/Jamul, CA/);
+    expect(html).toMatch(/crew-event/); // the pine panel
+    expect(renderToStaticMarkup(<PlanCard m={{ ...m, data: { ...m.data, courseKey: null } }} {...shared} onOpenCourse={() => {}} />)).not.toMatch(/crew-plan-link/);
   });
   it('a plan for a day that has passed has no buttons', () => {
     const m = { id: 'r', kind: 'plan', data: { date: '2020-01-01', course: 'Sycuan' }, votes: [] };

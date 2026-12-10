@@ -106,23 +106,62 @@ export async function updateCrew(crew, { name, photoFile = null, meId }) {
 
 // --- The chat ---------------------------------------------------------------------
 
-// The latest messages, oldest first, each with its votes.
+// The latest messages, oldest first, each with its votes and reactions.
+// select('*') so the chat still opens before chat_extras.sql (pins) is run.
+const toMessage = (r, votes = [], reactions = []) => ({
+  id: r.id,
+  senderId: r.sender_id,
+  kind: r.kind ?? 'text',
+  body: r.body,
+  data: r.data ?? null,
+  createdAt: r.created_at,
+  photoUrl: r.kind === 'photo' ? mediaUrl(r.data?.path) : null,
+  pinnedAt: r.pinned_at ?? null,
+  pinnedBy: r.pinned_by ?? null,
+  votes: votes.filter((v) => v.message_id === r.id).map((v) => ({ userId: v.user_id, choice: v.choice, at: v.created_at })),
+  reactions: reactions.filter((v) => v.message_id === r.id).map((v) => ({ userId: v.user_id, reaction: v.reaction, at: v.created_at })),
+});
+
 export async function listCrewMessages(conversationId, limit = 150) {
-  const rows = await call(
-    supabase.from('messages').select('id, sender_id, body, kind, data, created_at').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(limit),
-  );
+  const rows = await call(supabase.from('messages').select('*').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(limit));
+  const ids = rows.map((r) => r.id);
   const voteIds = rows.filter((r) => ['poll', 'plan', 'event'].includes(r.kind)).map((r) => r.id);
-  const votes = voteIds.length ? await call(supabase.from('message_votes').select('message_id, user_id, choice, created_at').in('message_id', voteIds)) : [];
-  return rows.reverse().map((r) => ({
-    id: r.id,
-    senderId: r.sender_id,
-    kind: r.kind ?? 'text',
-    body: r.body,
-    data: r.data ?? null,
-    createdAt: r.created_at,
-    photoUrl: r.kind === 'photo' ? mediaUrl(r.data?.path) : null,
-    votes: votes.filter((v) => v.message_id === r.id).map((v) => ({ userId: v.user_id, choice: v.choice, at: v.created_at })),
-  }));
+  const [votes, reactions] = await Promise.all([
+    voteIds.length ? call(supabase.from('message_votes').select('message_id, user_id, choice, created_at').in('message_id', voteIds)) : [],
+    // Missing before chat_extras.sql is run: no reactions yet.
+    ids.length ? call(supabase.from('message_reactions').select('message_id, user_id, reaction, created_at').in('message_id', ids)).catch(() => []) : [],
+  ]);
+  return rows.reverse().map((r) => toMessage(r, votes, reactions));
+}
+
+// Pinned messages (club chats), newest pin first; they may be older than the
+// messages loaded, so they come on their own.
+export async function listPinned(conversationId) {
+  try {
+    const rows = await call(supabase.from('messages').select('*').eq('conversation_id', conversationId).not('pinned_at', 'is', null).order('pinned_at', { ascending: false }));
+    return rows.map((r) => toMessage(r));
+  } catch {
+    return []; // chat_extras.sql not run yet
+  }
+}
+
+// 'like' | 'wow' | 'haha', or null to take mine back.
+export function reactMessage(messageId, reaction) {
+  return call(supabase.rpc('react_message', { p_message: messageId, p_reaction: reaction }));
+}
+export function pinMessage(messageId, pin) {
+  return call(supabase.rpc('pin_message', { p_message: messageId, p_pin: pin }));
+}
+
+// When each other member last opened the chat (only people with read
+// receipts on, and none when mine are off): { userId: iso }.
+export async function chatSeenTimes(conversationId) {
+  try {
+    const rows = await call(supabase.rpc('chat_seen_times', { p_conversation: conversationId }));
+    return Object.fromEntries((rows ?? []).map((r) => [r.user_id, r.read_at]));
+  } catch {
+    return {};
+  }
 }
 
 export function sendCrewMessage(conversationId, kind, data = null, text = '') {

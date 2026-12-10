@@ -1,11 +1,13 @@
 // Clubs (private groups of golf friends; "crews" in the database, see
 // supabase/crews.sql): what's said in the club chat. Pure: no React or network.
 //
-// A message is { id, senderId, kind, body, data, createdAt, votes: [{ userId, choice, at }] }
+// A message is { id, senderId, kind, body, data, createdAt, pinnedAt, pinnedBy,
+//   votes: [{ userId, choice, at }], reactions: [{ userId, reaction, at }] }
 //   text   body
 //   photo  data { path, width, height }, body = caption or "Photo"
 //   poll   data { question, options: [text], multi }
-//   plan   data { date: '2026-12-12', time: '08:10', course, spots, note }  (a round: who's in)
+//   plan   data { date: '2026-12-12', time: '08:10', course, courseKey, place, spots, note }  (a round: who's in;
+//          courseKey/place when picked from course search, so it links to the course page)
 //   event  data { leagueId, code, name, kind: 'tournament' | 'league', date, course }  (I’m in = sign up; I’m in / I’m out saved like a plan's)
 import { shortDate } from './display.js';
 
@@ -74,6 +76,8 @@ export function cleanPlan(p) {
     date: /^\d{4}-\d{2}-\d{2}$/.test(p.date ?? '') ? p.date : '',
     time: /^\d{2}:\d{2}$/.test(p.time ?? '') ? p.time : '',
     course: clean(p.course, 80),
+    courseKey: p.course && /^(oga|sc)-/.test(p.courseKey ?? '') ? clean(p.courseKey, 80) : null, // a shared course page
+    place: p.course ? clean(p.place, 80) : '',
     spots: spots > 0 ? Math.min(spots, 72) : null,
     note: clean(p.note, 300),
   };
@@ -111,6 +115,58 @@ export function eventData(league, firstRound) {
     course: firstRound?.course?.name ?? null,
   };
 }
+
+// --- Reactions, Seen by, pins -------------------------------------------------------
+
+// The three reactions, in the order they show (supabase/chat_extras.sql).
+export const REACTIONS = [
+  { key: 'like', label: 'Like' },
+  { key: 'wow', label: 'Wow' },
+  { key: 'haha', label: 'Ha ha' },
+];
+
+// Under a message: [{ key, label, count, users, mine }] for reactions someone
+// gave, in the fixed order; plus which one is mine (or null).
+export function reactionTally(reactions = [], meId) {
+  const list = REACTIONS.map((r) => {
+    const users = reactions.filter((x) => x.reaction === r.key).sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '')).map((x) => x.userId);
+    return { ...r, count: users.length, users, mine: users.includes(meId) };
+  }).filter((r) => r.count > 0);
+  return { list, mine: reactions.find((x) => x.userId === meId)?.reaction ?? null };
+}
+
+// Tapping a reaction: the same one again takes it back.
+export const nextReaction = (mine, key) => (mine === key ? null : key);
+
+// Who has opened the chat since I sent this: [userId], first to see it first.
+// seenTimes { userId: iso } (only people sharing read receipts); hidden: people
+// I blocked or who blocked me.
+export function seenBy(message, seenTimes = {}, meId, hidden = new Set()) {
+  return Object.entries(seenTimes)
+    .filter(([id, at]) => id !== meId && id !== message.senderId && !hidden.has(id) && at && at >= message.createdAt)
+    .sort((a, b) => a[1].localeCompare(b[1]))
+    .map(([id]) => id);
+}
+
+// "Seen by Mike", "Seen by Mike and Dave", "Seen by Mike, Dave and 3 others",
+// "Seen by everyone" once all the others have.
+export function seenText(ids, nameOf, others) {
+  if (!ids.length) return '';
+  if (others > 1 && ids.length >= others) return 'Seen by everyone';
+  const names = ids.map(nameOf);
+  if (names.length <= 2) return `Seen by ${names.join(' and ')}`;
+  if (names.length === 3) return `Seen by ${names[0]}, ${names[1]} and ${names[2]}`;
+  const rest = names.length - 2;
+  return `Seen by ${names[0]}, ${names[1]} and ${rest} others`;
+}
+
+// What a pinned message says, in one line.
+export function pinText(m) {
+  if (m.kind === 'photo') return m.body && m.body !== 'Photo' ? `Photo: ${m.body}` : 'Photo';
+  return m.body;
+}
+
+export const MAX_PINS = 3;
 
 // --- The chat list ----------------------------------------------------------------
 

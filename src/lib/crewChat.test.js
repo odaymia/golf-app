@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanPlan, cleanPoll, dayLabel, eventData, initials, messageBody, namesText, planProblem, planTally, pollChoose, pollProblem, pollTally, timeText } from './crewChat.js';
+import { cleanPlan, cleanPoll, dayLabel, eventData, initials, messageBody, namesText, nextReaction, pinText, planProblem, planTally, pollChoose, pollProblem, pollTally, reactionTally, seenBy, seenText, timeText } from './crewChat.js';
 
 describe('club chat', () => {
   it('times and inbox lines', () => {
@@ -73,5 +73,61 @@ describe('club chat', () => {
     const nameOf = (id) => ({ a: 'Mike', b: 'Dave' })[id];
     expect(namesText(['a', 'b', 'me'], nameOf, 'me')).toBe('Mike, Dave and you');
     expect(namesText(['a'], nameOf, 'me')).toBe('Mike');
+  });
+
+  describe('round plan course', () => {
+    it('keeps the course page key only for shared courses', () => {
+      expect(cleanPlan({ date: '2099-01-01', course: 'Steele Canyon', courseKey: 'oga-123', place: 'Jamul, CA' })).toMatchObject({ courseKey: 'oga-123', place: 'Jamul, CA' });
+      expect(cleanPlan({ date: '2099-01-01', course: 'Sycuan', courseKey: 'sc-willow' }).courseKey).toBe('sc-willow');
+      expect(cleanPlan({ date: '2099-01-01', course: 'My muni', courseKey: 'k3j2h1' }).courseKey).toBe(null); // typed in: no page
+      expect(cleanPlan({ date: '2099-01-01', course: '', courseKey: 'oga-1', place: 'X' })).toMatchObject({ courseKey: null, place: '' });
+    });
+  });
+
+  describe('reactions', () => {
+    const r = (userId, reaction, at) => ({ userId, reaction, at });
+    it('counts each kind in a fixed order and knows mine', () => {
+      const t = reactionTally([r('a', 'haha', '2'), r('me', 'like', '3'), r('b', 'like', '1')], 'me');
+      expect(t.list.map((x) => [x.key, x.count, x.mine])).toEqual([
+        ['like', 2, true],
+        ['haha', 1, false],
+      ]);
+      expect(t.list[0].users).toEqual(['b', 'me']);
+      expect(t.mine).toBe('like');
+      expect(reactionTally([], 'me')).toEqual({ list: [], mine: null });
+    });
+    it('the same one again takes it back', () => {
+      expect(nextReaction('like', 'like')).toBe(null);
+      expect(nextReaction('like', 'haha')).toBe('haha');
+      expect(nextReaction(null, 'wow')).toBe('wow');
+    });
+  });
+
+  describe('seen by', () => {
+    const m = { senderId: 'me', createdAt: '2026-12-09T10:00:00.000Z' };
+    const names = { a: 'Mike', b: 'Dave', c: 'Sam', d: 'Ana', e: 'Lee' };
+    it('people who opened the chat after it was sent, first first', () => {
+      const times = { a: '2026-12-09T10:05:00.000Z', b: '2026-12-09T09:00:00.000Z', c: '2026-12-09T10:01:00.000Z', me: '2026-12-09T11:00:00.000Z' };
+      expect(seenBy(m, times, 'me')).toEqual(['c', 'a']);
+      expect(seenBy(m, times, 'me', new Set(['c']))).toEqual(['a']);
+      expect(seenBy(m, {}, 'me')).toEqual([]);
+    });
+    it('reads naturally', () => {
+      const n = (id) => names[id];
+      expect(seenText([], n, 4)).toBe('');
+      expect(seenText(['a'], n, 4)).toBe('Seen by Mike');
+      expect(seenText(['a', 'b'], n, 4)).toBe('Seen by Mike and Dave');
+      expect(seenText(['a', 'b', 'c'], n, 5)).toBe('Seen by Mike, Dave and Sam');
+      expect(seenText(['a', 'b', 'c', 'd'], n, 5)).toBe('Seen by Mike, Dave and 2 others');
+      expect(seenText(['a', 'b'], n, 2)).toBe('Seen by everyone');
+      expect(seenText(['a'], n, 1)).toBe('Seen by Mike'); // a DM-sized club: just the name
+    });
+  });
+
+  it('pinned messages in one line', () => {
+    expect(pinText({ kind: 'text', body: 'Tee times moved to 8' })).toBe('Tee times moved to 8');
+    expect(pinText({ kind: 'photo', body: 'Photo' })).toBe('Photo');
+    expect(pinText({ kind: 'photo', body: 'Our four' })).toBe('Photo: Our four');
+    expect(pinText({ kind: 'plan', body: 'Round: Sat, Dec 12 at Sycuan' })).toBe('Round: Sat, Dec 12 at Sycuan');
   });
 });

@@ -53,7 +53,10 @@ export function PollCard({ m, meId, nameOf, onChanged }) {
   );
 }
 
-export function PlanCard({ m, meId, nameOf, onChanged }) {
+// A round plan, on a pine panel like a tournament's: the course (tap it for
+// its page when it came from course search), day and tee time, spots, who's
+// in, then I'm in (citron) / Can't make it.
+export function PlanCard({ m, meId, nameOf, onChanged, onOpenCourse }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const d = m.data;
@@ -73,28 +76,42 @@ export function PlanCard({ m, meId, nameOf, onChanged }) {
       setBusy(false);
     }
   }
+  return <PlanPanel d={d} t={t} meId={meId} nameOf={nameOf} past={past} busy={busy} error={error} onAnswer={answer} onOpenCourse={onOpenCourse} />;
+}
+
+// The panel itself; also the preview while writing a plan (no onAnswer).
+export function PlanPanel({ d, t, meId, nameOf, past = false, busy = false, error = '', onAnswer, onOpenCourse }) {
+  const yes = t.mine === 'in' || t.mine === 'wait';
+  const course = d.courseKey && onOpenCourse ? (
+    <button className="crew-plan-link" onClick={() => onOpenCourse({ key: d.courseKey, name: d.course, place: d.place })}>
+      {d.course || 'Course'}
+    </button>
+  ) : (
+    d.course || 'Pick a course'
+  );
   return (
-    <div className="crew-card crew-plan">
+    <div className="crew-card crew-event crew-plan">
       <p className="crew-card-kind">Round</p>
-      <h3>{planWhen(d)}</h3>
-      <p className="crew-plan-course">{d.course}</p>
+      <h3>{course}</h3>
+      <p className="crew-event-when">{planWhen(d) || 'Pick a day'}</p>
+      {d.place && <p className="crew-plan-place">{d.place}</p>}
       {d.note && <p className="crew-plan-note">{d.note}</p>}
-      <p className="crew-plan-count">
+      <p className="crew-event-count">
         <strong>{t.in.length} in</strong>
         {d.spots ? ` · ${t.spotsLeft === 0 ? 'full' : `${t.spotsLeft} of ${d.spots} spots left`}` : ''}
       </p>
       {t.in.length > 0 && <p className="crew-who">{namesText(t.in, nameOf, meId)}</p>}
       {t.waitlist.length > 0 && <p className="crew-who">Wait list: {namesText(t.waitlist, nameOf, meId)}</p>}
-      {t.out.length > 0 && <p className="crew-who quiet">Can’t make it: {namesText(t.out, nameOf, meId)}</p>}
+      {t.out.length > 0 && <p className="crew-who">Can’t make it: {namesText(t.out, nameOf, meId)}</p>}
       {past ? (
         <p className="crew-card-foot">This day has passed.</p>
       ) : (
-        <div className="crew-answer">
-          <button className={`btn ${t.mine === 'in' || t.mine === 'wait' ? 'btn-primary' : 'btn-ghost outline'}`} onClick={() => answer('in')} disabled={busy} aria-pressed={t.mine === 'in' || t.mine === 'wait'}>
-            {t.mine === 'in' ? '✓ I’m in' : t.mine === 'wait' ? '✓ On the wait list' : t.spotsLeft === 0 ? 'Join the wait list' : 'I’m in'}
+        <div className="crew-event-answer">
+          <button className={`crew-event-in ${yes ? 'on' : ''}`} onClick={() => onAnswer?.('in')} disabled={busy || !onAnswer} aria-pressed={yes}>
+            {t.mine === 'in' ? '✓ I’m in' : t.mine === 'wait' ? '✓ Wait list' : t.spotsLeft === 0 ? 'Join wait list' : 'I’m in'}
           </button>
-          <button className={`btn ${t.mine === 'out' ? 'btn-primary' : 'btn-ghost outline'}`} onClick={() => answer('out')} disabled={busy} aria-pressed={t.mine === 'out'}>
-            Can’t make it
+          <button className={`crew-event-out ${t.mine === 'out' ? 'on' : ''}`} onClick={() => onAnswer?.('out')} disabled={busy || !onAnswer} aria-pressed={t.mine === 'out'}>
+            {t.mine === 'out' ? '✓ Can’t make it' : 'Can’t make it'}
           </button>
         </div>
       )}

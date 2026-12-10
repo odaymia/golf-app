@@ -339,6 +339,8 @@ supabase/clubs.sql    Club accounts: clubs, club_staff, leagues.club_id, staff o
                     league (create_club, invite_club_staff, set_league_club, …)
 supabase/signup.sql  Online sign-up: signup_info(), sign_up(), withdraw_signup()
 supabase/public_board.sql  public_board(code): the public leaderboard link (/live/)
+supabase/chat_extras.sql  Club chat: message_reactions + react_message(), pins
+                    (pin_message()), chat_seen_times() (Seen by)
 supabase/crews.sql    Clubs (friends' groups): crews, crew_members, messages.kind/data,
                     message_votes, create_crew(), add/remove members, vote_message()
 supabase/event_details.sql  event_details(code) for the club chat tournament card's
@@ -607,9 +609,12 @@ with Course accounts below (the old "clubs" table).
 - `messages.kind` text / photo / poll / plan / event with `data` jsonb;
   `message_votes` (one row per choice) written only by `vote_message()`.
   The + in the chat: **Photo** (media bucket, `<me>/clubs/<conversation>/…`),
-  **Round plan** (day, tee time, course, spots, note; I'm in / Can't make
-  it; past the spots, a wait list in the order people said yes;
-  `planTally`), **Poll** (2-6 choices, optional pick-several; `pollTally`),
+  **Round plan** (course from the same search as New round, `CourseSearch`:
+  database, phone, typos, or a typed name; day, tee time, spots, note; a
+  "What the club sees" preview; a pine panel like the tournament card
+  (`PlanPanel`), the course name opening its course page when it has a
+  shared key (`courseKey` oga-/sc-, `place`); I'm in / Can't make it; past
+  the spots, a wait list in the order people said yes; `planTally`), **Poll** (2-6 choices, optional pick-several; `pollTally`),
   **Tournament or league** (one you organize; sending turns its online
   sign-up on, so the field fills itself). Its card (`EventCard`) is a pine
   panel like Home's: date and course, players in / spots left, who said
@@ -625,6 +630,18 @@ with Course accounts below (the old "clubs" table).
   picture, removes people and deletes it; anyone can leave. When the owner
   leaves, the longest-serving member takes over; the last one out deletes
   it (`crew_member_gone`). Delete your own messages (tap them).
+- Tapping a message (supabase/chat_extras.sql; helpers in lib/crewChat.js,
+  tested): **reactions** (heart, !!, HA; drawn, no emoji; one per person
+  per message, `message_reactions` via `react_message()`; tap the same one
+  to take it back, a chip under the message to switch to it; double tap
+  likes), who reacted, **Pin / Unpin** (club chats only, anyone in the
+  club, 3 at most; `messages.pinned_at/pinned_by` via `pin_message()`; a
+  bar under the top shows them, tap to jump and cycle), and on my own
+  messages **Seen by** (`chat_seen_times()`: when each member last opened
+  the chat; people with read receipts off never show and turning mine off
+  hides everyone's; also under my latest message). The chat still opens
+  before chat_extras.sql is run (select *, errors ignored). No
+  notifications for reactions or pins.
 - Rules tested in PGlite during development (scratch script, not in the repo).
 
 ## Club accounts
