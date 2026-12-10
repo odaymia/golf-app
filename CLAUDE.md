@@ -1468,7 +1468,8 @@ slopes. Turning it back on would mean searching it in courseSearch.js.
   backup) and `listCourses` (copies saved on phones), so the course keeps
   its key, ratings and photos. Rounds already made keep their snapshot:
   the organizer re-picks the course (Change) and tees to use the new
-  numbers. Now: Maderas Golf Club (Poway, CA), Dec 2026.
+  numbers. Now: Maderas Golf Club (Poway, CA) and Cottonwood Ivanhoe
+  (El Cajon, CA; yards only), Dec 2026.
 - Data gaps: a card numbered past 9
   is 18 holes; missing pars become 4 and, when most stroke indexes are known
   without repeats, missing holes get the unused ones; warnings name the holes.

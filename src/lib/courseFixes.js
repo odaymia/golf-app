@@ -18,6 +18,14 @@ const FIXES = {
     ['Forward', 5475, 67.8, 122],
     ['Red', 4978, 65.4, 116],
   ],
+  // Cottonwood Golf Club Ivanhoe Course, El Cajon, CA (ratings already
+  // matched; yards from the current card, Dec 2026).
+  'oga-a58820ba-3a2e-4bed-b4fe-b631c36eb772': [
+    ['Black', 6760, 72.0, 123],
+    ['White', 6342, 70.0, 117],
+    ['Gold', 5656, 66.8, 110],
+    ['Red', 5117, 64.2, 102],
+  ],
 };
 
 const isWomens = (tee) => / \(W\)$/.test(tee?.name ?? '');
