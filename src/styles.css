@@ -2598,7 +2598,7 @@ tr.clickable {
 .unread-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cobalt); flex: none; }
 .empty-inbox { padding: 30px 16px; }
 
-.thread { padding-bottom: 140px; }
+.thread { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 .thread-peer {
   display: flex; align-items: center; gap: 8px; background: none; border: none;
   font: inherit; color: inherit; justify-content: center; min-width: 0;

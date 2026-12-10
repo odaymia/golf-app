@@ -893,7 +893,9 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .crew-in { font-style: normal; color: var(--secondary); font-size: 13px; }
 .crew-new-screen { padding-bottom: 90px; }
 
-.crew-chat { padding-bottom: 150px; }
+/* Room under the last message for the fixed message box (~70px), the bottom
+   menu (64px) and the iPhone home bar, so the newest message is never under them. */
+.crew-chat { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 .crew-top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
 .crew-top .hd-back { background: none; border: 0; color: var(--pine); padding: 6px; display: inline-flex; }
 .crew-head { display: flex; align-items: center; gap: 10px; justify-content: center; min-width: 0; background: none; border: 0; font: inherit; color: var(--pine); }
@@ -980,7 +982,7 @@ input:not([type='checkbox']):not([type='radio']):focus, select:focus, textarea:f
 .crew-photo-btn { margin-top: 10px; }
 .crew-leave { display: flex; flex-direction: column; gap: 8px; margin: 28px 0 40px; }
 .crew-leave .danger { color: var(--down, #b23b3b); }
-.crew-end { scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom)); }
+.crew-end { scroll-margin-bottom: calc(150px + env(safe-area-inset-bottom)); }
 .crew-msg-actions { display: flex; gap: 14px; margin: 2px 4px 0; }
 .crew-go { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 30; margin: 16px calc(-1 * var(--pad, 16px)) 0; padding: 12px var(--pad, 16px); background: var(--paper); border-top: 1px solid var(--divider); }
 .typing .crew-go { bottom: 0; }
