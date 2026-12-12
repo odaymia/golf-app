@@ -96,12 +96,23 @@ create policy "admin edits members" on public.league_members for update to authe
 create policy "admin removes members" on public.league_members for delete to authenticated
   using (public.is_league_admin(league_id) and user_id is distinct from auth.uid());
 
+-- past = the round's season is over (league_seasons.sql): hidden from this
+-- read and read-only; the app reads those with past_season_events().
+alter table public.league_events add column if not exists past boolean not null default false;
 drop policy if exists "members read events" on public.league_events;
 drop policy if exists "admin writes events" on public.league_events;
+drop policy if exists "admin adds events" on public.league_events;
+drop policy if exists "admin edits events" on public.league_events;
+drop policy if exists "admin removes events" on public.league_events;
 create policy "members read events" on public.league_events for select to authenticated
-  using (public.is_league_member(league_id));
-create policy "admin writes events" on public.league_events for all to authenticated
-  using (public.is_league_admin(league_id)) with check (public.is_league_admin(league_id));
+  using (public.is_league_member(league_id) and not past);
+create policy "admin adds events" on public.league_events for insert to authenticated
+  with check (public.is_league_admin(league_id) and not past);
+create policy "admin edits events" on public.league_events for update to authenticated
+  using (public.is_league_admin(league_id) and not past)
+  with check (public.is_league_admin(league_id) and not past);
+create policy "admin removes events" on public.league_events for delete to authenticated
+  using (public.is_league_admin(league_id) and not past);
 
 -- Any member can enter scores (one phone scores the group); only for
 -- rounds of their own league, and not after the round is marked final.

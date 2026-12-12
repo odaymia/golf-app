@@ -89,6 +89,18 @@ const toEvent = (r) => ({
   status: r.status,
   tier: r.tier ?? 'regular',
   rsvp: r.rsvp ?? {}, // { memberId: true (in) | false (can't make it) }
+  seasonId: r.season_id ?? null, // league_seasons.sql
+});
+
+// A league season (supabase/league_seasons.sql); endedAt null = current.
+const toSeason = (r) => ({
+  id: r.id,
+  number: r.number,
+  name: r.name,
+  settings: r.settings ?? null,
+  summary: r.summary ?? null,
+  startedAt: r.started_at,
+  endedAt: r.ended_at ?? null,
 });
 
 const toLeague = (r) => ({ id: r.id, name: r.name, code: r.invite_code, settings: r.settings, createdAt: r.created_at, clubId: r.club_id ?? null });
@@ -306,9 +318,11 @@ export async function loadLeague(id) {
     const everyone = members.map(toMember);
     // Anyone already in a match or with a score card is playing, whatever
     // their switch says (so the scoring never loses a player).
+    // Only this season's rounds count (the scores include finished seasons').
+    const current = new Set(events.map((e) => e.id));
     const inPlay = new Set([
       ...events.flatMap((e) => (e.matchups ?? []).flatMap((mu) => (mu.sides ?? []).flat())),
-      ...scores.filter((s) => (s.gross ?? []).some((g) => g != null)).map((s) => s.member_id),
+      ...scores.filter((s) => current.has(s.event_id) && (s.gross ?? []).some((g) => g != null)).map((s) => s.member_id),
     ]);
     const data = {
       league: toLeague(league),
@@ -327,6 +341,10 @@ export async function loadLeague(id) {
       data.scores[s.event_id] = data.scores[s.event_id] ?? {};
       data.scores[s.event_id][s.member_id] = s.gross;
     }
+    // Seasons (league_seasons.sql; none before it's run, and none for tournaments).
+    const seasons = await call(supabase.from('league_seasons').select('*').eq('league_id', id).order('number')).catch(() => []);
+    data.seasons = seasons.map(toSeason);
+    data.season = data.seasons.find((x) => !x.endedAt) ?? null;
     data.club = await clubBrand(data.league.clubId).catch(() => null);
     // What it has paid for (supabase/billing.sql); null before that's run.
     const plan = await supabase.rpc('league_plan', { p_league: id });
@@ -488,6 +506,45 @@ export function updateEvent(id, patch) {
 
 export function deleteEvent(id) {
   return call(supabase.from('league_events').delete().eq('id', id));
+}
+
+// --- Seasons (supabase/league_seasons.sql) ----------------------------------
+
+// Every round of the league's finished seasons (each with its seasonId).
+export async function loadPastEvents(leagueId) {
+  try {
+    const rows = await call(supabase.rpc('past_season_events', { p_league: leagueId }));
+    const events = (rows ?? []).map(toEvent);
+    write(`${CACHE}past:${leagueId}`, events);
+    return events;
+  } catch (e) {
+    if (e.offline) return read(`${CACHE}past:${leagueId}`, []);
+    throw e;
+  }
+}
+
+// Ends the current season and starts the next (commissioners). players:
+// member ids in the new season's field; summary from seasonSummary().
+export function startSeason(leagueId, { name, settings, players, summary }) {
+  return call(
+    supabase.rpc('start_league_season', { p_league: leagueId, p_name: name, p_settings: settings, p_players: players, p_summary: summary }),
+  );
+}
+
+export function renameSeason(seasonId, name) {
+  return call(supabase.rpc('rename_league_season', { p_season: seasonId, p_name: name }));
+}
+
+// Finished seasons' fee trackers (commissioners): { seasonId: { memberId: entry } }.
+export async function loadPastFees(leagueId) {
+  const rows = await call(
+    supabase.from('league_season_fees').select('season_id, member_id, fee_cents, paid_cents, paid_on, note').eq('league_id', leagueId),
+  ).catch(() => []);
+  const out = {};
+  for (const r of rows) {
+    (out[r.season_id] ??= {})[r.member_id] = { feeCents: r.fee_cents, paidCents: r.paid_cents ?? 0, paidOn: r.paid_on, note: r.note ?? '' };
+  }
+  return out;
 }
 
 // --- League fees (supabase/league_fees.sql; commissioners only) -------------

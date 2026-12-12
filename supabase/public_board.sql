@@ -37,7 +37,8 @@ begin
         'matchups', e.matchups, 'groups', e.groups, 'match_format', e.match_format,
         'status', e.status, 'tier', e.tier, 'created_at', e.created_at
       ) order by e.event_date, e.created_at)
-      from public.league_events e where e.league_id = l.id), '[]'::jsonb),
+      from public.league_events e where e.league_id = l.id
+        and not coalesce((to_jsonb(e) ->> 'past')::boolean, false)), '[]'::jsonb), -- this season only (league_seasons.sql)
     'scores', coalesce((
       select jsonb_agg(jsonb_build_object('event_id', s.event_id, 'member_id', s.member_id, 'gross', s.gross))
       from public.event_scores s where s.league_id = l.id), '[]'::jsonb)

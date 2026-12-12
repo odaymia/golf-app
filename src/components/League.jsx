@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { deleteLeague, loadLeague, updateLeague } from '../lib/leagueApi.js';
+import { deleteLeague, loadLeague, loadPastEvents, updateLeague } from '../lib/leagueApi.js';
+import { pastSeasonData } from '../lib/league/seasons.js';
+import Seasons from './seasons/Seasons.jsx';
+import NewSeason from './seasons/NewSeason.jsx';
 import { setLeagueClub } from '../lib/clubs.js';
 import LeagueHome from './LeagueHome.jsx';
 import LeagueEvent from './LeagueEvent.jsx';
@@ -27,6 +30,17 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
   const [view, setView] = useState(() => (start?.eventId ? { name: 'event', eventId: start.eventId, tab: start.tab ?? 'results' } : { name: 'home' }));
   // Laptops and desktops get the full League Pro console; phones keep the app screens.
   const wide = useWide();
+  // Finished seasons' rounds (league_seasons.sql), loaded when one is opened.
+  const [pastEvents, setPastEvents] = useState(null);
+  const [pastError, setPastError] = useState('');
+  const seasonView = ['seasons', 'newSeason', 'pastSeason', 'pastEvent'].includes(view.name);
+  const needPast = view.name === 'pastSeason' || view.name === 'pastEvent';
+  useEffect(() => {
+    if (!needPast || pastEvents) return;
+    loadPastEvents(leagueId)
+      .then(setPastEvents)
+      .catch((e) => setPastError(e.message));
+  }, [needPast, pastEvents, leagueId]);
 
   const reload = useCallback(
     async ({ quiet = false } = {}) => {
@@ -48,7 +62,7 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [view.name, view.eventId]);
+  }, [view.name, view.eventId, view.seasonId]);
 
   // Scoring a round: remember it so reopening the app comes straight back.
   const placeKey = view.name === 'event' && view.tab === 'score' ? view.eventId : null;
@@ -79,9 +93,80 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
     await reload();
   };
 
-  if (wide)
+  const openSeasons = () => setView({ name: 'seasons' });
+  if (view.name === 'seasons')
+    return (
+      <Seasons
+        data={data}
+        me={me}
+        reload={reload}
+        onBack={() => setView({ name: 'home' })}
+        onOpenSeason={(seasonId) => setView({ name: 'pastSeason', seasonId })}
+        onNewSeason={() => setView({ name: 'newSeason' })}
+      />
+    );
+  if (view.name === 'newSeason')
+    return (
+      <NewSeason
+        data={data}
+        reload={async () => {
+          setPastEvents(null);
+          await reload();
+        }}
+        onBack={openSeasons}
+        onDone={() => setView({ name: 'home' })}
+      />
+    );
+  if (view.name === 'pastSeason' || view.name === 'pastEvent') {
+    const season = (data.seasons ?? []).find((x) => x.id === view.seasonId && x.endedAt);
+    if (!season) {
+      setView({ name: 'seasons' });
+      return null;
+    }
+    if (!pastEvents)
+      return (
+        <div className="screen">
+          {pastError ? <div className="card warn-box">{pastError}</div> : <p className="muted center">Loading {season.name}…</p>}
+          <button className="btn btn-ghost btn-xl" onClick={openSeasons}>
+            Back
+          </button>
+        </div>
+      );
+    const past = pastSeasonData(data, season, pastEvents);
+    // Read-only: nobody scores or manages a finished season.
+    const pastMe = me ? { ...me, role: 'viewer' } : null;
+    if (view.name === 'pastEvent' && past.events.some((e) => e.id === view.eventId))
+      return (
+        <LeagueEvent
+          key={view.eventId}
+          data={past}
+          eventId={view.eventId}
+          me={pastMe}
+          reload={reload}
+          initialTab="results"
+          onTab={() => {}}
+          onBack={() => setView({ name: 'pastSeason', seasonId: season.id })}
+        />
+      );
+    return (
+      <LeagueHome
+        key={season.id}
+        data={past}
+        me={me ? { ...me, role: 'member' } : null}
+        realAdmin={me?.role === 'commissioner'}
+        past={season}
+        reload={reload}
+        onOpenEvent={(eventId) => setView({ name: 'pastEvent', seasonId: season.id, eventId })}
+        onEditFormat={() => {}}
+        onBack={openSeasons}
+      />
+    );
+  }
+
+  if (wide && !seasonView)
     return (
       <ProConsole
+        onSeasons={data.season ? openSeasons : null}
         data={data}
         me={me}
         reload={reload}
@@ -141,6 +226,7 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
       reload={reload}
       onOpenEvent={(eventId, tab = 'results') => setView({ name: 'event', eventId, tab })}
       onEditFormat={() => setView({ name: 'format' })}
+      onSeasons={data.season ? openSeasons : null}
       onBack={onBack}
     />
   );

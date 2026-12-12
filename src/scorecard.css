@@ -1206,3 +1206,56 @@ html.touring, html.touring body { overflow: hidden; }
 .fee-line > span:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .fee-line em { font-style: normal; font-size: 14px; color: var(--secondary); }
 .fee-edit { margin: 8px 0; }
+
+/* League seasons (components/seasons/, league_seasons.sql) */
+.ssn-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; margin: 4px 0 14px; padding: 8px 12px; border: 1px solid var(--divider); border-radius: 12px; background: var(--surface, #fff); color: var(--pine); font: inherit; text-align: left; cursor: pointer; }
+.ssn-bar strong { font-weight: 800; }
+.ssn-bar-link { display: inline-flex; align-items: center; gap: 2px; color: var(--cobalt); font-weight: 700; font-size: 14.5px; white-space: nowrap; }
+.ssn-bar:active { background: var(--fill); }
+.ssn-past-note { margin-bottom: 12px; }
+.ssn-start { margin: 6px 0 18px; }
+.ssn-start .hint { margin-top: 8px; }
+.ssn-list { margin-top: 8px; }
+.ssn-row { position: relative; border-bottom: 1px solid var(--divider-strong); }
+.ssn-open { display: grid; grid-template-columns: minmax(0, 1fr) 20px; column-gap: 8px; row-gap: 3px; width: 100%; padding: 14px 0; border: 0; background: none; color: var(--pine); font: inherit; text-align: left; cursor: pointer; }
+.ssn-open > :not(.icon) { grid-column: 1; }
+.ssn-open .icon { grid-column: 2; grid-row: 1 / span 3; align-self: center; color: #4c5d56; }
+.ssn-open:active { background: var(--fill); }
+.ssn-name { display: flex; align-items: center; gap: 8px; }
+.ssn-name strong { font-family: var(--font-display, inherit); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.ssn-now { padding: 2px 8px; border-radius: 99px; background: var(--pine); color: var(--citron, #ddf49b); font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.ssn-sub { font-size: 14px; color: var(--secondary); }
+.ssn-champ { display: flex; align-items: flex-start; gap: 6px; font-size: 15px; line-height: 1.35; }
+.ssn-champ em { font-style: normal; color: var(--secondary); }
+.ssn-trophy { flex: none; margin-top: 1px; color: var(--pine); }
+.ssn-rename { position: absolute; top: 12px; right: 30px; }
+.ssn-edit { padding: 12px 0; }
+.ssn-edit label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--secondary); }
+.ssn-edit input, .ssn-form input { min-height: 48px; padding: 0 12px; border: 1px solid var(--divider-strong); border-radius: 10px; font: inherit; font-size: 17px; color: var(--pine); background: #fff; }
+.ssn-edit-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.ssn-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0 6px; }
+.ssn-highlights > div { display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: 14px; background: var(--pine); color: #fff; }
+.ssn-highlights span { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--citron, #ddf49b); }
+.ssn-highlights strong { font-size: 18px; font-weight: 800; }
+.ssn-highlights em { font-style: normal; font-size: 14px; opacity: 0.85; }
+.ssn-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ssn-records { font-size: 15.5px; }
+.ssn-records th[scope='row'] { padding-left: 6px; white-space: nowrap; }
+.ssn-records thead th { padding: 10px 0 10px 8px; letter-spacing: 0.04em; }
+.ssn-records thead th:first-child { padding-left: 6px; }
+.ssn-records thead th:nth-child(2) { text-align: right; }
+.ssn-records td, .ssn-records td:first-child, .ssn-records td:last-child { width: auto; padding: 13px 0 13px 8px; text-align: right; font-weight: 500; }
+.ssn-records td:last-child, .ssn-records thead th:last-child { width: auto; padding-right: 6px; font-weight: 700; }
+.ssn-end p { margin: 6px 0; line-height: 1.45; }
+.ssn-form { margin: 18px 0; }
+.ssn-form .field { display: flex; flex-direction: column; gap: 6px; }
+.ssn-picks { display: flex; flex-direction: column; }
+.ssn-pick { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--divider); cursor: pointer; }
+.ssn-pick input { width: 22px; height: 22px; accent-color: var(--pine); }
+.ssn-pick span { display: flex; flex-direction: column; }
+.ssn-pick em { font-style: normal; font-size: 13.5px; color: var(--secondary); }
+.ssn-carry ul { margin: 6px 0; padding-left: 20px; line-height: 1.6; }
+.ssn > .act { margin-top: 18px; }
+.ssn-fees { list-style: none; margin: 0; padding: 0; }
+.ssn-fees li { display: flex; justify-content: space-between; gap: 10px; min-height: 44px; align-items: center; border-bottom: 1px solid var(--divider); }
+.ssn-fees em { font-style: normal; color: var(--secondary); font-size: 14px; }

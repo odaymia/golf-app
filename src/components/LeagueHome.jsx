@@ -23,12 +23,16 @@ import TournamentBoard from './TournamentBoard.jsx';
 import { PayoutsRow } from './Payouts.jsx';
 import Playoffs from './Playoffs.jsx';
 import LeagueFees from './LeagueFees.jsx';
+import PastFees from './seasons/PastFees.jsx';
 import { isPlayoffEvent, playoffRoundOf, roundName } from '../lib/league/playoffs.js';
 import { ActionButton, AppHeader, Icon, LivePill, MoreMenu, PageTitle, SectionHead, StateNote, TextTabs, YouChip } from './ui.jsx';
 
-export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat, onBack }) {
+// past: a finished season (league_seasons.sql) shown read-only, with
+// data from pastSeasonData(); realAdmin then says whether I run the league
+// (to show that season's fee tracker). onSeasons opens the Seasons screen.
+export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat, onBack, onSeasons = null, past = null, realAdmin = false }) {
   const computed = useLeagueComputed(data);
-  const isAdmin = me?.role === 'commissioner';
+  const isAdmin = !past && me?.role === 'commissioner';
   const { league, members, events } = data;
   // Tournaments and Ryder Cups: the organizer's tab for each round.
   const hasSetup = isAdmin && (computed.settings.kind === 'tournament' || computed.settings.unit === 'ryder');
@@ -39,12 +43,12 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
   const playRound = roundToPlay(events, me?.id, today);
   const playTee = playRound ? (myTeeTime(playRound, me?.id)?.label ?? null) : null;
 
-  const viewer = me?.role === 'viewer';
+  const viewer = !past && me?.role === 'viewer';
   const { settings } = computed;
   const tournament = settings.kind === 'tournament';
   const planned = Math.max(settings.rounds ?? 1, events.length);
   // The next round to point at: mine to play, else the next one scheduled.
-  const nextRound = playRound ?? orderEvents(events).find((e) => e.status !== 'final' && (e.date ?? '') >= today) ?? null;
+  const nextRound = past ? null : playRound ?? orderEvents(events).find((e) => e.status !== 'final' && (e.date ?? '') >= today) ?? null;
   const live = events.some((e) => e.status !== 'final' && Object.values(computed.results[e.id]?.players ?? {}).some((p) => p.thru > 0));
   const started = playRound && me && (computed.results[playRound.id]?.players[me.id]?.thru ?? 0) > 0;
   // One link for everyone: players get their spot, anyone else follows along.
@@ -75,15 +79,15 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
     await stopWatching(league.id).catch(() => {});
     onBack();
   };
-  const dock = tournament && playRound && tab === 'standings';
+  const dock = !past && tournament && playRound && tab === 'standings';
 
   return (
     <div className={`screen lh ${dock ? 'has-dock' : ''}`}>
       <AppHeader
         layout="split"
-        back={{ label: 'Golf', onClick: onBack }}
+        back={{ label: past ? 'Seasons' : 'Golf', onClick: onBack }}
         action={
-          <>
+          past ? null : <>
             {!tournament && !viewer && (
               <button className="text-btn" onClick={share}>
                 Invite
@@ -113,6 +117,22 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
       >
         {league.name}
       </PageTitle>
+      {past ? (
+        <p className="watch-note ssn-past-note">
+          <strong>{past.name} season</strong> · finished {past.endedAt ? new Date(past.endedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}. Read-only.
+        </p>
+      ) : (
+        !tournament &&
+        data.season &&
+        onSeasons && (
+          <button className="ssn-bar" onClick={onSeasons}>
+            <strong>{data.season.name} season</strong>
+            <span className="ssn-bar-link">
+              Seasons &amp; records <Icon name="next" size={18} />
+            </span>
+          </button>
+        )
+      )}
       {data.offline && <div className="card warn-box">No connection: showing the last copy on this phone.</div>}
       {data.pending > 0 && (
         <div className="card warn-box">
@@ -147,7 +167,7 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
           ['standings', tournament ? (hasSetup ? 'Board' : 'Leaderboard') : 'Standings'],
           ...(!tournament && settings.playoffs.on ? [['playoffs', 'Playoffs']] : []),
           ['rounds', 'Rounds'],
-          ['members', tournament ? 'Players' : 'Members'],
+          ['members', tournament || past ? 'Players' : 'Members'],
         ]}
         value={tab}
         onChange={setTab}
@@ -161,14 +181,14 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
           <TournamentBoard computed={computed} data={data} reload={reload} onOpenEvent={onOpenEvent} isAdmin={isAdmin} meId={me?.id} />
         ) : (
           <>
-            <Standings computed={computed} events={events} members={members} meId={me?.id} title="Season standings" />
+            <Standings computed={computed} events={events} members={members} meId={me?.id} title={past ? `${past.name} standings` : 'Season standings'} />
             <PayoutsRow
               title="Season payouts"
               data={data}
               settings={settings}
               entrants={computed.standings.length}
               rows={computed.standings.map((r) => ({ key: r.key, name: r.name, position: (r.played ?? 1) > 0 ? r.position : null }))}
-              final={false}
+              final={!!past}
               meKey={me?.id}
               isAdmin={isAdmin}
               reload={reload}
@@ -179,10 +199,11 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
         <Playoffs data={data} computed={computed} me={me} isAdmin={isAdmin} reload={reload} onOpenEvent={onOpenEvent} />
       )}
       {tab === 'rounds' && <Rounds data={data} computed={computed} isAdmin={isAdmin} meId={me?.id} reload={reload} onOpenEvent={onOpenEvent} />}
-      {tab === 'members' && !viewer && <SignupCard data={data} me={me} isAdmin={isAdmin} reload={reload} onLeft={onBack} />}
+      {tab === 'members' && !viewer && !past && <SignupCard data={data} me={me} isAdmin={isAdmin} reload={reload} onLeft={onBack} />}
       {tab === 'members' && <Members data={data} computed={computed} me={me} isAdmin={isAdmin} reload={reload} />}
       {tab === 'members' && isAdmin && !tournament && <LeagueFees data={data} reload={reload} />}
-      {tab !== 'setup' && !viewer && (
+      {tab === 'members' && past && realAdmin && <PastFees data={data} season={past} />}
+      {tab !== 'setup' && !viewer && !past && (
         <div className="code-row">
           <span>Invite code</span>
           <strong>{league.code}</strong>
@@ -191,10 +212,10 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
           </button>
         </div>
       )}
-      {members.length < 2 && tab !== 'members' && tab !== 'setup' && (
+      {!past && members.length < 2 && tab !== 'members' && tab !== 'setup' && (
         <p className="hint">Invite players with this code, or add them under {tournament ? 'Players' : 'Members'}.</p>
       )}
-      {tab === 'standings' && <ShareBoard data={data} isAdmin={isAdmin} reload={reload} />}
+      {tab === 'standings' && !past && <ShareBoard data={data} isAdmin={isAdmin} reload={reload} />}
       {tab === 'standings' && isAdmin && <PlanCard data={data} reload={reload} />}
 
       {dock && (

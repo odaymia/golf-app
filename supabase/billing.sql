@@ -143,6 +143,20 @@ $$;
 revoke all on function public.my_free_access() from public, anon;
 grant execute on function public.my_free_access() to authenticated;
 
+-- When the league's current season started (league_seasons.sql); null for
+-- tournaments and before that file has been run.
+create or replace function public.league_season_start(p_league uuid)
+returns timestamptz
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v timestamptz;
+begin
+  if to_regclass('public.league_seasons') is null then return null; end if;
+  execute 'select started_at from public.league_seasons where league_id = $1 and ended_at is null' into v using p_league;
+  return v;
+end $$;
+revoke all on function public.league_season_start(uuid) from public, anon, authenticated;
+
 -- What a league / tournament has paid for -------------------------------------------
 create or replace function public.plan_for_league(p_league uuid)
 returns jsonb
@@ -158,19 +172,26 @@ declare
   cfg jsonb;
   players int;
   enforced boolean;
+  season_start timestamptz;
 begin
   select * into lg from leagues where id = p_league;
   if lg.id is null then return null; end if;
   v_kind := case when lg.settings ->> 'kind' = 'tournament' then 'tournament' else 'league' end;
 
+  -- A league plan is per season (league_seasons.sql): only what was bought
+  -- since the current season started counts.
+  season_start := public.league_season_start(p_league);
+
   select t.key, t.max_players, coalesce(sum(p.amount_cents) over (), 0) as spent into paid
   from purchases p join plan_tiers t on t.kind = p.product and t.key = p.tier
   where p.league_id = p_league and p.product = v_kind and p.status = 'paid'
+    and (v_kind = 'tournament' or season_start is null or p.created_at >= season_start)
   order by t.max_players desc nulls first
   limit 1;
 
   select coalesce(sum(rounds), 0) into extra from purchases
-  where league_id = p_league and product = 'rounds' and status = 'paid';
+  where league_id = p_league and product = 'rounds' and status = 'paid'
+    and (season_start is null or created_at >= season_start);
 
   select exists (
     select 1 from purchases
@@ -226,7 +247,8 @@ begin
     'free', free,
     'firstFree', first_free,
     'players', players,
-    'enforced', enforced
+    'enforced', enforced,
+    'seasonStart', season_start
   );
 end $$;
 
@@ -322,11 +344,14 @@ begin
       raise exception 'A tournament''s rounds must all be within 7 days of the first round. For a longer season, create a league.' using errcode = 'P0001';
     end if;
   else
-    if now() > lg.created_at + interval '12 months' then
+    -- Per season: 12 months from the season's start (the league's, before
+    -- seasons), and only this season's rounds count (past ones are done).
+    if now() > coalesce((pl ->> 'seasonStart')::timestamptz, lg.created_at) + interval '12 months' then
       raise exception 'This league''s 12-month season is over. Start a new season to keep playing.' using errcode = 'P0001';
     end if;
     select count(*) into played from league_events e
     where e.league_id = new.league_id
+      and not coalesce((to_jsonb(e) ->> 'past')::boolean, false)
       and (e.status = 'final' or exists (select 1 from event_scores s, unnest(s.gross) g where s.event_id = e.id and g is not null));
     if played >= 15 + (pl ->> 'extraRounds')::int then
       raise exception 'This season''s % rounds are used. Add more rounds to keep going.', 15 + (pl ->> 'extraRounds')::int using errcode = 'P0001';

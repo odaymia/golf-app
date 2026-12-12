@@ -253,6 +253,9 @@ src/
       playoffs.js   League playoffs: match play bracket with byes, or cut
                     rounds (12 -> 8 -> 4), ties, places, round setup (tested)
       fees.js       League fee tracker: due / paid / owed per player (tested)
+      seasons.js    League seasons: next season's name and format, season
+                    summary (champion, standings, each player's season),
+                    champions list, all-time records (tested)
       league.test.js, pro.test.js, pairings.test.js, sideGames.test.js
     leagueApi.js    The only league Supabase code; offline cache + score queue
     supabase.js     Supabase client (URL + publishable key; safe to ship)
@@ -344,6 +347,8 @@ supabase/clubs.sql    Club accounts: clubs, club_staff, leagues.club_id, staff o
                     league (create_club, invite_club_staff, set_league_club, …)
 supabase/signup.sql  Online sign-up: signup_info(), sign_up(), withdraw_signup()
 supabase/league_fees.sql  league_fees: each player's season fee paid / not paid (commissioners only)
+supabase/league_seasons.sql  league_seasons, league_events.season_id/past, league_season_fees,
+                    past_season_events(), start_league_season(), rename_league_season()
 supabase/public_board.sql  public_board(code): the public leaderboard link (/live/)
 supabase/chat_extras.sql  Club chat: message_reactions + react_message(), pins
                     (pin_message()), chat_seen_times() (Seen by)
@@ -1127,6 +1132,46 @@ search, sort, CSV.
   screen says to run the SQL when the table is missing). Totals: collected,
   still owed, paid x of y. Tracking only: Scribble never holds or moves
   the money.
+- Seasons (supabase/league_seasons.sql; `league/seasons.js` tested; UI
+  `components/seasons/`): a league (name, invite code, members, chat) carries
+  on season after season ("2026", "Spring 2027"); tournaments have none.
+  `league_seasons` has a row per season, the current one with `ended_at`
+  null; **leagues.settings is always the current season's format**, so
+  every screen and rule reads it unchanged. Each round has `season_id`
+  (set by a trigger from the current season, so app versions that don't
+  send it still work) and `past` (its season is over). Past rounds are
+  hidden from the plain `league_events` read by RLS and can't be changed,
+  so `loadLeague` (and old app versions) see only the current season;
+  `loadPastEvents` reads them via `past_season_events()`. Member ids stay
+  the same across seasons (one `league_members` row per person), so
+  `loadLeague`'s "anyone with a score card is playing" only counts this
+  season's rounds. League page: a "2026 season · Seasons & records" bar
+  (desktop: Seasons in the sidebar) opens `Seasons` (Champions: each
+  season, its champion and runner-up, Rename for commissioners; All-time
+  records: seasons, titles, round wins (matches won in match play), rounds,
+  points, best gross 18, by member, the current season counting so far,
+  titles only once a season ends). A past season opens read-only: the
+  same LeagueHome (`past`) with that season's settings, rounds and field
+  (`pastSeasonData`, from the summary's roster), its rounds' Results, and
+  its fee tracker for organizers (`PastFees`). **Start a new season**
+  (`NewSeason`, commissioners): refused while a round has scores but isn't
+  final; rounds with no scores move into the new season; the ending season
+  keeps its settings and `seasonSummary()` (champion: the finished
+  playoffs' winner, else everyone tied for first; standings; each
+  player's rounds/wins/best/points; the roster with teams then); its
+  `league_fees` rows move to `league_season_fees` (commissioners only) so
+  the new season starts with nobody paid; the format carries over
+  (`newSeasonSettings`: playoff seeds/rounds/picks and the sign-up close day
+  reset); the commissioner ticks who's playing (others stay in the league
+  with `plays` false, a ticked viewer joins the field). Change the format
+  after with Edit format. Plans are **per season** (docs/pricing.md):
+  billing.sql counts only rounds in the current season, 12 months from the
+  season's start, and purchases made since it started
+  (`league_season_start()`, `plan.seasonStart`); public_board.sql shows
+  only the current season. Run league_seasons.sql, then billing.sql and
+  public_board.sql again. Existing leagues became one season each (named
+  after the year of their first round), nothing deleted, codes unchanged.
+  SQL rules tested in PGlite (scratch script, not in the repo).
 - Flights (`league/flights.js`, tested; tournaments of single players,
   stroke or Stableford): `settings.flights = { count 2-6, moved }`, no
   schema change. Split by handicap index, lowest (plus first) in Flight A,
