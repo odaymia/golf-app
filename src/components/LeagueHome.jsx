@@ -10,7 +10,7 @@ import { orderEvents } from '../lib/league/season.js';
 import { placeText, pointsText, shortDate } from '../lib/display.js';
 import { useLeagueComputed } from './useLeagueComputed.js';
 import { leagueInviteText } from '../lib/appLinks.js';
-import { addMember, addToField, inviteLink, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
+import { addMember, addToField, inviteLink, mergeMember, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
 import { looksLikeEmail } from '../lib/account.js';
 import PlanCard from './PlanCard.jsx';
 import ShareBoard from './ShareBoard.jsx';
@@ -557,6 +557,11 @@ function Members({ data, computed, me, isAdmin, reload }) {
                 Save
               </button>
             </div>
+            {editing.id && !editing.userId && (
+              <p className="hint this-is-row">
+                Already joined under another name? <ThisIs spot={editing} people={data.people ?? members} busy={busy} act={act} />
+              </p>
+            )}
             {editing.id && editing.id !== me?.id && (
               <>
                 <button
@@ -606,12 +611,15 @@ function Members({ data, computed, me, isAdmin, reload }) {
 // People in the league who aren't playing: organizers running it and
 // spectators watching with the code. A commissioner can put themself in or
 // out of the field, and remove watchers.
-function NotPlaying({ data, me, isAdmin, reload }) {
+export function NotPlaying({ data, me, isAdmin, reload }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const people = data.people ?? data.members;
   const organizers = people.filter((m) => m.role === 'commissioner' && !m.plays);
   const watchers = people.filter((m) => m.role === 'viewer');
+  // Name-only spots that aren't playing: players from past seasons (or
+  // imported ones) who haven't been linked to an account yet.
+  const pastPlayers = people.filter((m) => m.role === 'member' && !m.plays && !m.userId && !m.inviteEmail);
   const act = async (fn) => {
     setBusy(true);
     setError('');
@@ -636,7 +644,7 @@ function NotPlaying({ data, me, isAdmin, reload }) {
             : [],
       )
     : [];
-  if (!meAdmin && !organizers.length && !watchers.length) return null;
+  if (!meAdmin && !organizers.length && !watchers.length && !pastPlayers.length) return null;
   return (
     <section className="people">
       <SectionHead>Not playing</SectionHead>
@@ -700,8 +708,62 @@ function NotPlaying({ data, me, isAdmin, reload }) {
           ))}
         </ul>
       )}
+      {pastPlayers.length > 0 && (
+        <>
+          <p className="muted small">From past seasons, no account yet ({pastPlayers.length})</p>
+          <ul className="lines watchers">
+            {pastPlayers.map((m) => (
+              <li key={m.id}>
+                <span>{m.name}</span>
+                {isAdmin && <ThisIs spot={m} people={people} busy={busy} act={act} />}
+              </li>
+            ))}
+          </ul>
+          {isAdmin && <p className="hint">Once one of them joins, tap This is… and pick them: their history moves onto their account.</p>}
+        </>
+      )}
       {error && <p className="search-error">{error}</p>}
     </section>
+  );
+}
+
+// "This is…": link a name-only spot to someone in the league with an account.
+export function ThisIs({ spot, people, busy, act }) {
+  const [open, setOpen] = useState(false);
+  const choices = people.filter((p) => p.userId && p.id !== spot.id).sort((a, b) => a.name.localeCompare(b.name));
+  if (!open)
+    return (
+      <span className="watcher-actions">
+        <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setOpen(true)}>
+          This is…
+        </button>
+      </span>
+    );
+  return (
+    <span className="watcher-actions">
+      <select
+        aria-label={`Who is ${spot.name}?`}
+        defaultValue=""
+        disabled={busy}
+        onChange={(e) => {
+          const into = choices.find((p) => p.id === e.target.value);
+          if (!into) return;
+          if (confirm(`Move everything of ${spot.name} (scores, past seasons, records) onto ${into.name}? The ${spot.name} spot is then removed. This can't be undone.`)) {
+            act(() => mergeMember(spot.id, into.id));
+          } else e.target.value = '';
+        }}
+      >
+        <option value="">{choices.length ? 'Pick who joined…' : 'Nobody with an account yet'}</option>
+        {choices.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+      <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setOpen(false)} aria-label="Cancel">
+        ✕
+      </button>
+    </span>
   );
 }
 

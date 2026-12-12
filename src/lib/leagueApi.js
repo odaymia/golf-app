@@ -213,6 +213,12 @@ export async function addToField(memberId, leagueId = null) {
   return call(supabase.from('league_members').update({ role: 'member', plays: true }).eq('id', memberId));
 }
 
+// "This is…": move a name-only spot (e.g. a past season's player) onto
+// someone with an account, then remove it (supabase/merge_members.sql).
+export function mergeMember(fromId, intoId) {
+  return call(supabase.rpc('merge_league_member', { p_from: fromId, p_into: intoId }));
+}
+
 export function stopWatching(leagueId) {
   return call(supabase.rpc('stop_watching', { p_league: leagueId }));
 }

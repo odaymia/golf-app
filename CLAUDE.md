@@ -349,6 +349,7 @@ supabase/signup.sql  Online sign-up: signup_info(), sign_up(), withdraw_signup()
 supabase/league_fees.sql  league_fees: each player's season fee paid / not paid (commissioners only)
 supabase/league_seasons.sql  league_seasons, league_events.season_id/past, league_season_fees,
                     past_season_events(), start_league_season(), rename_league_season()
+supabase/merge_members.sql  merge_league_member(): "This is…" moves a name-only spot onto a member
 supabase/public_board.sql  public_board(code): the public leaderboard link (/live/)
 supabase/chat_extras.sql  Club chat: message_reactions + react_message(), pins
                     (pin_message()), chat_seen_times() (Seen by)
@@ -1179,6 +1180,12 @@ search, sort, CSV.
   the playing handicaps they were played off (`course.handicaps`
   {memberId: n}, computeEvent) and Stableford points that changed partway
   (`settings.stablefordByEvent` {eventId: scoring}, `eventSettings`).
+  Name-only spots that aren't playing (past seasons' players without an
+  account) list under Members → Not playing ("From past seasons"); the
+  commissioner's **This is…** (also in a needs-account spot's editor) picks
+  who joined and `merge_league_member()` (supabase/merge_members.sql) moves
+  every score card, fee row and member id inside rounds, seasons and the
+  league's settings onto them, then removes the old spot.
 - Flights (`league/flights.js`, tested; tournaments of single players,
   stroke or Stableford): `settings.flights = { count 2-6, moved }`, no
   schema change. Split by handicap index, lowest (plus first) in Flight A,
