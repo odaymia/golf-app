@@ -52,3 +52,25 @@ describe('league fees', () => {
     expect(leagueFeeCents({ fee: 'abc' })).toBe(0);
   });
 });
+
+describe('missed-round refunds', async () => {
+  const { missedRefunds, missedText, refundTotal } = await import('./fees.js');
+  const holes = Array.from({ length: 18 }, () => ({ par: 4, hcp: 1 }));
+  const full = Array(18).fill(4);
+  const ev = (id, tier = 'regular') => ({ id, tier, course: { holes } });
+  const events = [ev('r1'), ev('r2'), ev('m1', 'major')];
+  const members = [{ id: 'a', name: 'Al' }, { id: 'b', name: 'Bo' }, { id: 'c', name: 'Cy' }];
+  const scores = { r1: { a: full, b: full, c: full }, r2: { a: full }, m1: { a: full, c: [4, 4] } };
+  it('gives $50 per missed round and $100 per missed major', () => {
+    const rows = missedRefunds({ missedRefund: { regular: 50, major: 100 } }, members, events, scores);
+    expect(rows).toEqual([
+      { memberId: 'b', name: 'Bo', missed: 1, missedMajors: 1, cents: 15000 },
+      { memberId: 'c', name: 'Cy', missed: 1, missedMajors: 1, cents: 15000 },
+    ]);
+    expect(missedText(rows[0])).toBe('1 round + 1 major');
+    expect(refundTotal(rows)).toBe(30000);
+  });
+  it('is empty without a refund rule', () => {
+    expect(missedRefunds({}, members, events, scores)).toEqual([]);
+  });
+});

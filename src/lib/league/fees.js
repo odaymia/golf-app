@@ -76,3 +76,39 @@ export function feeEntry({ feeText = '', paidText = '', paidOn = null, note = ''
   const clean = { feeCents, paidCents, paidOn: paidCents > 0 ? paidOn || null : null, note: String(note ?? '').trim().slice(0, 200) };
   return clean.feeCents == null && clean.paidCents === 0 && !clean.note ? null : clean;
 }
+
+// Money back for missed rounds (settings.missedRefund = { regular, major },
+// dollars per round missed; e.g. a fee that pre-pays every round's buy-in).
+// counted: the rounds it applies to (final, not playoffs). A player missed a
+// round when they have no full card in it. Returns
+// [{ memberId, name, missed, missedMajors, cents }] most back first, and
+// only players who missed something.
+export function missedRefunds(settings, members, counted, scores = {}) {
+  const rule = settings?.missedRefund;
+  if (!rule) return [];
+  const regular = cents(rule.regular ?? 0);
+  const major = cents(rule.major ?? rule.regular ?? 0);
+  const full = (ev, id) => {
+    const g = scores[ev.id]?.[id];
+    const n = ev.course?.holes?.length ?? 18;
+    return Array.isArray(g) && g.length >= n && g.slice(0, n).every((x) => x != null);
+  };
+  return members
+    .map((m) => {
+      const out = counted.filter((ev) => !full(ev, m.id));
+      const majors = out.filter((ev) => ev.tier === 'major').length;
+      return { memberId: m.id, name: m.name, missed: out.length - majors, missedMajors: majors, cents: (out.length - majors) * regular + majors * major };
+    })
+    .filter((r) => r.cents > 0)
+    .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name));
+}
+
+// "2 rounds + 1 major", "1 round".
+export function missedText(r) {
+  const parts = [];
+  if (r.missed) parts.push(`${r.missed} round${r.missed > 1 ? 's' : ''}`);
+  if (r.missedMajors) parts.push(`${r.missedMajors} major${r.missedMajors > 1 ? 's' : ''}`);
+  return parts.join(' + ');
+}
+
+export const refundTotal = (rows) => rows.reduce((s, r) => s + r.cents, 0);

@@ -1182,7 +1182,14 @@ search, sort, CSV.
   {memberId: n}, computeEvent) and Stableford points that changed partway
   (`settings.stablefordByEvent` {eventId: scoring}, `eventSettings`).
   Round payouts there follow `summary.roundPlaces` {eventId: {memberId:
-  place}} (rounds without it, e.g. playoffs, pay nothing).
+  place}} (rounds without it, e.g. playoffs, pay nothing); season payouts
+  follow `summary.payoutPlaces` (CGA 2026: the playoff top 3).
+- League **Payouts** tab (`SeasonMoney.jsx`, `lib/league/seasonMoney.js`,
+  tested; individual leagues with any payouts or refunds): each player's
+  season winnings, tap a name for the rounds (and season payouts) that paid
+  them, plus money back for missed rounds (`settings.missedRefund =
+  { regular, major }` dollars per round missed, out of the season fee;
+  `missedRefunds` in league/fees.js). Not in the builder yet (set in SQL).
   Name-only spots that aren't playing (past seasons' players without an
   account) list under Members → Not playing ("From past seasons"); the
   commissioner's **This is…** (also in a needs-account spot's editor) picks

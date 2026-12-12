@@ -6,6 +6,7 @@ import { MyTeeTime, TeeSheet } from './PairingsEditor.jsx';
 import { SideGamesBoard } from './SideGames.jsx';
 import { PayoutsBoard } from './Payouts.jsx';
 import { roundPayouts } from '../lib/league/payouts.js';
+import { roundRows } from '../lib/league/seasonMoney.js';
 import { playoffRoundOf, roundName } from '../lib/league/playoffs.js';
 import RoundBoard from './RoundBoard.jsx';
 import RoundManage from './RoundManage.jsx';
@@ -137,13 +138,7 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
             <PayoutsBoard
               title="Payouts · this round"
               config={roundPayouts(computed.settings, event)}
-              rows={
-                officialPlaces
-                  ? Object.entries(officialPlaces)
-                      .map(([key, position]) => ({ key, name: data.members.find((m) => m.id === key)?.name ?? '?', position }))
-                      .sort((a, b) => a.position - b.position)
-                  : result.board.map((e) => ({ key: e.key, name: e.name, position: e.position ?? null }))
-              }
+              rows={roundRows(event, data.members, result, officialPlaces ? data.past.summary : null)}
               final={final || (result.board.length > 0 && result.board.every((e) => e.complete))}
               people={settings.unit === 'individual'}
               settle={computed.settings.kind === 'tournament'}

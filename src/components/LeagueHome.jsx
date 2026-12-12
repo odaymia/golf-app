@@ -26,6 +26,8 @@ import LeagueFees from './LeagueFees.jsx';
 import PastFees from './seasons/PastFees.jsx';
 import { isPlayoffEvent, playoffRoundOf, roundName } from '../lib/league/playoffs.js';
 import { officialStandings } from '../lib/league/seasons.js';
+import { hasSeasonMoney } from '../lib/league/seasonMoney.js';
+import SeasonMoney from './SeasonMoney.jsx';
 import { ActionButton, AppHeader, Icon, LivePill, MoreMenu, PageTitle, SectionHead, StateNote, TextTabs, YouChip } from './ui.jsx';
 
 // past: a finished season (league_seasons.sql) shown read-only, with
@@ -49,6 +51,14 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
   // A past season with hand-entered standings shows those (seasons.js).
   const official = officialStandings(past?.summary);
   const table = official ? { ...computed, standings: official } : computed;
+  // Season payouts by place: the standings, or an official season's own
+  // payout finishes (summary.payoutPlaces, e.g. paid on the playoffs).
+  const payoutPlaces = official ? past.summary.payoutPlaces : null;
+  const seasonPayoutRows = (
+    payoutPlaces
+      ? table.standings.map((r) => ({ key: r.key, name: r.name, position: payoutPlaces[r.key] ?? null }))
+      : table.standings.map((r) => ({ key: r.key, name: r.name, position: (r.played ?? 1) > 0 ? r.position : null }))
+  ).sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
   const tournament = settings.kind === 'tournament';
   const planned = Math.max(settings.rounds ?? 1, events.length);
   // The next round to point at: mine to play, else the next one scheduled.
@@ -170,6 +180,7 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
           ...(hasSetup ? [['setup', 'Set up']] : []),
           ['standings', tournament ? (hasSetup ? 'Board' : 'Leaderboard') : 'Standings'],
           ...(!tournament && settings.playoffs.on ? [['playoffs', 'Playoffs']] : []),
+          ...(!tournament && hasSeasonMoney(settings) ? [['money', 'Payouts']] : []),
           ['rounds', 'Rounds'],
           ['members', tournament || past ? 'Players' : 'Members'],
         ]}
@@ -191,7 +202,7 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
               data={data}
               settings={settings}
               entrants={table.standings.length}
-              rows={table.standings.map((r) => ({ key: r.key, name: r.name, position: (r.played ?? 1) > 0 ? r.position : null }))}
+              rows={seasonPayoutRows}
               final={!!past}
               settle={false}
               meKey={me?.id}
@@ -200,6 +211,20 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
             />
           </>
         ))}
+      {tab === 'money' && !tournament && (
+        <SeasonMoney
+          settings={settings}
+          members={members}
+          events={events}
+          results={computed.results}
+          scores={data.scores}
+          official={official ? past.summary : null}
+          seasonRows={seasonPayoutRows}
+          meId={me?.id}
+          final={!!past}
+          onOpenEvent={onOpenEvent}
+        />
+      )}
       {tab === 'playoffs' && settings.playoffs.on && (
         <Playoffs data={data} computed={computed} me={me} isAdmin={isAdmin} reload={reload} onOpenEvent={onOpenEvent} />
       )}
