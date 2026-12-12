@@ -132,6 +132,35 @@ pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
 **1.0.5 (build 202612120117, uploaded Dec 12, 2026 with the Payouts page; pick this build, not 202612120042), What’s New:**
 
+(Submitted with this combined What's New, covering 1.0.3 to 1.0.5:)
+
+Lots new for golf groups, leagues and tournaments.
+
+Clubs
+• Start a private club for your golf friends, with one group chat
+• Plan a round: pick the day and course, and everyone taps I'm in or Can't make it
+• Send polls, photos and tournaments to the club
+• React to messages, pin the important ones and see who's read them
+
+Leagues
+• Seasons: your league carries on year after year with the same invite code and chat
+• Champions list, all-time records and every past season's standings and scorecards
+• A Payouts page: each player's winnings for the season, round by round
+• Playoffs: a match play bracket or cut rounds like 12, then 8, then the final 4
+• Payouts every round, with separate ones for majors
+• Organizers can track who has paid their league fee
+
+Tournaments
+• Sign up as a team: pick your teammate on the sign-up link and you're in together
+• Scramble tournaments: one score per team on each hole, with a team handicap
+• Organizers choose whether teams name themselves
+
+Also
+• Golf-style icons on feed posts
+• Updated tee ratings for Maderas Golf Club and Cottonwood
+
+(Separate 1.0.5 notes, kept for reference:)
+
 League seasons: your league carries on year after year.
 
 • Start a new season and keep the same league, invite code and chat
