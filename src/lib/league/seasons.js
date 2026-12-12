@@ -196,6 +196,22 @@ export function pastSeasonData(data, season, pastEvents) {
   };
 }
 
+// A finished season whose standings were entered by hand (a season played
+// before the league moved to Scribble, e.g. imported from a spreadsheet):
+// summary.official = true and summary.standings are the final table. The
+// read-only view shows those instead of working them out from the rounds.
+// Returns rows shaped like computeLeague's standings, or null.
+export function officialStandings(summary) {
+  if (!summary?.official || !Array.isArray(summary.standings)) return null;
+  return summary.standings.map((r) => ({
+    key: r.key,
+    name: r.name,
+    position: r.position,
+    played: r.played ?? summary.players?.[r.key]?.rounds ?? (r.position != null ? 1 : 0),
+    points: r.points ?? null,
+  }));
+}
+
 // Champions, newest first: [{ seasonId, name, current, champion, runnerUp, rounds, format }].
 export function championsList(seasons) {
   return [...seasons]
@@ -209,7 +225,8 @@ export function championsList(seasons) {
         name: s.name,
         current: !s.endedAt,
         champion: s.endedAt ? champ : null,
-        runnerUp: s.endedAt && runner ? runner.name : null,
+        // An official summary names its own runner-up (the playoffs' 2nd).
+        runnerUp: s.endedAt ? (s.summary?.runnerUp ?? runner?.name ?? null) : null,
         rounds: s.summary?.rounds ?? null,
         format: s.summary?.format ?? null,
         startedAt: s.startedAt,

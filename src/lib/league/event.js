@@ -66,7 +66,9 @@ export function computeEvent({ settings, event, members, scores, indexes }) {
   // A scramble team plays one ball off one team handicap (teamHandicap), so
   // every player on it gets the team's strokes.
   const own = Object.fromEntries(
-    members.map((m) => [m.id, playingHandicap(indexes?.[m.id] ?? m.index ?? 0, event.course, settings.handicap)]),
+    // A round imported from another app keeps the playing handicaps it was
+    // played off (course.handicaps: { memberId: n }).
+    members.map((m) => [m.id, event.course.handicaps?.[m.id] ?? playingHandicap(indexes?.[m.id] ?? m.index ?? 0, event.course, settings.handicap)]),
   );
   const scramble = isScramble(settings);
   const teamHcp = {};

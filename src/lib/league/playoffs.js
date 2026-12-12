@@ -163,6 +163,10 @@ export function playoffRoundOf(settings, eventId) {
 
 // How a round is scored: playoff rounds use the playoff format.
 export function eventSettings(settings, event) {
+  // A round with its own Stableford points (an imported season that changed
+  // its points partway through): settings.stablefordByEvent[eventId].
+  const own = event && settings.stablefordByEvent?.[event.id];
+  if (own) settings = { ...settings, stableford: own };
   if (!event || !isPlayoffEvent(settings, event.id)) return settings;
   const p = settings.playoffs;
   return { ...settings, scoring: p.format === 'bracket' ? 'match' : p.scoring };

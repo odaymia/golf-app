@@ -25,6 +25,7 @@ import Playoffs from './Playoffs.jsx';
 import LeagueFees from './LeagueFees.jsx';
 import PastFees from './seasons/PastFees.jsx';
 import { isPlayoffEvent, playoffRoundOf, roundName } from '../lib/league/playoffs.js';
+import { officialStandings } from '../lib/league/seasons.js';
 import { ActionButton, AppHeader, Icon, LivePill, MoreMenu, PageTitle, SectionHead, StateNote, TextTabs, YouChip } from './ui.jsx';
 
 // past: a finished season (league_seasons.sql) shown read-only, with
@@ -45,6 +46,9 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
 
   const viewer = !past && me?.role === 'viewer';
   const { settings } = computed;
+  // A past season with hand-entered standings shows those (seasons.js).
+  const official = officialStandings(past?.summary);
+  const table = official ? { ...computed, standings: official } : computed;
   const tournament = settings.kind === 'tournament';
   const planned = Math.max(settings.rounds ?? 1, events.length);
   // The next round to point at: mine to play, else the next one scheduled.
@@ -181,13 +185,13 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
           <TournamentBoard computed={computed} data={data} reload={reload} onOpenEvent={onOpenEvent} isAdmin={isAdmin} meId={me?.id} />
         ) : (
           <>
-            <Standings computed={computed} events={events} members={members} meId={me?.id} title={past ? `${past.name} standings` : 'Season standings'} />
+            <Standings computed={table} events={events} members={members} meId={me?.id} title={past ? `${past.name} standings` : 'Season standings'} note={official ? past.summary.note || 'Official final standings' : null} />
             <PayoutsRow
               title="Season payouts"
               data={data}
               settings={settings}
-              entrants={computed.standings.length}
-              rows={computed.standings.map((r) => ({ key: r.key, name: r.name, position: (r.played ?? 1) > 0 ? r.position : null }))}
+              entrants={table.standings.length}
+              rows={table.standings.map((r) => ({ key: r.key, name: r.name, position: (r.played ?? 1) > 0 ? r.position : null }))}
               final={!!past}
               meKey={me?.id}
               isAdmin={isAdmin}
@@ -234,7 +238,7 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
   );
 }
 
-export function Standings({ computed, events, members = [], meId = null, title }) {
+export function Standings({ computed, events, members = [], meId = null, title, note = null }) {
   const { settings, standings } = computed;
   const finals = events.filter((e) => e.status === 'final').length;
   if (!standings.length) return <StateNote title="No players yet">Standings start once players join.</StateNote>;
@@ -264,7 +268,7 @@ export function Standings({ computed, events, members = [], meId = null, title }
               ['played', 'Rds'],
               ['points', 'Points'],
             ];
-  const after =
+  const after = note ??
     (finals === 0 ? 'Fills in as rounds are marked final' : `After ${finals} completed round${finals > 1 ? 's' : ''}`) + (settings.bestOf ? ` · best ${settings.bestOf} weeks count` : '');
   return (
     <section className="season">

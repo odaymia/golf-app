@@ -211,3 +211,59 @@ describe('viewing a past season', () => {
     expect(past.plan).toBeNull();
   });
 });
+
+describe('officialStandings', () => {
+  it('returns the hand-entered table of an official summary', async () => {
+    const { officialStandings } = await import('./seasons.js');
+    const summary = {
+      official: true,
+      standings: [
+        { key: 'a', name: 'Irvin', position: 1, value: '3,113.33 pts', points: 3113.33 },
+        { key: 'b', name: 'Laurence', position: 2, value: '2,997.5 pts', points: 2997.5 },
+      ],
+      players: { a: { rounds: 10 }, b: { rounds: 9 } },
+    };
+    expect(officialStandings(summary)).toEqual([
+      { key: 'a', name: 'Irvin', position: 1, played: 10, points: 3113.33 },
+      { key: 'b', name: 'Laurence', position: 2, played: 9, points: 2997.5 },
+    ]);
+  });
+  it('is null for a season worked out from its rounds', async () => {
+    const { officialStandings } = await import('./seasons.js');
+    expect(officialStandings({ standings: [] })).toBeNull();
+    expect(officialStandings(null)).toBeNull();
+  });
+});
+
+describe('imported rounds', () => {
+  const holes = PARS.map((par, i) => ({ par, hcp: HCPS[i] }));
+  const course = { name: 'Test', holes, tee: { name: 'Blue', rating: 72, slope: 113 } };
+  const members = [{ id: 'a', name: 'A', index: 20 }, { id: 'b', name: 'B', index: 0 }];
+  const pars = PARS.slice();
+  it('keep the playing handicaps they were played off', () => {
+    const settings = leagueSettings({ scoring: 'stableford', net: true });
+    const ev = { id: 'e1', name: 'R1', status: 'final', course: { ...course, handicaps: { a: 0, b: 0 } } };
+    const c = computeLeague({ settings, members, events: [ev], scores: { e1: { a: pars, b: pars } } });
+    expect(c.results.e1.players.a.stableford).toBe(36);
+    expect(c.results.e1.players.b.stableford).toBe(36);
+  });
+  it('score with their own Stableford points', () => {
+    const acc = { preset: 'custom', points: { albatross: 9, eagle: 6, birdie: 3, par: 1, bogey: 0, double: -2, triple: -2 } };
+    const settings = leagueSettings({ scoring: 'stableford', net: true, stablefordByEvent: { e1: acc } });
+    const mk = (id) => ({ id, name: id, status: 'final', course: { ...course, handicaps: { a: 0, b: 0 } } });
+    const c = computeLeague({ settings, members, events: [mk('e1'), mk('e2')], scores: { e1: { a: pars }, e2: { a: pars } } });
+    expect(c.results.e1.players.a.stableford).toBe(18);
+    expect(c.results.e2.players.a.stableford).toBe(36);
+  });
+});
+
+describe('official runner-up', () => {
+  it('uses the summary runnerUp over the standings', async () => {
+    const { championsList } = await import('./seasons.js');
+    const [row] = championsList([
+      { id: 's1', number: 1, name: '2026', endedAt: '2026-12-10', summary: { official: true, runnerUp: 'Laurence', champion: { keys: ['w'], names: ['Wisam'] }, standings: [{ key: 'i', name: 'Irvin', position: 1 }] } },
+    ]);
+    expect(row.champion.names).toEqual(['Wisam']);
+    expect(row.runnerUp).toBe('Laurence');
+  });
+});

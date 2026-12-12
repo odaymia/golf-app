@@ -1172,6 +1172,13 @@ search, sort, CSV.
   public_board.sql again. Existing leagues became one season each (named
   after the year of their first round), nothing deleted, codes unchanged.
   SQL rules tested in PGlite (scratch script, not in the repo).
+  Seasons played before Scribble (imported, e.g. the CGA TOUR's 2026 from
+  Golf Genius: `scripts/imports/cga-2026.py` writes the SQL): the summary has
+  `official: true` and its standings are shown as entered
+  (`officialStandings`), with `runnerUp` for the Champions list; rounds keep
+  the playing handicaps they were played off (`course.handicaps`
+  {memberId: n}, computeEvent) and Stableford points that changed partway
+  (`settings.stablefordByEvent` {eventId: scoring}, `eventSettings`).
 - Flights (`league/flights.js`, tested; tournaments of single players,
   stroke or Stableford): `settings.flights = { count 2-6, moved }`, no
   schema change. Split by handicap index, lowest (plus first) in Flight A,
