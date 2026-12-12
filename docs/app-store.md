@@ -130,7 +130,7 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
-**1.0.5 (build 202612120042, uploaded Dec 12, 2026), What’s New:**
+**1.0.5 (build 202612120117, uploaded Dec 12, 2026 with the Payouts page; pick this build, not 202612120042), What’s New:**
 
 League seasons: your league carries on year after year.
 
@@ -138,6 +138,7 @@ League seasons: your league carries on year after year.
 • A champions list and all-time records for every league
 • Look back at past seasons: standings, rounds and every scorecard
 • Commissioners can link a past season's player to their Scribble account
+• A Payouts page: each player's winnings for the season, round by round
 • Updated tee ratings for Maderas Golf Club and Cottonwood
 
 **1.0.4 (build 202612092123, uploaded Dec 9, 2026 with league playoffs and the chat fix; pick this build, not 202612092103, 202612091528 or 202612091420), What’s New:**
