@@ -247,7 +247,7 @@ function PlayoffPayouts({ data, p, state, entrants, isAdmin, people, meKey, save
     <Disclosure className="payouts-row" title="Playoff payouts" defaultOpen={!!state?.positions && cfg.on} value={cfg.on ? `${formatMoney(purse)} purse` : 'Off'}>
       {cfg.on &&
         (state?.positions ? (
-          <PayoutsBoard title={null} config={cfg} rows={state.positions} final={state.final} people={people} meKey={meKey} />
+          <PayoutsBoard title={null} config={cfg} rows={state.positions} final={state.final} people={people} settle={false} meKey={meKey} />
         ) : (
           <>
             <p className="hint">Paid by playoff finish once the champion is decided.</p>

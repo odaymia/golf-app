@@ -1072,7 +1072,8 @@ search, sort, CSV.
   the whole purse); only as many places paid as players placed; ties split
   the places they cover to the cent. From entries, balances = winnings −
   entry and `settle()` gives the fewest payments (individuals only; teams
-  just see amounts); a fixed purse has no settle-up. Every format except
+  just see amounts); leagues show amounts won only, no "Who pays
+  whom" (their fees are collected up front); a fixed purse has no settle-up. Every format except
   match play (so not Ryder Cups or match-play leagues). Set when creating or
   editing a tournament/league (LeagueBuilder step "3. Payouts", right after scoring ->
   `leagues.settings.payouts`), or later by the commissioner on the
@@ -1180,6 +1181,8 @@ search, sort, CSV.
   the playing handicaps they were played off (`course.handicaps`
   {memberId: n}, computeEvent) and Stableford points that changed partway
   (`settings.stablefordByEvent` {eventId: scoring}, `eventSettings`).
+  Round payouts there follow `summary.roundPlaces` {eventId: {memberId:
+  place}} (rounds without it, e.g. playoffs, pay nothing).
   Name-only spots that aren't playing (past seasons' players without an
   account) list under Members → Not playing ("From past seasons"); the
   commissioner's **This is…** (also in a needs-account spot's editor) picks

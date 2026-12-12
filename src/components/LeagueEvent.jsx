@@ -40,6 +40,10 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
   const settings = computed.eventSettings?.[event.id] ?? computed.settings;
   const playoffIndex = playoffRoundOf(computed.settings, event.id);
   const final = event.status === 'final';
+  // A past season with official results (seasons.js officialStandings) pays
+  // each round by its official finishes; rounds without them pay nothing here.
+  const official = !!data.past?.summary?.official;
+  const officialPlaces = official ? (data.past.summary.roundPlaces?.[event.id] ?? null) : null;
   const canScore = !final || isAdmin;
 
   const leagueName = data.league.name;
@@ -129,13 +133,20 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
           {final && me && !viewer && (
             <MyFoursomeGames event={event} members={data.members} scores={data.scores[event.id] ?? {}} indexes={computed.indexes[event.id] ?? {}} handicap={settings.handicap} me={me} />
           )}
-          {settings.scoring !== 'match' && (
+          {settings.scoring !== 'match' && (!official || officialPlaces) && (
             <PayoutsBoard
               title="Payouts · this round"
               config={roundPayouts(computed.settings, event)}
-              rows={result.board.map((e) => ({ key: e.key, name: e.name, position: e.position ?? null }))}
+              rows={
+                officialPlaces
+                  ? Object.entries(officialPlaces)
+                      .map(([key, position]) => ({ key, name: data.members.find((m) => m.id === key)?.name ?? '?', position }))
+                      .sort((a, b) => a.position - b.position)
+                  : result.board.map((e) => ({ key: e.key, name: e.name, position: e.position ?? null }))
+              }
               final={final || (result.board.length > 0 && result.board.every((e) => e.complete))}
               people={settings.unit === 'individual'}
+              settle={computed.settings.kind === 'tournament'}
               meKey={me?.id}
             />
           )}

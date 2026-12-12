@@ -193,6 +193,7 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
               entrants={table.standings.length}
               rows={table.standings.map((r) => ({ key: r.key, name: r.name, position: (r.played ?? 1) > 0 ? r.position : null }))}
               final={!!past}
+              settle={false}
               meKey={me?.id}
               isAdmin={isAdmin}
               reload={reload}

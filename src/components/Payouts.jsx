@@ -100,14 +100,16 @@ export function PayoutsEditor({ cfg, onChange, entrants = 0, title = 'Payouts by
 // Everyone: who's in the money. rows: [{ key, name, position }] best first.
 // final: the round/tournament is over (else "if it ended now").
 // people: settle-up only between individual players (not teams).
-export function PayoutsBoard({ config, rows, final, people = true, meKey, title = 'Payouts' }) {
+// settle=false: amounts won only, no "Who pays whom" (leagues collect
+// their fees up front, so winnings come out of that).
+export function PayoutsBoard({ config, rows, final, people = true, settle: showSettle = true, meKey, title = 'Payouts' }) {
   const cfg = normalizePayouts(config);
   if (!cfg.on || !rows.length) return null;
   const r = computePayouts(cfg, rows);
   const name = (k) => rows.find((x) => x.key === k)?.name ?? '?';
   const paid = r.lines.filter((l) => l.cents > 0);
   let payments = [];
-  if (r.balances && people) {
+  if (r.balances && people && showSettle) {
     try {
       payments = settle(r.balances);
     } catch {
@@ -145,7 +147,7 @@ export function PayoutsBoard({ config, rows, final, people = true, meKey, title 
           <p className="hint">Everyone&apos;s entry is netted against what they win. Pay each other directly (cash, Venmo).</p>
         </>
       )}
-      {r.fromEntries && !people && <p className="hint">Each team collects its entries and splits its winnings.</p>}
+      {r.fromEntries && !people && showSettle && <p className="hint">Each team collects its entries and splits its winnings.</p>}
     </section>
   );
 }
@@ -193,13 +195,13 @@ export function SavedPayoutsEditor({ data, settings, entrants, reload, title = '
 
 // Season / tournament payouts as one row to open: who's in the money, and
 // for the commissioner the setup. Members see nothing while it's off.
-export function PayoutsRow({ title, data, settings, entrants, rows, final, meKey, isAdmin, reload }) {
+export function PayoutsRow({ title, data, settings, entrants, rows, final, meKey, isAdmin, reload, settle = true }) {
   const cfg = normalizePayouts(settings.payouts);
   if (settings.scoring === 'match' || (!cfg.on && !isAdmin)) return null;
   const people = settings.unit === 'individual';
   return (
     <Disclosure className="payouts-row" title={title} value={cfg.on ? `${formatMoney(purseCents(cfg, rows.length))} purse` : 'Off'}>
-      <PayoutsBoard title={null} config={settings.payouts} rows={rows} final={final} people={people} meKey={meKey} />
+      <PayoutsBoard title={null} config={settings.payouts} rows={rows} final={final} people={people} settle={settle} meKey={meKey} />
       {isAdmin && <SavedPayoutsEditor title={title} data={data} settings={settings} entrants={entrants} reload={reload} />}
     </Disclosure>
   );
