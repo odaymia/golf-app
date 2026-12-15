@@ -135,7 +135,17 @@ export function leagueRoundProblem({ events, scores, createdAt, extraRounds = 0,
 export function addRoundProblem(data, date, live = plansLive()) {
   if (data.plan?.club) return null;
   const kind = data.league.settings?.kind ?? 'league';
-  if (kind === 'tournament') return tournamentDateProblem(data.events.map((e) => e.date), date, live);
+  if (kind === 'tournament') {
+    // The field must fit what's paid for (an annual tournament run again
+    // keeps last year's players: this year's plan comes first).
+    const field = data.plan
+      ? fieldSizeProblem(
+          { kind, players: data.plan.players ?? data.members.length, paidTier: data.plan.paidTier, firstFree: !!data.plan.firstFree, club: !!data.plan.club },
+          live,
+        )
+      : null;
+    return field ?? tournamentDateProblem(data.events.map((e) => e.date), date, live);
+  }
   // A league plan is per season (league_seasons.sql): 12 months from the season's start.
   const start = data.plan?.seasonStart ?? data.season?.startedAt ?? data.league.createdAt;
   return leagueRoundProblem({ events: data.events, scores: data.scores, createdAt: start, extraRounds: data.plan?.extraRounds ?? 0 }, live);

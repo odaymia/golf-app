@@ -224,6 +224,12 @@ export function ReviewStep({ d, s, set, setTop, rounds, goTo, club }) {
       {club && <p className="hint">For {club.name}. All of its staff can run it.</p>}
       <Toggle label="I’m playing in this tournament" checked={d.playing} onChange={(playing) => setTop({ playing })} />
       {!d.playing && <p className="hint">You’ll run it (rounds, groups, scores) without being on the leaderboard.</p>}
+      <Toggle label="We play it every year" checked={!!s.annual} onChange={(annual) => set({ annual })} />
+      <p className="hint">
+        {s.annual
+          ? 'Annual: when it’s done, run it again next year with the same players. Every year’s results stay, and everyone gets lifetime records and championships.'
+          : 'Turn on for a yearly tournament (a club championship, your group’s Ryder Cup) to keep every year’s results and lifetime records.'}
+      </p>
 
       <Part title="Players" onEdit={() => goTo(0)}>
         <p className="rv-main">{s.fieldSize} players</p>

@@ -144,7 +144,8 @@ revoke all on function public.my_free_access() from public, anon;
 grant execute on function public.my_free_access() to authenticated;
 
 -- When the league's current season started (league_seasons.sql); null for
--- tournaments and before that file has been run.
+-- one-off tournaments and before that file has been run. For an annual
+-- tournament: when this year's edition started.
 create or replace function public.league_season_start(p_league uuid)
 returns timestamptz
 language plpgsql stable security definer set search_path = public as $$
@@ -156,6 +157,19 @@ begin
   return v;
 end $$;
 revoke all on function public.league_season_start(uuid) from public, anon, authenticated;
+
+-- Which season / edition the league is on (1 before league_seasons.sql).
+create or replace function public.league_season_number(p_league uuid)
+returns int
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v int;
+begin
+  if to_regclass('public.league_seasons') is null then return 1; end if;
+  execute 'select number from public.league_seasons where league_id = $1 and ended_at is null' into v using p_league;
+  return coalesce(v, 1);
+end $$;
+revoke all on function public.league_season_number(uuid) from public, anon, authenticated;
 
 -- What a league / tournament has paid for -------------------------------------------
 create or replace function public.plan_for_league(p_league uuid)
@@ -178,14 +192,15 @@ begin
   if lg.id is null then return null; end if;
   v_kind := case when lg.settings ->> 'kind' = 'tournament' then 'tournament' else 'league' end;
 
-  -- A league plan is per season (league_seasons.sql): only what was bought
-  -- since the current season started counts.
+  -- A league plan is per season (league_seasons.sql), and an annual
+  -- tournament's per edition (each year is paid for again): only what was
+  -- bought since the current season / edition started counts.
   season_start := public.league_season_start(p_league);
 
   select t.key, t.max_players, coalesce(sum(p.amount_cents) over (), 0) as spent into paid
   from purchases p join plan_tiers t on t.kind = p.product and t.key = p.tier
   where p.league_id = p_league and p.product = v_kind and p.status = 'paid'
-    and (v_kind = 'tournament' or season_start is null or p.created_at >= season_start)
+    and (season_start is null or p.created_at >= season_start)
   order by t.max_players desc nulls first
   limit 1;
 
@@ -218,8 +233,9 @@ begin
     ) into free;
   end if;
 
-  if v_kind = 'tournament' then
-    -- The organizer's first tournament is free at any size up to 144.
+  if v_kind = 'tournament' and public.league_season_number(p_league) = 1 then
+    -- The organizer's first tournament is free at any size up to 144 (its
+    -- first year only: running an annual tournament again is a new plan).
     select not exists (
       select 1 from leagues o
       where o.created_by = lg.created_by and o.id <> lg.id
@@ -248,7 +264,8 @@ begin
     'firstFree', first_free,
     'players', players,
     'enforced', enforced,
-    'seasonStart', season_start
+    'seasonStart', season_start,
+    'edition', public.league_season_number(p_league)
   );
 end $$;
 
@@ -323,7 +340,8 @@ create trigger league_members_field_size
   for each row execute function public.check_field_size();
 
 -- Refuse a round past the plan: tournaments within 7 days of the first
--- round; leagues 15 played rounds (+ add-ons) within 12 months.
+-- round and a field that fits what's paid (this year's plan, for an annual
+-- tournament run again); leagues 15 played rounds (+ add-ons) within 12 months.
 create or replace function public.check_round_limit()
 returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -338,11 +356,23 @@ begin
   select * into lg from leagues where id = new.league_id;
   if pl ->> 'kind' = 'tournament' then
     if new.event_date is null then return new; end if;
+    -- This edition's rounds only (an annual tournament's past years are done).
     select least(min(event_date), new.event_date), greatest(max(event_date), new.event_date)
-      into first_day, last_day from league_events where league_id = new.league_id and event_date is not null;
+      into first_day, last_day from league_events e where e.league_id = new.league_id and e.event_date is not null
+        and not coalesce((to_jsonb(e) ->> 'past')::boolean, false);
     if last_day - first_day > 6 then
       raise exception 'A tournament''s rounds must all be within 7 days of the first round. For a longer season, create a league.' using errcode = 'P0001';
     end if;
+    -- The field must fit what's paid for this year: running an annual
+    -- tournament again keeps last year's players, so its rounds wait for
+    -- this year's plan.
+    declare
+      v_msg text := public.field_size_problem(new.league_id, (pl ->> 'players')::int);
+    begin
+      if v_msg is not null then
+        raise exception '%', v_msg using errcode = 'P0001';
+      end if;
+    end;
   else
     -- Per season: 12 months from the season's start (the league's, before
     -- seasons), and only this season's rounds count (past ones are done).

@@ -109,6 +109,9 @@ export default function PlanCard({ data, reload }) {
         {players} player{players === 1 ? '' : 's'}
         {kind === 'league' && !club ? ` · ${used} of ${cap} rounds played this season` : ''}
       </p>
+      {kind === 'tournament' && (plan?.edition ?? 1) > 1 && data.season && !club && (
+        <p className="muted small">Annual: each year is its own plan. This plan is for {data.season.name}.</p>
+      )}
       {need && <p className="plan-over">{players} players is more than this plan covers. New players can’t be added until it’s upgraded.</p>}
       {note && <p className="plan-note">{note}</p>}
       {plan && !club && !(kind === 'tournament' && plan.firstFree) && (

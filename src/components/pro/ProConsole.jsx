@@ -84,7 +84,9 @@ export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onL
               {label}
             </button>
           ))}
-          {onSeasons && !tournament && <button onClick={onSeasons}>Seasons{data.season ? ` · ${data.season.name}` : ''}</button>}
+          {onSeasons && (!tournament || data.league.settings?.annual || data.seasons?.some((x) => x.endedAt)) && (
+            <button onClick={onSeasons}>{tournament ? 'Past years' : 'Seasons'}{data.season ? ` · ${data.season.name}` : ''}</button>
+          )}
         </nav>
         <div className="pro-invite">
           <span>Invite code</span>

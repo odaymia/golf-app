@@ -64,6 +64,16 @@ describe('plan limits', () => {
     const league = { league: { settings: {}, createdAt: new Date().toISOString() }, events: [], scores: {} };
     expect(addRoundProblem(league, '2027-01-01', true)).toBe(null);
   });
+
+  it('an annual tournament run again: rounds wait for this year’s plan', () => {
+    const base = { league: { settings: { kind: 'tournament', annual: true } }, events: [], scores: {}, members: [] };
+    const unpaid = { ...base, plan: { players: 20, paidTier: null, firstFree: false, club: false } };
+    expect(addRoundProblem(unpaid, '2027-09-01', true)).toMatch(/\$19\.99/);
+    expect(addRoundProblem(unpaid, '2027-09-01', false)).toBe(null); // plans off
+    expect(addRoundProblem({ ...base, plan: { players: 20, paidTier: 'up40' } }, '2027-09-01', true)).toBe(null);
+    expect(addRoundProblem({ ...base, plan: { players: 6, paidTier: null } }, '2027-09-01', true)).toBe(null); // free up to 8
+    expect(addRoundProblem({ ...base, plan: { players: 20, club: true } }, '2027-09-01', true)).toBe(null);
+  });
 });
 
 describe('new tournament: free or paid', () => {

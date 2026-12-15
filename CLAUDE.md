@@ -256,6 +256,8 @@ src/
       seasons.js    League seasons: next season's name and format, season
                     summary (champion, standings, each player's season),
                     champions list, all-time records (tested)
+      annual.js     Annual tournaments: match records per format / opponent,
+                    tournament champion and score, lifetime stats (tested)
       league.test.js, pro.test.js, pairings.test.js, sideGames.test.js
     leagueApi.js    The only league Supabase code; offline cache + score queue
     supabase.js     Supabase client (URL + publishable key; safe to ship)
@@ -349,6 +351,7 @@ supabase/signup.sql  Online sign-up: signup_info(), sign_up(), withdraw_signup()
 supabase/league_fees.sql  league_fees: each player's season fee paid / not paid (commissioners only)
 supabase/league_seasons.sql  league_seasons, league_events.season_id/past, league_season_fees,
                     past_season_events(), start_league_season(), rename_league_season()
+                    (also annual tournaments' years)
 supabase/merge_members.sql  merge_league_member(): "This is…" moves a name-only spot onto a member
 supabase/public_board.sql  public_board(code): the public leaderboard link (/live/)
 supabase/chat_extras.sql  Club chat: message_reactions + react_message(), pins
@@ -693,7 +696,7 @@ club plan's payment is still off.
 Plan in docs/pricing.md (organizers pay, players never do; priced by field
 size): casual free up to 8 players; Crew $49/yr (recurring group, not
 built); tournament free up to 8 / $19.99 up to 40 / $49 up to 144, first
-one free, rounds within 7 days; league $99 up to 16 / $199 up to 60 / $349
+one free, rounds within 7 days, an annual tournament pays again each year; league $99 up to 16 / $199 up to 60 / $349
 for 61+ per season (15 played rounds or 12 months, add-on rounds); club
 $999/yr ($499 founding). Limits and prices (cents) in `lib/plans.js`
 (tested) behind `PLANS_LIVE = false`; checked in casual Setup (player
@@ -1136,7 +1139,8 @@ search, sort, CSV.
   the money.
 - Seasons (supabase/league_seasons.sql; `league/seasons.js` tested; UI
   `components/seasons/`): a league (name, invite code, members, chat) carries
-  on season after season ("2026", "Spring 2027"); tournaments have none.
+  on season after season ("2026", "Spring 2027"); tournaments have none
+  unless annual (see "Annual tournaments" below).
   `league_seasons` has a row per season, the current one with `ended_at`
   null; **leagues.settings is always the current season's format**, so
   every screen and rule reads it unchanged. Each round has `season_id`
@@ -1184,6 +1188,40 @@ search, sort, CSV.
   Round payouts there follow `summary.roundPlaces` {eventId: {memberId:
   place}} (rounds without it, e.g. playoffs, pay nothing); season payouts
   follow `summary.payoutPlaces` (CGA 2026: the playoff top 3).
+- Annual tournaments (`settings.annual`; `league/annual.js` tested, SQL in
+  league_seasons.sql + billing.sql; UI reuses `components/seasons/` plus
+  `Lifetime.jsx`): a tournament played every year (the group's Ryder Cup,
+  a club championship) uses the league seasons machinery, each year being a
+  season ("edition"). Switch: "We play it every year" in New tournament →
+  Name it and check it and in its format settings; turning it on later makes
+  edition 1 (named for the year of its first round) with its rounds
+  (`leagues_first_season` trigger, also on settings update). When the year
+  is done (`editionFinished`), the organizer sees **Run it again for 2027**
+  (tournament home panel, Past years screen): `NewSeason` in tournament
+  wording calls `start_league_season()` (allowed for annual tournaments
+  only; final rounds become past, rounds with no scores are deleted rather
+  than moved), ticks who's back, keeps or clears teams/sides (`setTeam`),
+  settings via `newEditionSettings` (sign-up close day and hand-moved
+  flights reset). The tournament page shows a "2026 · Past years & records"
+  bar; **Past years** (`Seasons` with `annual`): Champions (each year's
+  winner, a side for a Ryder Cup, "Cup tied" when level, and the final
+  score `summary.score`, "USA 14½ – 9½ Europe") and Player records
+  (`lifetimeStats`: years, titles, W-L-H and points for match play, best
+  finish / average gross / best round for stroke and Stableford). Tap a
+  name (also from "Lifetime records" under the Players tab) for
+  `PlayerRecord`: championships and years, record per match format
+  (`formatRows`; split stretches count in their own format), head to head
+  and partners (`versusRows`), year by year. Summaries (`seasonSummary`)
+  now carry `kind`, tournament champions (`tournamentChampion`), and per
+  player `match` (`matchRecords`: decided matches only; a 2 vs 2 match
+  counts for both partners) and `rounds18`/`gross18`. Pricing: each year
+  is its own tournament plan (`plan_for_league` counts purchases since the
+  edition started, `firstFree` only in edition 1, reports `edition`); with
+  plans on, a run-again tournament can't add rounds until the field fits
+  this year's plan (`check_round_limit`, `addRoundProblem`); the 7-day
+  window counts only this year's rounds. Run league_seasons.sql, then
+  billing.sql again. SQL rules tested in PGlite (scratch script, not in the
+  repo).
 - League **Payouts** tab (`SeasonMoney.jsx`, `lib/league/seasonMoney.js`,
   tested; individual leagues with any payouts or refunds): each player's
   season winnings, tap a name for the rounds (and season payouts) that paid

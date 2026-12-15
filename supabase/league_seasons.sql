@@ -19,7 +19,10 @@
 --     past_season_events().
 --   * league_season_fees: each finished season's fee tracker, moved out of
 --     league_fees when the season ends (commissioners only, like league_fees).
---   * Tournaments don't have seasons.
+--   * Tournaments don't have seasons, except annual ones (settings.annual,
+--     e.g. a yearly Ryder Cup): each year is a season (an "edition"), and
+--     start_league_season runs it again for the next year. A tournament
+--     gets its first edition when it's created annual or switched to annual.
 --
 -- Existing leagues: each becomes a league with one season (named after the
 -- year of its first round), holding all its rounds. Nothing is deleted and
@@ -97,29 +100,47 @@ drop trigger if exists league_events_season_guard on public.league_events;
 create trigger league_events_season_guard before insert or update on public.league_events
   for each row execute function public.league_events_season_guard();
 
--- A new league starts with its first season, named after this year.
+-- A new league starts with its first season, named after this year; an
+-- annual tournament gets its first edition when it's created annual or
+-- switched to annual later (named after the year of its first round, and
+-- holding the rounds it already has).
 create or replace function public.leagues_first_season() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
 begin
-  if coalesce(new.settings ->> 'kind', 'league') <> 'tournament' then
-    insert into league_seasons (league_id, number, name, started_at)
-      values (new.id, 1, to_char(now() at time zone 'America/Los_Angeles', 'YYYY'), new.created_at)
-      on conflict do nothing;
+  if coalesce(new.settings ->> 'kind', 'league') = 'tournament'
+     and coalesce((new.settings ->> 'annual')::boolean, false) is not true then
+    return new;
+  end if;
+  if exists (select 1 from league_seasons where league_id = new.id) then return new; end if;
+  insert into league_seasons (league_id, number, name, started_at)
+    values (new.id, 1,
+      coalesce(to_char((select min(e.event_date) from league_events e where e.league_id = new.id), 'YYYY'),
+               to_char(now() at time zone 'America/Los_Angeles', 'YYYY')),
+      new.created_at)
+    on conflict do nothing
+    returning id into v_id;
+  if v_id is not null then
+    perform set_config('scribble.seasons', 'on', true);
+    update league_events set season_id = v_id where league_id = new.id and not past and season_id is null;
+    perform set_config('scribble.seasons', '', true);
   end if;
   return new;
 end $$;
 drop trigger if exists leagues_first_season on public.leagues;
-create trigger leagues_first_season after insert on public.leagues
+create trigger leagues_first_season after insert or update of settings on public.leagues
   for each row execute function public.leagues_first_season();
 
--- Existing leagues: one season each, holding every round they have.
+-- Existing leagues (and annual tournaments): one season each, holding every
+-- round they have.
 insert into public.league_seasons (league_id, number, name, started_at)
 select l.id, 1,
   coalesce(to_char((select min(e.event_date) from public.league_events e where e.league_id = l.id), 'YYYY'),
            to_char(l.created_at at time zone 'America/Los_Angeles', 'YYYY')),
   l.created_at
 from public.leagues l
-where coalesce(l.settings ->> 'kind', 'league') <> 'tournament'
+where (coalesce(l.settings ->> 'kind', 'league') <> 'tournament' or coalesce((l.settings ->> 'annual')::boolean, false))
   and not exists (select 1 from public.league_seasons s where s.league_id = l.id);
 
 do $$
@@ -185,9 +206,11 @@ revoke all on function public.rename_league_season(uuid, text) from public, anon
 grant execute on function public.rename_league_season(uuid, text) to authenticated;
 
 -- Starting the next season (commissioners) ----------------------------------
--- Ends the current season and starts the next one:
+-- Ends the current season and starts the next one (for an annual tournament:
+-- runs it again for the next year, a new edition):
 --   * refuses while a round has scores but isn't final (finish or delete it
---     first); rounds with no scores yet move into the new season;
+--     first); rounds with no scores yet move into the new season (an annual
+--     tournament's are removed: next year's rounds are set up new);
 --   * the finished season keeps the settings it was played under and
 --     p_summary (worked out by the app: standings, champion, players);
 --   * its fee tracker moves to league_season_fees (the new season starts
@@ -211,14 +234,16 @@ begin
   if lg.id is null or not public.is_league_admin(p_league) then
     raise exception 'Only the commissioner can start a new season' using errcode = 'P0001';
   end if;
-  if coalesce(lg.settings ->> 'kind', 'league') = 'tournament' then
-    raise exception 'Tournaments don''t have seasons' using errcode = 'P0001';
+  if coalesce(lg.settings ->> 'kind', 'league') = 'tournament'
+     and coalesce((lg.settings ->> 'annual')::boolean, false) is not true then
+    raise exception 'Only annual tournaments run again. Turn on "Annual" in its format first.' using errcode = 'P0001';
   end if;
   if coalesce(trim(p_name), '') = '' or char_length(trim(p_name)) > 40 then
     raise exception 'A season name is 1 to 40 characters' using errcode = 'P0001';
   end if;
-  if p_settings is null or jsonb_typeof(p_settings) <> 'object' or coalesce(p_settings ->> 'kind', 'league') = 'tournament' then
-    raise exception 'The new season needs a league format' using errcode = 'P0001';
+  if p_settings is null or jsonb_typeof(p_settings) <> 'object'
+     or coalesce(p_settings ->> 'kind', 'league') <> coalesce(lg.settings ->> 'kind', 'league') then
+    raise exception 'The new season needs a % format', coalesce(lg.settings ->> 'kind', 'league') using errcode = 'P0001';
   end if;
   if p_summary is not null and (jsonb_typeof(p_summary) <> 'object' or length(p_summary::text) > 500000) then
     raise exception 'Season summary is too big' using errcode = 'P0001';
@@ -259,8 +284,13 @@ begin
     returning id into v_new;
 
   -- Final rounds stay with the season that ended; unplayed ones move on.
+  -- An annual tournament's unplayed rounds are last year's dates, so they're
+  -- removed instead (no scores: nothing is lost); next year's are set up new.
   update league_events set past = true
     where league_id = p_league and not past and status = 'final';
+  if coalesce(lg.settings ->> 'kind', 'league') = 'tournament' then
+    delete from league_events where league_id = p_league and not past;
+  end if;
   update league_events set season_id = v_new
     where league_id = p_league and not past;
 

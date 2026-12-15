@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import TournamentSetup from './tournament/TournamentSetup.jsx';
 import AddRound from './AddRound.jsx';
 import AddMembers from './AddMembers.jsx';
@@ -25,7 +25,9 @@ import Playoffs from './Playoffs.jsx';
 import LeagueFees from './LeagueFees.jsx';
 import PastFees from './seasons/PastFees.jsx';
 import { isPlayoffEvent, playoffRoundOf, roundName } from '../lib/league/playoffs.js';
-import { officialStandings } from '../lib/league/seasons.js';
+import { nextSeasonName, officialStandings, seasonSummary } from '../lib/league/seasons.js';
+import { editionFinished, isAnnual, lifetimeStats } from '../lib/league/annual.js';
+import { LifetimeTable } from './seasons/Lifetime.jsx';
 import { hasSeasonMoney } from '../lib/league/seasonMoney.js';
 import SeasonMoney from './SeasonMoney.jsx';
 import { ActionButton, AppHeader, Icon, LivePill, MoreMenu, PageTitle, SectionHead, StateNote, TextTabs, YouChip } from './ui.jsx';
@@ -33,7 +35,9 @@ import { ActionButton, AppHeader, Icon, LivePill, MoreMenu, PageTitle, SectionHe
 // past: a finished season (league_seasons.sql) shown read-only, with
 // data from pastSeasonData(); realAdmin then says whether I run the league
 // (to show that season's fee tracker). onSeasons opens the Seasons screen.
-export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat, onBack, onSeasons = null, past = null, realAdmin = false }) {
+// Annual tournaments (league/annual.js): onRunAgain opens Run it again,
+// onPlayerRecord(memberId) a player's lifetime record.
+export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat, onBack, onSeasons = null, onRunAgain = null, onPlayerRecord = null, past = null, realAdmin = false }) {
   const computed = useLeagueComputed(data);
   const isAdmin = !past && me?.role === 'commissioner';
   const { league, members, events } = data;
@@ -60,6 +64,13 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
       : table.standings.map((r) => ({ key: r.key, name: r.name, position: (r.played ?? 1) > 0 ? r.position : null }))
   ).sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
   const tournament = settings.kind === 'tournament';
+  // An annual tournament (or one that was): past years and lifetime records.
+  const annual = tournament && !past && !!data.season && (isAnnual(settings) || (data.seasons ?? []).some((x) => x.endedAt));
+  const runAgain = annual && isAdmin && isAnnual(settings) && onRunAgain && editionFinished(settings, events);
+  const lifetime = useMemo(
+    () => (annual ? lifetimeStats((data.seasons ?? []).map((x) => (x.endedAt ? x : { ...x, summary: seasonSummary(data, computed) }))) : []),
+    [annual, data, computed],
+  );
   const planned = Math.max(settings.rounds ?? 1, events.length);
   // The next round to point at: mine to play, else the next one scheduled.
   const nextRound = past ? null : playRound ?? orderEvents(events).find((e) => e.status !== 'final' && (e.date ?? '') >= today) ?? null;
@@ -99,7 +110,7 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
     <div className={`screen lh ${dock ? 'has-dock' : ''}`}>
       <AppHeader
         layout="split"
-        back={{ label: past ? 'Seasons' : 'Golf', onClick: onBack }}
+        back={{ label: past ? (tournament ? 'Past years' : 'Seasons') : 'Golf', onClick: onBack }}
         action={
           past ? null : <>
             {!tournament && !viewer && (
@@ -133,8 +144,15 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
       </PageTitle>
       {past ? (
         <p className="watch-note ssn-past-note">
-          <strong>{past.name} season</strong> · finished {past.endedAt ? new Date(past.endedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}. Read-only.
+          <strong>{past.name}{tournament ? '' : ' season'}</strong> · finished {past.endedAt ? new Date(past.endedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}. Read-only.
         </p>
+      ) : annual && onSeasons ? (
+        <button className="ssn-bar" onClick={onSeasons}>
+          <strong>{data.season.name}</strong>
+          <span className="ssn-bar-link">
+            Past years &amp; records <Icon name="next" size={18} />
+          </span>
+        </button>
       ) : (
         !tournament &&
         data.season &&
@@ -146,6 +164,18 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
             </span>
           </button>
         )
+      )}
+      {runAgain && (
+        <section className="panel on-pine next-round run-again">
+          <div>
+            <p className="eyebrow">{data.season.name} is done</p>
+            <h2>Same time next year?</h2>
+            <span>Keeps the name, players and chat. This year’s results stay under Past years.</span>
+          </div>
+          <button className="btn citron-btn" onClick={onRunAgain}>
+            Run it again for {nextSeasonName(data.seasons ?? [])}
+          </button>
+        </section>
       )}
       {data.offline && <div className="card warn-box">No connection: showing the last copy on this phone.</div>}
       {data.pending > 0 && (
@@ -231,6 +261,12 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
       {tab === 'rounds' && <Rounds data={data} computed={computed} isAdmin={isAdmin} meId={me?.id} reload={reload} onOpenEvent={onOpenEvent} />}
       {tab === 'members' && !viewer && !past && <SignupCard data={data} me={me} isAdmin={isAdmin} reload={reload} onLeft={onBack} />}
       {tab === 'members' && <Members data={data} computed={computed} me={me} isAdmin={isAdmin} reload={reload} />}
+      {tab === 'members' && annual && lifetime.length > 0 && onPlayerRecord && (
+        <section className="season life-home">
+          <SectionHead sub={`Every year of ${league.name}${data.season ? `, ${data.season.name} so far` : ''}. Tap a name for their record.`}>Lifetime records</SectionHead>
+          <LifetimeTable rows={lifetime} match={settings.scoring === 'match'} meId={me?.id} onOpen={onPlayerRecord} />
+        </section>
+      )}
       {tab === 'members' && isAdmin && !tournament && <LeagueFees data={data} reload={reload} />}
       {tab === 'members' && past && realAdmin && <PastFees data={data} season={past} />}
       {tab !== 'setup' && !viewer && !past && (

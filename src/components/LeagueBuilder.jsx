@@ -86,6 +86,16 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
         </label>
         <p className="hint">{describeLeague(s)}</p>
         {!league && club && <p className="hint">For {club.name}. All of its staff can run it.</p>}
+        {isTournament && (
+          <>
+            <Toggle label="We play it every year" checked={!!s.annual} onChange={(annual) => set({ annual })} />
+            <p className="hint">
+              {s.annual
+                ? 'Annual: when this year is done, Run it again starts next year with the same players. Past years and lifetime records stay.'
+                : 'Annual tournaments keep every year’s results and give players lifetime records and championships.'}
+            </p>
+          </>
+        )}
         {!league && (
           <>
             <Toggle label="I’m playing in this league" checked={playing} onChange={setPlaying} />

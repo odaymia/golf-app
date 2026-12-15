@@ -94,12 +94,16 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
   };
 
   const openSeasons = () => setView({ name: 'seasons' });
+  // An annual tournament: one player's lifetime record (tapped on the page).
+  const openRecord = (player) => setView({ name: 'seasons', player });
   if (view.name === 'seasons')
     return (
       <Seasons
+        key={view.player ?? 'all'}
         data={data}
         me={me}
         reload={reload}
+        player={view.player ?? null}
         onBack={() => setView({ name: 'home' })}
         onOpenSeason={(seasonId) => setView({ name: 'pastSeason', seasonId })}
         onNewSeason={() => setView({ name: 'newSeason' })}
@@ -227,6 +231,8 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
       onOpenEvent={(eventId, tab = 'results') => setView({ name: 'event', eventId, tab })}
       onEditFormat={() => setView({ name: 'format' })}
       onSeasons={data.season ? openSeasons : null}
+      onRunAgain={() => setView({ name: 'newSeason' })}
+      onPlayerRecord={openRecord}
       onBack={onBack}
     />
   );

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { renameSeason } from '../../lib/leagueApi.js';
-import { allTimeRecords, championsList, leagueBestRound, seasonSummary, toParText } from '../../lib/league/seasons.js';
+import { allTimeRecords, championsList, leagueBestRound, nextSeasonName, seasonSummary, toParText } from '../../lib/league/seasons.js';
+import { lifetimeStats } from '../../lib/league/annual.js';
+import { LifetimeTable, PlayerRecord } from './Lifetime.jsx';
 import { shortDate } from '../../lib/display.js';
 import { useLeagueComputed } from '../useLeagueComputed.js';
 import { ActionButton, AppHeader, Icon, PageTitle, SectionHead, StateNote, TextTabs } from '../ui.jsx';
@@ -15,10 +17,17 @@ const span = (s) => {
 // A league's seasons: every season with its champion (tap a past one to see
 // it), and all-time records across them. Commissioners start the next season
 // here. data.seasons from loadLeague (league_seasons.sql).
-export default function Seasons({ data, me, reload, onBack, onOpenSeason, onNewSeason }) {
+// An annual tournament (lib/league/annual.js) shows the same as "Past years":
+// each year's champion and score, and every player's lifetime record (tap a
+// name: titles, record per match format, head to head). player: open on
+// that player's record.
+export default function Seasons({ data, me, reload, onBack, onOpenSeason, onNewSeason, player = null }) {
   const computed = useLeagueComputed(data);
   const isAdmin = me?.role === 'commissioner';
-  const [tab, setTab] = useState('seasons');
+  const annual = data.league.settings?.kind === 'tournament';
+  const match = computed.settings.scoring === 'match';
+  const [tab, setTab] = useState(player ? 'records' : 'seasons');
+  const [openPlayer, setOpenPlayer] = useState(player);
   const seasons = data.seasons ?? [];
   const current = data.season;
   // The current season so far counts toward records (rounds, wins, best).
@@ -32,26 +41,43 @@ export default function Seasons({ data, me, reload, onBack, onOpenSeason, onNewS
   const titles = records.filter((r) => r.titles > 0);
   const hasPoints = records.some((r) => r.points != null);
   const finished = seasons.filter((s) => s.endedAt).length;
+  const lifetime = useMemo(() => (annual ? lifetimeStats(withCurrent) : []), [annual, withCurrent]);
+  const playerRow = openPlayer ? lifetime.find((r) => r.id === openPlayer) : null;
+
+  if (playerRow)
+    return <PlayerRecord row={playerRow} rows={lifetime} tournamentName={data.league.name} match={match} onBack={() => (player ? onBack() : setOpenPlayer(null))} />;
 
   return (
     <div className="screen ssn">
       <AppHeader back={{ label: data.league.name, onClick: onBack }} />
-      <PageTitle sub={`${seasons.length} season${seasons.length === 1 ? '' : 's'}${current ? ` · now playing ${current.name}` : ''}`}>Seasons</PageTitle>
+      <PageTitle
+        sub={
+          annual
+            ? `${seasons.length} year${seasons.length === 1 ? '' : 's'}${current ? ` · now ${current.name}` : ''}`
+            : `${seasons.length} season${seasons.length === 1 ? '' : 's'}${current ? ` · now playing ${current.name}` : ''}`
+        }
+      >
+        {annual ? 'Past years' : 'Seasons'}
+      </PageTitle>
 
-      {isAdmin && current && (
+      {isAdmin && current && (!annual || data.events.some((e) => e.status === 'final')) && (
         <div className="ssn-start">
           <ActionButton arrow onClick={onNewSeason}>
-            Start a new season
+            {annual ? `Run it again for ${nextSeasonName(seasons)}` : 'Start a new season'}
           </ActionButton>
-          <p className="hint">Ends {current.name} and starts the next one with the same league, members and invite code.</p>
+          <p className="hint">
+            {annual
+              ? `When ${current.name} is done: same name, invite code, chat and players. ${current.name} stays here with its results.`
+              : `Ends ${current.name} and starts the next one with the same league, members and invite code.`}
+          </p>
         </div>
       )}
 
       <TextTabs
-        label="Seasons"
+        label={annual ? 'Past years' : 'Seasons'}
         tabs={[
           ['seasons', 'Champions'],
-          ['records', 'All-time records'],
+          ['records', annual ? 'Player records' : 'All-time records'],
         ]}
         value={tab}
         onChange={setTab}
@@ -62,12 +88,14 @@ export default function Seasons({ data, me, reload, onBack, onOpenSeason, onNewS
           {champions.map((c) => {
             const s = seasons.find((x) => x.id === c.seasonId);
             return (
-              <SeasonRow key={c.seasonId} c={c} season={s} isAdmin={isAdmin} reload={reload} onOpen={c.current ? onBack : () => onOpenSeason(c.seasonId)} />
+              <SeasonRow key={c.seasonId} c={c} season={s} annual={annual} isAdmin={isAdmin} reload={reload} onOpen={c.current ? onBack : () => onOpenSeason(c.seasonId)} />
             );
           })}
           {finished === 0 && (
             <p className="hint">
-              {isAdmin
+              {annual
+                ? 'When this year is done and it’s run again, this year’s champion, results and scorecards stay here for good.'
+                : isAdmin
                 ? 'When this season is done, start a new one here. This season’s champion, standings and rounds stay in the league’s history.'
                 : 'When the commissioner starts the next season, this one’s champion, standings and rounds stay here.'}
             </p>
@@ -75,7 +103,22 @@ export default function Seasons({ data, me, reload, onBack, onOpenSeason, onNewS
         </section>
       )}
 
-      {tab === 'records' && (
+      {tab === 'records' && annual && (
+        <section className="season">
+          {lifetime.length === 0 ? (
+            <StateNote title="No results yet">Records fill in as matches and rounds are played.</StateNote>
+          ) : (
+            <>
+              <SectionHead sub={`Every year${current ? `, ${current.name} so far` : ''}. Titles count once a year is done. Tap a name for their record.`}>
+                Lifetime
+              </SectionHead>
+              <LifetimeTable rows={lifetime} match={match} meId={me?.id} onOpen={setOpenPlayer} />
+            </>
+          )}
+        </section>
+      )}
+
+      {tab === 'records' && !annual && (
         <>
           {records.length === 0 ? (
             <StateNote title="No rounds yet">Records fill in as rounds are marked final.</StateNote>
@@ -144,7 +187,7 @@ export default function Seasons({ data, me, reload, onBack, onOpenSeason, onNewS
   );
 }
 
-function SeasonRow({ c, season, isAdmin, reload, onOpen }) {
+function SeasonRow({ c, season, annual = false, isAdmin, reload, onOpen }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(c.name);
   const [error, setError] = useState('');
@@ -166,7 +209,7 @@ function SeasonRow({ c, season, isAdmin, reload, onOpen }) {
     return (
       <div className="ssn-row ssn-edit">
         <label>
-          Season name
+          {annual ? 'Year’s name' : 'Season name'}
           <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoFocus />
         </label>
         {error && <p className="error">{error}</p>}
@@ -198,14 +241,15 @@ function SeasonRow({ c, season, isAdmin, reload, onOpen }) {
             <Trophy />
             <span>
               <strong>{champ.names.join(' & ')}</strong>
-              {champ.names.length > 1 ? ' (tied)' : ''}
+              {champ.names.length > 1 && champ.by !== 'cup' ? ' (tied)' : ''}
               {champ.players?.length ? <em> · {champ.players.join(', ')}</em> : null}
-              <em>{champ.by === 'playoffs' ? ' · Playoff champion' : ' · Season champion'}</em>
+              <em>{champ.by === 'playoffs' ? ' · Playoff champion' : champ.by === 'cup' ? (champ.names.length > 1 ? ' · Cup tied' : ' · Won the cup') : champ.by === 'board' ? ' · Champion' : ' · Season champion'}</em>
             </span>
           </span>
         )}
         {!c.current && !champ && <span className="ssn-sub">No champion: no final rounds</span>}
-        {c.runnerUp && <span className="ssn-sub">Runner-up: {c.runnerUp}</span>}
+        {c.score && <span className="ssn-sub">{c.score}</span>}
+        {c.runnerUp && champ?.by !== 'cup' && <span className="ssn-sub">Runner-up: {c.runnerUp}</span>}
         <Icon name="next" size={20} />
       </button>
       {isAdmin && (

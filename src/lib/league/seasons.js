@@ -7,15 +7,17 @@
 // when it ends (seasonSummary), so champions and all-time records survive
 // players leaving the league. Member ids stay the same from season to season
 // (one league_members row per person), so records add up by member id.
-// Tournaments have no seasons.
+// Tournaments have no seasons, except annual ones (league/annual.js): each
+// year is a season ("edition").
 import { computeLeague } from './season.js';
 import { entityName } from './event.js';
 import { leagueSettings, shortFormat } from './format.js';
 import { isPlayoffEvent } from './playoffs.js';
+import { editionScore, matchRecords, tournamentChampion, tournamentValue } from './annual.js';
 
 export const SUMMARY_VERSION = 1;
 
-export const hasSeasons = (settings) => (settings?.kind ?? 'league') !== 'tournament';
+export const hasSeasons = (settings) => (settings?.kind ?? 'league') !== 'tournament' || !!settings?.annual;
 
 // Name for the next season: "2026" -> "2027", "Spring 2026" -> "Spring 2027",
 // "Season 3" -> "Season 4"; anything else "Season <n>". Never a name another
@@ -65,7 +67,9 @@ const par = (holes) => holes.reduce((s, h) => s + (h.par ?? 0), 0);
 const better = (a, b) => !b || a.toPar < b.toPar || (a.toPar === b.toPar && a.gross < b.gross);
 
 // Each player's season: { memberId: { name, team, userId, rounds, wins,
-// best: { gross, toPar, course, date } | null, points, position } }.
+// best: { gross, toPar, course, date } | null, points, position,
+// rounds18, gross18 (full 18-hole cards, for an average),
+// match (match play: matchRecords' record, only when they played one) } }.
 // rounds: full cards in final rounds. wins: final rounds they (or their
 // team) won outright or tied for first on the round's board; in match play,
 // matches won. best: their lowest score to par on a full card (gross).
@@ -84,6 +88,8 @@ export function playerSeasons(settings, members, events, scores, computed) {
       best: null,
       points: settings.season === 'points' && row ? row.points ?? 0 : null,
       position: row && (row.played ?? 1) > 0 ? row.position : null,
+      rounds18: 0,
+      gross18: 0,
     };
   }
   for (const ev of events) {
@@ -98,7 +104,11 @@ export function playerSeasons(settings, members, events, scores, computed) {
       me.rounds++;
       const total = gross.reduce((s, g) => s + g, 0);
       const round = { gross: total, toPar: total - par(holes), course: ev.course?.name ?? '', date: ev.date ?? null };
-      if (holes.length >= 18 && better(round, me.best)) me.best = round;
+      if (holes.length >= 18) {
+        me.rounds18++;
+        me.gross18 += total;
+        if (better(round, me.best)) me.best = round;
+      }
       if (playoff || !result) continue;
       const key = keyOf(m);
       if (!key) continue;
@@ -110,6 +120,9 @@ export function playerSeasons(settings, members, events, scores, computed) {
       }
     }
   }
+  // Match play: each player's matches, by format and opponent (annual.js).
+  const records = matchRecords(events, computed.results ?? {});
+  for (const [id, rec] of Object.entries(records)) if (out[id]) out[id].match = rec;
   return out;
 }
 
@@ -144,21 +157,26 @@ export function standingValue(settings, row) {
 
 // Everything kept about a season when it ends (league_seasons.summary).
 // data: { league: { settings }, members, events, scores } of that season.
+// An annual tournament's year (kind 'tournament') keeps its champion (the
+// winning side or team for team formats), the final score and the board.
 export function seasonSummary(data, computed = null) {
   const settings = leagueSettings(data.league.settings);
   const c = computed ?? { settings, ...computeLeague({ settings, members: data.members, events: data.events, scores: data.scores }) };
   const finals = data.events.filter((e) => e.status === 'final');
+  const tournament = settings.kind === 'tournament';
   return {
     version: SUMMARY_VERSION,
+    kind: settings.kind,
     format: shortFormat(settings),
     unit: settings.unit,
     rounds: finals.length,
-    champion: seasonChampion(settings, data.members, c),
+    champion: tournament ? tournamentChampion(settings, data.members, c.standings) : seasonChampion(settings, data.members, c),
+    ...(tournament ? { score: editionScore(settings, c.standings) } : {}),
     standings: (c.standings ?? []).map((r) => ({
       key: r.key,
       name: r.name,
-      position: (r.played ?? 1) > 0 ? r.position : null,
-      value: standingValue(settings, r),
+      position: (r.played ?? 1) > 0 && r.started !== false ? r.position : null,
+      value: tournament ? tournamentValue(settings, r) : standingValue(settings, r),
     })),
     players: playerSeasons(settings, data.members, data.events, data.scores, c),
     // The field as it was (teams change from season to season).
@@ -229,6 +247,7 @@ export function championsList(seasons) {
         runnerUp: s.endedAt ? (s.summary?.runnerUp ?? runner?.name ?? null) : null,
         rounds: s.summary?.rounds ?? null,
         format: s.summary?.format ?? null,
+        score: s.endedAt ? (s.summary?.score ?? null) : null, // annual tournaments
         startedAt: s.startedAt,
         endedAt: s.endedAt,
       };
