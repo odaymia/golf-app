@@ -1195,7 +1195,10 @@ search, sort, CSV.
   season ("edition"). Switch: "We play it every year" in New tournament →
   Name it and check it and in its format settings; turning it on later makes
   edition 1 (named for the year of its first round) with its rounds
-  (`leagues_first_season` trigger, also on settings update). When the year
+  (`leagues_first_season` trigger, also on settings update). A finished
+  one-off tournament shows its organizer "Play it again next year?" with
+  **Make it annual** (LeagueHome `offerAnnual`), so a first-year event
+  (a Thanksgiving tournament) can become annual afterwards. When the year
   is done (`editionFinished`), the organizer sees **Run it again for 2027**
   (tournament home panel, Past years screen): `NewSeason` in tournament
   wording calls `start_league_season()` (allowed for annual tournaments

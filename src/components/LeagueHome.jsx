@@ -10,7 +10,7 @@ import { orderEvents } from '../lib/league/season.js';
 import { placeText, pointsText, shortDate } from '../lib/display.js';
 import { useLeagueComputed } from './useLeagueComputed.js';
 import { leagueInviteText } from '../lib/appLinks.js';
-import { addMember, addToField, inviteLink, mergeMember, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
+import { addMember, addToField, inviteLink, updateLeague, mergeMember, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
 import { looksLikeEmail } from '../lib/account.js';
 import PlanCard from './PlanCard.jsx';
 import ShareBoard from './ShareBoard.jsx';
@@ -67,6 +67,21 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
   // An annual tournament (or one that was): past years and lifetime records.
   const annual = tournament && !past && !!data.season && (isAnnual(settings) || (data.seasons ?? []).some((x) => x.endedAt));
   const runAgain = annual && isAdmin && isAnnual(settings) && onRunAgain && editionFinished(settings, events);
+  // A one-off tournament that went well: make it annual after the fact (this
+  // year becomes its first year; then Run it again shows).
+  const offerAnnual = !past && tournament && isAdmin && !isAnnual(settings) && editionFinished(settings, events);
+  const [annualBusy, setAnnualBusy] = useState(false);
+  async function makeAnnual() {
+    setAnnualBusy(true);
+    try {
+      await updateLeague(league.id, { settings: { ...league.settings, annual: true } });
+      await reload();
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      setAnnualBusy(false);
+    }
+  }
   const lifetime = useMemo(
     () => (annual ? lifetimeStats((data.seasons ?? []).map((x) => (x.endedAt ? x : { ...x, summary: seasonSummary(data, computed) }))) : []),
     [annual, data, computed],
@@ -164,6 +179,18 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
             </span>
           </button>
         )
+      )}
+      {offerAnnual && (
+        <section className="panel on-pine next-round run-again">
+          <div>
+            <p className="eyebrow">{league.name} is done</p>
+            <h2>Play it again next year?</h2>
+            <span>Make it annual: this year’s results are saved as its first year, next year you run it again with the same players, and everyone gets lifetime records and championships.</span>
+          </div>
+          <button className="btn citron-btn" onClick={makeAnnual} disabled={annualBusy}>
+            {annualBusy ? 'Saving…' : 'Make it annual'}
+          </button>
+        </section>
       )}
       {runAgain && (
         <section className="panel on-pine next-round run-again">
