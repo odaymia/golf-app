@@ -130,6 +130,17 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
+**1.0.6 (build BUILD_TBD, uploaded Dec 15, 2026), What’s New:**
+
+Tournaments you play every year.
+
+• Annual tournaments: run your Ryder Cup or club championship again each year with the same players and chat
+• Past years: every year's champion and final score
+• Player records: titles, wins, losses and halves, by format, head to head and with each partner
+• Finish the year when every round is in, then run it again when it's time
+• Organizers can link a player to their Scribble account right from the Players list
+• Tap a player in the Players list to edit them right there
+
 **1.0.5 (build 202612120117, uploaded Dec 12, 2026 with the Payouts page; pick this build, not 202612120042), What’s New:**
 
 (Submitted with this combined What's New, covering 1.0.3 to 1.0.5:)
