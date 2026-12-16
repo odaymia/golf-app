@@ -3440,7 +3440,8 @@ button.lm-row:active { background: var(--fill); }
 .player-recap-list .recap-body { padding: 10px 4px 4px; }
 .split-points select { width: auto; padding: 4px 26px 4px 8px; background-position: right 6px center; background-size: 14px; font-size: 13px; font-weight: 600; color: var(--green); }
 .watching p { margin: 0 0 10px; }
-.watchers li { display: flex; justify-content: space-between; align-items: center; }
+.watchers li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+.link-account { flex-basis: 100%; width: 100%; margin: 6px 0; text-align: left; }
 /* Foursome side games (FoursomeGames.jsx) */
 .fg-warn { color: #6a5310; }
 .watcher-actions { display: inline-flex; gap: 4px; align-items: center; }

@@ -19,10 +19,12 @@ describe('past players under Not playing', () => {
     expect(html).toContain('Jose Marchena');
     expect(html).not.toContain('Invited');
     expect(html).toContain('This is…');
+    expect(html).toContain('Link to their account');
   });
   it('shows the names without the button to everyone else', () => {
     const html = renderToStaticMarkup(<NotPlaying data={data} me={people[1]} isAdmin={false} reload={() => {}} />);
     expect(html).toContain('Jose Marchena');
     expect(html).not.toContain('This is…');
+    expect(html).not.toContain('Link to their account');
   });
 });

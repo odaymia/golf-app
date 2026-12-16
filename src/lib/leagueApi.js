@@ -219,6 +219,17 @@ export function mergeMember(fromId, intoId) {
   return call(supabase.rpc('merge_league_member', { p_from: fromId, p_into: intoId }));
 }
 
+// The commissioner links a name-only spot to someone's Scribble account
+// (golfer: { id: userId }). Their scores and history stay on the spot; they
+// get Accept / Decline on Home like anyone added (supabase/invites.sql).
+// Already in the league under another spot: that spot takes this one's
+// history instead ("This is…").
+export async function linkAccount(spot, golfer, people) {
+  const already = people.find((p) => p.userId === golfer.id);
+  if (already) return mergeMember(spot.id, already.id);
+  return call(supabase.from('league_members').update({ user_id: golfer.id }).eq('id', spot.id).is('user_id', null));
+}
+
 export function stopWatching(leagueId) {
   return call(supabase.rpc('stop_watching', { p_league: leagueId }));
 }

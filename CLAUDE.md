@@ -839,7 +839,12 @@ search, sort, CSV.
   runs at app start); the invite code / link `/app/?join=CODE` also works
   (`join_league` claims an emailed spot first, then a same-name spot).
   A spot with no `user_id` is "Invited"/"Needs account": it can't be put in
-  matches or groups and `can_score()` refuses its card. `team` is the team
+  matches or groups and `can_score()` refuses its card. The commissioner can
+  link it to someone already on Scribble (**Link to their account** in the
+  spot's editor and on past players; `LinkAccount.jsx`, `linkAccount` in
+  leagueApi): sets `user_id`, so the history stays on the spot and the
+  invites.sql trigger asks them to Accept / Decline on Home; someone already
+  in the league under another spot gets it merged instead (This is…). `team` is the team
   or side name.
 - Pairings (round Manage, `PairingsEditor`): the commissioner picks how
   to pair each round: manual, random draw, last round's finish (players

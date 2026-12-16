@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import TournamentSetup from './tournament/TournamentSetup.jsx';
 import AddRound from './AddRound.jsx';
 import AddMembers from './AddMembers.jsx';
+import LinkAccount from './LinkAccount.jsx';
 import { myTeeTime } from '../lib/league/pairings.js';
 import { roundToPlay } from '../lib/league/groups.js';
 import { shortFormat } from '../lib/league/format.js';
@@ -683,9 +684,14 @@ function Members({ data, computed, me, isAdmin, reload }) {
               </button>
             </div>
             {editing.id && !editing.userId && (
-              <p className="hint this-is-row">
-                Already joined under another name? <ThisIs spot={editing} people={data.people ?? members} busy={busy} act={act} />
-              </p>
+              <>
+                <div className="hint this-is-row">
+                  Already on Scribble? <LinkAccount spot={editing} people={data.people ?? members} meId={me?.userId} busy={busy} act={act} />
+                </div>
+                <p className="hint this-is-row">
+                  Already joined under another name? <ThisIs spot={editing} people={data.people ?? members} busy={busy} act={act} />
+                </p>
+              </>
             )}
             {editing.id && editing.id !== me?.id && (
               <>
@@ -840,11 +846,16 @@ export function NotPlaying({ data, me, isAdmin, reload }) {
             {pastPlayers.map((m) => (
               <li key={m.id}>
                 <span>{m.name}</span>
-                {isAdmin && <ThisIs spot={m} people={people} busy={busy} act={act} />}
+                {isAdmin && (
+                  <>
+                    <LinkAccount spot={m} people={people} meId={me?.userId} busy={busy} act={act} />
+                    <ThisIs spot={m} people={people} busy={busy} act={act} />
+                  </>
+                )}
               </li>
             ))}
           </ul>
-          {isAdmin && <p className="hint">Once one of them joins, tap This is… and pick them: their history moves onto their account.</p>}
+          {isAdmin && <p className="hint">On Scribble already? Tap Link to their account and pick them: their history becomes theirs.</p>}
         </>
       )}
       {error && <p className="search-error">{error}</p>}
