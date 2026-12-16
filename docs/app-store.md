@@ -130,7 +130,7 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
-**1.0.6 (build BUILD_TBD, uploaded Dec 15, 2026), What’s New:**
+**1.0.6 (build 202612151722, uploaded Dec 15, 2026), What’s New:**
 
 Tournaments you play every year.
 
