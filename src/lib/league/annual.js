@@ -97,9 +97,23 @@ export function editionScore(settings, standings = []) {
 // import each other.)
 export function newEditionSettings(settings) {
   const out = { ...settings };
+  delete out.yearDone; // the new year isn't done
   if (out.signup) out.signup = { ...out.signup, closesAt: null };
   if (out.flights) out.flights = { ...out.flights, moved: {} };
   return out;
+}
+
+// The organizer marked this year finished (settings.yearDone = { season, at }):
+// it shows with its champion under Past years until it's run again.
+export const yearDone = (settings, season) => !!season && settings?.yearDone?.season === season.id;
+
+// Every year for Past years and lifetime records: finished ones as saved,
+// the current one with its summary so far (current: true), counted as
+// finished once the organizer marked it done (endedAt = when).
+export function seasonsSoFar(seasons, settings, currentSummary) {
+  return (seasons ?? []).map((s) =>
+    s.endedAt ? s : { ...s, summary: currentSummary, current: true, endedAt: yearDone(settings, s) ? settings.yearDone.at : null },
+  );
 }
 
 // This year is done: every planned round is there and final.

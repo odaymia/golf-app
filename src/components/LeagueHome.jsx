@@ -26,7 +26,7 @@ import LeagueFees from './LeagueFees.jsx';
 import PastFees from './seasons/PastFees.jsx';
 import { isPlayoffEvent, playoffRoundOf, roundName } from '../lib/league/playoffs.js';
 import { nextSeasonName, officialStandings, seasonSummary } from '../lib/league/seasons.js';
-import { editionFinished, isAnnual, lifetimeStats } from '../lib/league/annual.js';
+import { editionFinished, isAnnual, lifetimeStats, seasonsSoFar, yearDone } from '../lib/league/annual.js';
 import { LifetimeTable } from './seasons/Lifetime.jsx';
 import { hasSeasonMoney } from '../lib/league/seasonMoney.js';
 import SeasonMoney from './SeasonMoney.jsx';
@@ -67,6 +67,8 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
   // An annual tournament (or one that was): past years and lifetime records.
   const annual = tournament && !past && !!data.season && (isAnnual(settings) || (data.seasons ?? []).some((x) => x.endedAt));
   const runAgain = annual && isAdmin && isAnnual(settings) && onRunAgain && editionFinished(settings, events);
+  // The year is over: the organizer taps Finish, then runs it again later.
+  const done = annual && yearDone(league.settings, data.season);
   // A one-off tournament that went well: make it annual after the fact (this
   // year becomes its first year; then Run it again shows).
   const offerAnnual = !past && tournament && isAdmin && !isAnnual(settings) && editionFinished(settings, events);
@@ -82,10 +84,25 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
       setAnnualBusy(false);
     }
   }
+  async function finishYear(on) {
+    setAnnualBusy(true);
+    try {
+      const next = { ...league.settings };
+      if (on) next.yearDone = { season: data.season.id, at: new Date().toISOString() };
+      else delete next.yearDone;
+      await updateLeague(league.id, { settings: next });
+      await reload();
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      setAnnualBusy(false);
+    }
+  }
   const lifetime = useMemo(
-    () => (annual ? lifetimeStats((data.seasons ?? []).map((x) => (x.endedAt ? x : { ...x, summary: seasonSummary(data, computed) }))) : []),
-    [annual, data, computed],
+    () => (annual ? lifetimeStats(seasonsSoFar(data.seasons, league.settings, seasonSummary(data, computed))) : []),
+    [annual, data, computed, league.settings],
   );
+  const champ = done ? seasonSummary(data, computed) : null;
   const planned = Math.max(settings.rounds ?? 1, events.length);
   // The next round to point at: mine to play, else the next one scheduled.
   const nextRound = past ? null : playRound ?? orderEvents(events).find((e) => e.status !== 'final' && (e.date ?? '') >= today) ?? null;
@@ -192,16 +209,35 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
           </button>
         </section>
       )}
-      {runAgain && (
+      {runAgain && !done && (
+        <section className="panel on-pine next-round run-again">
+          <div>
+            <p className="eyebrow">Every round is final</p>
+            <h2>Finish {data.season.name}?</h2>
+            <span>{data.season.name} moves to Past years with its champion. When it’s time, run it again for {nextSeasonName(data.seasons ?? [])}.</span>
+          </div>
+          <button className="btn citron-btn" onClick={() => finishYear(true)} disabled={annualBusy}>
+            {annualBusy ? 'Saving…' : `Finish ${data.season.name}`}
+          </button>
+        </section>
+      )}
+      {done && (
         <section className="panel on-pine next-round run-again">
           <div>
             <p className="eyebrow">{data.season.name} is done</p>
-            <h2>Same time next year?</h2>
-            <span>Keeps the name, players and chat. This year’s results stay under Past years.</span>
+            <h2>{champ?.champion ? `${champ.champion.names.join(' & ')} ${champ.champion.names.length > 1 ? 'tied' : 'won'}` : 'Final'}</h2>
+            {champ?.score && <span>{champ.score}</span>}
           </div>
-          <button className="btn citron-btn" onClick={onRunAgain}>
-            Run it again for {nextSeasonName(data.seasons ?? [])}
-          </button>
+          {runAgain && (
+            <>
+              <button className="btn citron-btn" onClick={onRunAgain}>
+                Run it again for {nextSeasonName(data.seasons ?? [])}
+              </button>
+              <button className="text-btn on-pine-link" onClick={() => finishYear(false)} disabled={annualBusy}>
+                Not done yet? Reopen {data.season.name}
+              </button>
+            </>
+          )}
         </section>
       )}
       {data.offline && <div className="card warn-box">No connection: showing the last copy on this phone.</div>}

@@ -1265,6 +1265,7 @@ html.touring, html.touring body { overflow: hidden; }
 .life-home { margin-top: 22px; }
 .next-round.run-again { flex-direction: column; align-items: stretch; }
 .next-round.run-again .btn { width: 100%; }
+.next-round.run-again .on-pine-link { color: rgba(255, 255, 255, 0.82); text-decoration: underline; align-self: center; padding: 6px 4px; }
 .life-titles { margin: 4px 0 14px; }
 .life .stats { margin: 6px 0 10px; }
 .life section { margin-top: 20px; }

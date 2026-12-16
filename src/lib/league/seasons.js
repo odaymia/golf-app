@@ -241,7 +241,7 @@ export function championsList(seasons) {
       return {
         seasonId: s.id,
         name: s.name,
-        current: !s.endedAt,
+        current: s.current ?? !s.endedAt, // a current year marked done has endedAt too (annual.js)
         champion: s.endedAt ? champ : null,
         // An official summary names its own runner-up (the playoffs' 2nd).
         runnerUp: s.endedAt ? (s.summary?.runnerUp ?? runner?.name ?? null) : null,

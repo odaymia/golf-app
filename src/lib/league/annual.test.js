@@ -4,6 +4,8 @@ import { computeLeague } from './season.js';
 import { leagueSettings } from './format.js';
 import { championsList, hasSeasons, seasonSummary } from './seasons.js';
 import {
+  seasonsSoFar,
+  yearDone,
   editionFinished,
   editionScore,
   formatRows,
@@ -241,5 +243,31 @@ describe('text', () => {
     expect([pointsText(0.5), pointsText(14.5), pointsText(3)]).toEqual(['½', '14½', '3']);
     expect(recordText({ w: 3, l: 1, h: 2 })).toBe('3-1-2');
     expect(recordText(null)).toBe('0-0-0');
+  });
+});
+
+describe('finishing a year before running it again', () => {
+  const seasons = [
+    { id: 's1', number: 1, name: '2025', endedAt: '2025-06-01', summary: { champion: { keys: ['A'], names: ['A'], by: 'cup' }, score: 'A 3 – 1 B', players: {} } },
+    { id: 's2', number: 2, name: '2026', endedAt: null },
+  ];
+  const now = { champion: { keys: ['B'], names: ['B'], by: 'cup' }, score: 'B 3 – 1 A', players: { m1: { name: 'M', team: 'B', rounds: 1 } } };
+
+  it('the current year counts as finished only once marked done', () => {
+    expect(yearDone({}, seasons[1])).toBe(false);
+    const settings = { yearDone: { season: 's2', at: '2026-12-15T10:00:00Z' } };
+    expect(yearDone(settings, seasons[1])).toBe(true);
+    expect(yearDone(settings, seasons[0])).toBe(false);
+
+    const open = championsList(seasonsSoFar(seasons, {}, now));
+    expect(open[0]).toMatchObject({ name: '2026', current: true, champion: null, score: null });
+    const done = championsList(seasonsSoFar(seasons, settings, now));
+    expect(done[0]).toMatchObject({ name: '2026', current: true, champion: { names: ['B'] }, score: 'B 3 – 1 A' });
+    expect(lifetimeStats(seasonsSoFar(seasons, settings, now))[0]).toMatchObject({ id: 'm1', titles: 1, titleYears: ['2026'] });
+    expect(lifetimeStats(seasonsSoFar(seasons, {}, now))[0]).toMatchObject({ id: 'm1', titles: 0 });
+  });
+
+  it('running it again starts the new year not done', () => {
+    expect(newEditionSettings({ annual: true, yearDone: { season: 's2', at: 'x' } })).not.toHaveProperty('yearDone');
   });
 });

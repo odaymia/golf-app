@@ -1198,8 +1198,12 @@ search, sort, CSV.
   (`leagues_first_season` trigger, also on settings update). A finished
   one-off tournament shows its organizer "Play it again next year?" with
   **Make it annual** (LeagueHome `offerAnnual`), so a first-year event
-  (a Thanksgiving tournament) can become annual afterwards. When the year
-  is done (`editionFinished`), the organizer sees **Run it again for 2027**
+  (a Thanksgiving tournament) can become annual afterwards. When every
+  round is final (`editionFinished`), the organizer sees **Finish 2026**
+  (`settings.yearDone = { season, at }`, `yearDone`; Reopen undoes it):
+  the year then counts as finished in Past years and records
+  (`seasonsSoFar`: champion, score, titles) and the panel shows the
+  champion with **Run it again for 2027**
   (tournament home panel, Past years screen): `NewSeason` in tournament
   wording calls `start_league_season()` (allowed for annual tournaments
   only; final rounds become past, rounds with no scores are deleted rather

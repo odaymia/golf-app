@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { renameSeason } from '../../lib/leagueApi.js';
 import { allTimeRecords, championsList, leagueBestRound, nextSeasonName, seasonSummary, toParText } from '../../lib/league/seasons.js';
-import { lifetimeStats } from '../../lib/league/annual.js';
+import { lifetimeStats, seasonsSoFar } from '../../lib/league/annual.js';
 import { LifetimeTable, PlayerRecord } from './Lifetime.jsx';
 import { shortDate } from '../../lib/display.js';
 import { useLeagueComputed } from '../useLeagueComputed.js';
@@ -31,9 +31,10 @@ export default function Seasons({ data, me, reload, onBack, onOpenSeason, onNewS
   const seasons = data.seasons ?? [];
   const current = data.season;
   // The current season so far counts toward records (rounds, wins, best).
+  // An annual tournament's year marked done counts as finished.
   const withCurrent = useMemo(
-    () => (data.seasons ?? []).map((s) => (s.endedAt ? s : { ...s, summary: seasonSummary(data, computed) })),
-    [data, computed],
+    () => seasonsSoFar(data.seasons, annual ? data.league.settings : null, seasonSummary(data, computed)),
+    [data, computed, annual],
   );
   const champions = championsList(withCurrent);
   const records = allTimeRecords(withCurrent);
@@ -229,10 +230,10 @@ function SeasonRow({ c, season, annual = false, isAdmin, reload, onOpen }) {
       <button className="ssn-open" onClick={onOpen}>
         <span className="ssn-name">
           <strong>{c.name}</strong>
-          {c.current && <em className="ssn-now">Now</em>}
+          {c.current && <em className="ssn-now">{c.endedAt ? 'Done' : 'Now'}</em>}
         </span>
         <span className="ssn-sub">
-          {c.current
+          {c.current && !c.endedAt
             ? `Started ${season?.startedAt ? shortDate(season.startedAt.slice(0, 10)) : ''}`
             : [span(c), c.rounds != null && `${c.rounds} round${c.rounds === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}
         </span>
