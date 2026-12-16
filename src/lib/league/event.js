@@ -303,7 +303,11 @@ function scoreMatch(settings, members, players, holes, mu) {
   });
   const status = matchStatus(holeByHole, range[0], range[1], { stopAtCloseout: true });
   const keys = [entityKey(settings, members, a), entityKey(settings, members, b)];
-  const result = status.complete ? (status.winner === 0 ? 'A' : status.winner === 1 ? 'B' : 'halved') : null;
+  // A match that stopped before it was decided can carry the result the
+  // players agreed (`mu.conceded` 'A' | 'B' | 'halved', e.g. a dormie
+  // match the other side gave up; set by imports of past events).
+  const conceded = !status.complete && ['A', 'B', 'halved'].includes(mu.conceded) ? mu.conceded : null;
+  const result = status.complete ? (status.winner === 0 ? 'A' : status.winner === 1 ? 'B' : 'halved') : conceded;
   return {
     sides: [a, b],
     keys,
@@ -316,6 +320,7 @@ function scoreMatch(settings, members, players, holes, mu) {
     sideScores,
     strokes,
     result,
+    conceded: !!conceded,
     range, // 0-based hole indexes this match covers
     set: mu.set ?? null, // matches from one split-round foursome share a set
     slot: mu.slot ?? null, // playoff bracket: which match of the round (league/playoffs.js)

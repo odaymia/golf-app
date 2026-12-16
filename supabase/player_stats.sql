@@ -67,7 +67,9 @@ begin
            s.gross[h.n::int]::int as gross,
            coalesce(
              -- their match on this hole decides...
-             (select bool_or(mu->>'format' in ('scramble', 'foursomes'))
+             -- (teamScore: an imported match where only the team's score
+             -- was kept, saved on both partners' cards: not their own.)
+             (select bool_or(mu->>'format' in ('scramble', 'foursomes') or coalesce(mu->>'teamScore', '') = 'true')
               from jsonb_array_elements(coalesce(ev.matchups, '[]'::jsonb)) mu
               where exists (select 1 from jsonb_array_elements(mu->'sides') sd where sd ? m.id::text)
                 and (jsonb_typeof(mu->'holes') is distinct from 'array'

@@ -316,6 +316,21 @@ describe('match play events', () => {
     expect(r.records).toEqual({});
   });
 
+  it('a match that stopped early can carry the agreed result (mu.conceded)', () => {
+    const run = (mu, played) =>
+      computeEvent({
+        settings: settings({ scoring: 'match' }),
+        event: { course, matchups: [{ sides: [['a'], ['b']], ...mu }] },
+        members: [mem('a'), mem('b')],
+        scores: { a: card({ 1: 3 }, played), b: card({}, played) },
+      }).matches[0];
+    expect(run({ conceded: 'A' }, 14)).toMatchObject({ result: 'A', conceded: true });
+    expect(run({ conceded: 'halved' }, 14)).toMatchObject({ result: 'halved', conceded: true });
+    expect(run({ conceded: 'nonsense' }, 14)).toMatchObject({ result: null, conceded: false });
+    // A finished match keeps what the scores say.
+    expect(run({ conceded: 'B' }, 18)).toMatchObject({ result: 'A', conceded: false });
+  });
+
   it('2v2 team match records a tie', () => {
     const members = [
       mem('a', { team: 'Eagles' }),

@@ -1225,6 +1225,14 @@ search, sort, CSV.
   window counts only this year's rounds. Run league_seasons.sql, then
   billing.sql again. SQL rules tested in PGlite (scratch script, not in the
   repo).
+  Years played before Scribble (the Chaldean Cup's 2023-2026 from Golf
+  Genius: `scripts/imports/chaldean-cup.mjs` + `chaldean-parse.mjs` read the
+  transcribed notes, check every match and year with the engine, and write
+  the SQL; names and the organizer's email stay out of the repo). Matchups
+  can carry `conceded` ('A' | 'B' | 'halved': the agreed result of a match
+  that stopped before it was decided; `scoreMatch` uses it only then) and
+  `teamScore: true` (only the team's number was kept, saved on both cards;
+  player_stats.sql leaves those holes out of personal stats).
 - League **Payouts** tab (`SeasonMoney.jsx`, `lib/league/seasonMoney.js`,
   tested; individual leagues with any payouts or refunds): each player's
   season winnings, tap a name for the rounds (and season payouts) that paid
