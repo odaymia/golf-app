@@ -3657,3 +3657,7 @@ button.lm-row:active { background: var(--fill); }
 .confirm-actions { display: grid; gap: 10px; }
 .btn-danger { background: var(--negative); color: #fff; border: none; }
 .btn-danger:disabled { opacity: 0.6; }
+/* A player's options open under their name (Players tab). */
+.player-edit-row { list-style: none; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+.player-edit-row .player-editor { margin-top: 0; border-top: none; }
+.player-row.open { border-bottom: none; }

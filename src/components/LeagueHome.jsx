@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import TournamentSetup from './tournament/TournamentSetup.jsx';
 import AddRound from './AddRound.jsx';
 import AddMembers from './AddMembers.jsx';
@@ -550,6 +550,123 @@ function Members({ data, computed, me, isAdmin, reload }) {
     }
   }
 
+  // A player's options open right under their name (a new invite at the bottom).
+  const editorCard = editing && (
+    <section className="card player-editor">
+      <h3>{editing.id ? `Edit ${editing.name}` : 'Invite a player'}</h3>
+      {editing.id && !editing.userId && (
+        <div className="hint this-is-row">
+          Already on Scribble? <LinkAccount spot={editing} people={data.people ?? members} meId={me?.userId} busy={busy} act={act} />
+        </div>
+      )}
+      {!editing.userId && (
+        <p className="hint">
+          Every player needs a Scribble account. When they sign in with this email (or open your invite link), this
+          spot becomes theirs. Until then they can&apos;t be grouped or scored.
+        </p>
+      )}
+      <label className="field">
+        <span>Name</span>
+        <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+      </label>
+      {!editing.userId && (
+        <label className="field">
+          <span>Email</span>
+          <input
+            type="email"
+            autoCapitalize="none"
+            value={editing.email ?? ''}
+            onChange={(e) => setEditing({ ...editing, email: e.target.value })}
+            placeholder="player@example.com"
+          />
+        </label>
+      )}
+      <div className="row2">
+        <label className="field">
+          <span>Index</span>
+          <input
+            inputMode="decimal"
+            value={editing.indexText}
+            onChange={(e) => setEditing({ ...editing, indexText: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span>GHIN number</span>
+          <input
+            inputMode="numeric"
+            value={editing.ghinNumber}
+            placeholder="Optional"
+            onChange={(e) => setEditing({ ...editing, ghinNumber: e.target.value.replace(/\D/g, '') })}
+          />
+        </label>
+      </div>
+      {usesTeams && (
+        <>
+          <p className="hint">{settings.unit === 'ryder' ? 'Side' : 'Team'}</p>
+          {settings.unit === 'ryder' ? (
+            <Seg
+              value={editing.team}
+              options={settings.sides.map((x) => [x, x])}
+              onChange={(team) => setEditing({ ...editing, team })}
+            />
+          ) : (
+            <>
+              <input
+                list="team-names"
+                value={editing.team}
+                placeholder="Team name, e.g. Eagles"
+                onChange={(e) => setEditing({ ...editing, team: e.target.value })}
+              />
+              <datalist id="team-names">
+                {teamNames.map((t) => (
+                  <option key={t} value={t} />
+                ))}
+              </datalist>
+            </>
+          )}
+        </>
+      )}
+      {error && <p className="search-error">{error}</p>}
+      <div className="row2">
+        <button className="btn btn-ghost" onClick={() => setEditing(null)}>
+          Cancel
+        </button>
+        <button className="btn btn-primary" onClick={save} disabled={busy}>
+          Save
+        </button>
+      </div>
+      {editing.id && !editing.userId && (
+        <>
+          <p className="hint this-is-row">
+            Already joined under another name? <ThisIs spot={editing} people={data.people ?? members} busy={busy} act={act} />
+          </p>
+        </>
+      )}
+      {editing.id && editing.id !== me?.id && (
+        <>
+          <button
+            className="btn btn-ghost full"
+            disabled={busy}
+            onClick={() =>
+              act(() => setMemberRole(editing.id, editing.role === 'commissioner' ? 'member' : 'commissioner'))
+            }
+          >
+            {editing.role === 'commissioner' ? 'Remove commissioner rights' : 'Make co-commissioner'}
+          </button>
+          <button
+            className="btn btn-ghost full danger"
+            disabled={busy}
+            onClick={() => confirm(`Remove ${editing.name} from the league?`) && act(() => removeMember(editing.id))}
+          >
+            Remove from league
+          </button>
+        </>
+      )}
+    </section>
+  );
+  const open = (m) =>
+    setEditing(editing?.id === m.id ? null : { ...m, email: m.inviteEmail ?? '', indexText: m.index == null ? '' : formatIndex(m.index), team: m.team ?? '' });
+
   const groups = usesTeams
     ? [...teamNames.map((t) => [t, members.filter((m) => m.team === t)]), ['No team yet', members.filter((m) => !m.team || !teamNames.includes(m.team))]]
     : [['', members]];
@@ -564,18 +681,13 @@ function Members({ data, computed, me, isAdmin, reload }) {
             {list.length === 0 && <p className="muted">Nobody yet.</p>}
             <ul className="saved-players">
               {list.map((m) => (
-                <li key={m.id} className="player-row">
+                <Fragment key={m.id}>
+                <li className={`player-row${editing?.id === m.id ? ' open' : ''}`}>
                   <button
                     className="saved-player"
                     disabled={!isAdmin}
-                    onClick={() =>
-                      setEditing({
-                        ...m,
-                        email: m.inviteEmail ?? '',
-                        indexText: m.index == null ? '' : formatIndex(m.index),
-                        team: m.team ?? '',
-                      })
-                    }
+                    onClick={() => open(m)}
+                    aria-expanded={editing?.id === m.id}
                   >
                     <strong>
                       {m.name} {m.id === me?.id && <YouChip />}
@@ -596,6 +708,8 @@ function Members({ data, computed, me, isAdmin, reload }) {
                     />
                   )}
                 </li>
+                {isAdmin && editing?.id === m.id && <li className="player-edit-row">{editorCard}</li>}
+                </Fragment>
               ))}
             </ul>
           </section>
@@ -604,116 +718,8 @@ function Members({ data, computed, me, isAdmin, reload }) {
       <NotPlaying data={data} me={me} isAdmin={isAdmin} reload={reload} />
 
       {isAdmin &&
-        (editing ? (
-          <section className="card player-editor">
-            <h3>{editing.id ? `Edit ${editing.name}` : 'Invite a player'}</h3>
-            {!editing.userId && (
-              <p className="hint">
-                Every player needs a Scribble account. When they sign in with this email (or open your invite link), this
-                spot becomes theirs. Until then they can&apos;t be grouped or scored.
-              </p>
-            )}
-            <label className="field">
-              <span>Name</span>
-              <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-            </label>
-            {!editing.userId && (
-              <label className="field">
-                <span>Email</span>
-                <input
-                  type="email"
-                  autoCapitalize="none"
-                  value={editing.email ?? ''}
-                  onChange={(e) => setEditing({ ...editing, email: e.target.value })}
-                  placeholder="player@example.com"
-                />
-              </label>
-            )}
-            <div className="row2">
-              <label className="field">
-                <span>Index</span>
-                <input
-                  inputMode="decimal"
-                  value={editing.indexText}
-                  onChange={(e) => setEditing({ ...editing, indexText: e.target.value })}
-                />
-              </label>
-              <label className="field">
-                <span>GHIN number</span>
-                <input
-                  inputMode="numeric"
-                  value={editing.ghinNumber}
-                  placeholder="Optional"
-                  onChange={(e) => setEditing({ ...editing, ghinNumber: e.target.value.replace(/\D/g, '') })}
-                />
-              </label>
-            </div>
-            {usesTeams && (
-              <>
-                <p className="hint">{settings.unit === 'ryder' ? 'Side' : 'Team'}</p>
-                {settings.unit === 'ryder' ? (
-                  <Seg
-                    value={editing.team}
-                    options={settings.sides.map((x) => [x, x])}
-                    onChange={(team) => setEditing({ ...editing, team })}
-                  />
-                ) : (
-                  <>
-                    <input
-                      list="team-names"
-                      value={editing.team}
-                      placeholder="Team name, e.g. Eagles"
-                      onChange={(e) => setEditing({ ...editing, team: e.target.value })}
-                    />
-                    <datalist id="team-names">
-                      {teamNames.map((t) => (
-                        <option key={t} value={t} />
-                      ))}
-                    </datalist>
-                  </>
-                )}
-              </>
-            )}
-            {error && <p className="search-error">{error}</p>}
-            <div className="row2">
-              <button className="btn btn-ghost" onClick={() => setEditing(null)}>
-                Cancel
-              </button>
-              <button className="btn btn-primary" onClick={save} disabled={busy}>
-                Save
-              </button>
-            </div>
-            {editing.id && !editing.userId && (
-              <>
-                <div className="hint this-is-row">
-                  Already on Scribble? <LinkAccount spot={editing} people={data.people ?? members} meId={me?.userId} busy={busy} act={act} />
-                </div>
-                <p className="hint this-is-row">
-                  Already joined under another name? <ThisIs spot={editing} people={data.people ?? members} busy={busy} act={act} />
-                </p>
-              </>
-            )}
-            {editing.id && editing.id !== me?.id && (
-              <>
-                <button
-                  className="btn btn-ghost full"
-                  disabled={busy}
-                  onClick={() =>
-                    act(() => setMemberRole(editing.id, editing.role === 'commissioner' ? 'member' : 'commissioner'))
-                  }
-                >
-                  {editing.role === 'commissioner' ? 'Remove commissioner rights' : 'Make co-commissioner'}
-                </button>
-                <button
-                  className="btn btn-ghost full danger"
-                  disabled={busy}
-                  onClick={() => confirm(`Remove ${editing.name} from the league?`) && act(() => removeMember(editing.id))}
-                >
-                  Remove from league
-                </button>
-              </>
-            )}
-          </section>
+        (editing && !editing.id ? (
+          editorCard
         ) : (
           <>
             {adding ? (
