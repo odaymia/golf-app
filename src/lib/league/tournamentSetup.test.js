@@ -223,3 +223,12 @@ describe('changing a Ryder Cup round after it is created', () => {
 it('uuid is a real uuid', () => {
   expect(uuid()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 });
+
+describe('scoredPlayers', () => {
+  it('counts only cards with a hole scored', async () => {
+    const { scoredPlayers } = await import('./tournamentSetup.js');
+    const scores = { e: { a: Array(18).fill(null), b: [4, ...Array(17).fill(null)], c: [] } };
+    expect(scoredPlayers(scores, 'e')).toEqual(['b']);
+    expect(scoredPlayers(scores, 'x')).toEqual([]);
+  });
+});

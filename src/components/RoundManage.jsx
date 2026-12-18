@@ -3,7 +3,7 @@ import { deleteEvent, updateEvent } from '../lib/leagueApi.js';
 import { roundRobinWeek } from '../lib/league/season.js';
 import { entityKey, MATCH_FORMATS, matchFormat } from '../lib/league/event.js';
 import { defaultSplit, isSplit, parseSplit, resplitMatchups, splitMatchups, splitProblem, splitText } from '../lib/league/ryder.js';
-import { cleanCourse, courseChange, eventFormat, formatChange, pickProblem } from '../lib/league/tournamentSetup.js';
+import { cleanCourse, courseChange, eventFormat, formatChange, pickProblem, scoredPlayers } from '../lib/league/tournamentSetup.js';
 import { formatIndex } from '../lib/roundSetup.js';
 import { saveCourse } from '../lib/storage.js';
 import { Seg } from './controls.jsx';
@@ -146,7 +146,8 @@ export default function RoundManage({ data, event, computed, reload, onDeleted }
       event={event}
       busy={busy}
       // Scores are saved hole by hole for this course, so it's fixed once any are in.
-      canMove={(tournament || ryder) && !Object.keys(data.scores[event.id] ?? {}).length}
+      scoredNames={scoredPlayers(data.scores, event.id).map((id) => data.people?.find((m) => m.id === id)?.name ?? data.members.find((m) => m.id === id)?.name ?? 'Someone')}
+      canMove={tournament || ryder}
       showCourse={tournament || ryder}
       onSave={save}
     />
@@ -336,7 +337,7 @@ export default function RoundManage({ data, event, computed, reload, onDeleted }
 
 // The round's name and day, and (tournaments and Ryder Cups) its course,
 // which can change until scores are in.
-function RoundDetails({ event, busy, onSave, showCourse = false, canMove = false }) {
+function RoundDetails({ event, busy, onSave, showCourse = false, canMove = false, scoredNames = [] }) {
   const [name, setName] = useState(event.name);
   const [date, setDate] = useState(event.date ?? '');
   const [pick, setPick] = useState(null); // a new course: { course, teeIdx, notes }
@@ -368,11 +369,17 @@ function RoundDetails({ event, busy, onSave, showCourse = false, canMove = false
             <strong>{event.course.name}</strong>
             <span className="muted"> · {event.course.tee?.name} tees</span>
           </span>
-          {canMove && (
+          {canMove && !scoredNames.length && (
             <button className="link small-link" onClick={() => setMoving(true)}>
               Change
             </button>
           )}
+        </p>
+      )}
+      {showCourse && canMove && scoredNames.length > 0 && (
+        <p className="hint">
+          The course can't change once scores are in. Scores so far: {scoredNames.slice(0, 4).join(', ')}
+          {scoredNames.length > 4 ? ` and ${scoredNames.length - 4} more` : ''}. Clear them first (Enter scores → ⋯ → Clear hole), then Change shows here.
         </p>
       )}
       {moving && (

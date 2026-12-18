@@ -191,6 +191,14 @@ export function draftEvents(d) {
 
 const hasScores = (data, eventId) => Object.keys(data.scores?.[eventId] ?? {}).length > 0;
 
+// Players with at least one hole scored in a round. A card with every hole
+// empty (opened, or cleared again) doesn't count, so it never locks the course.
+export function scoredPlayers(scores, eventId) {
+  return Object.entries(scores?.[eventId] ?? {})
+    .filter(([, gross]) => Array.isArray(gross) && gross.some((g) => g != null && g !== ''))
+    .map(([id]) => id);
+}
+
 // One tab per round, in playing order, then the planned rounds that don't
 // exist yet (event: null). ready: its matches (Ryder Cup) or groups are set.
 export function roundTabs(settings, events) {
