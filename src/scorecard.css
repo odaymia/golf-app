@@ -1292,3 +1292,7 @@ html.touring, html.touring body { overflow: hidden; }
 .season-money .sm-items li { display: grid; grid-template-columns: 1fr auto 84px; gap: 10px; align-items: baseline; padding: 6px 0; font-size: 15px; }
 .season-money .sm-items li > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .season-money .sm-label { text-align: left; padding: 0; background: none; border: 0; font: inherit; }
+
+/* Organizer: accept invites for players (AcceptFor in LeagueHome) */
+.accept-for-list { list-style: none; margin: 8px 0 12px; padding: 0; }
+.accept-for-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--divider); }

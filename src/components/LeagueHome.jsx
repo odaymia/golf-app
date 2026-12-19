@@ -11,7 +11,7 @@ import { orderEvents } from '../lib/league/season.js';
 import { placeText, pointsText, shortDate } from '../lib/display.js';
 import { useLeagueComputed } from './useLeagueComputed.js';
 import { leagueInviteText } from '../lib/appLinks.js';
-import { addMember, addToField, inviteLink, updateLeague, mergeMember, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
+import { addMember, addToField, acceptInvitesFor, inviteLink, updateLeague, mergeMember, removeMember, setMemberRole, setPlaying, stopWatching, updateMember } from '../lib/leagueApi.js';
 import { looksLikeEmail } from '../lib/account.js';
 import PlanCard from './PlanCard.jsx';
 import ShareBoard from './ShareBoard.jsx';
@@ -671,8 +671,11 @@ function Members({ data, computed, me, isAdmin, reload }) {
     ? [...teamNames.map((t) => [t, members.filter((m) => m.team === t)]), ['No team yet', members.filter((m) => !m.team || !teamNames.includes(m.team))]]
     : [['', members]];
 
+  const waiting = isAdmin ? members.filter((m) => m.userId && m.pending) : [];
+
   return (
     <>
+      {waiting.length > 0 && <AcceptFor waiting={waiting} reload={reload} />}
       {groups
         .filter(([, list]) => list.length || usesTeams)
         .map(([title, list]) => (
@@ -909,3 +912,45 @@ export function ThisIs({ spot, people, busy, act }) {
   );
 }
 
+
+// Organizers: players who haven't tapped Accept yet. Accept for them (one or
+// all) when they've said yes some other way.
+function AcceptFor({ waiting, reload }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function accept(ids) {
+    setBusy(true);
+    setError('');
+    try {
+      await acceptInvitesFor(ids);
+      await reload();
+    } catch (e) {
+      setError(/accept_invites_for/.test(e.message) ? 'Run the latest supabase/invites.sql in Supabase first.' : e.message);
+    }
+    setBusy(false);
+  }
+  return (
+    <section className="card accept-for">
+      <h3>
+        {waiting.length} {waiting.length === 1 ? "player hasn't" : "players haven't"} accepted yet
+      </h3>
+      <p className="hint">They can still play and be scored. Accept for them if they've already said yes.</p>
+      <ul className="accept-for-list">
+        {waiting.map((m) => (
+          <li key={m.id}>
+            <span>{m.name}</span>
+            <button className="btn btn-ghost small" disabled={busy} onClick={() => accept([m.id])}>
+              Accept for them
+            </button>
+          </li>
+        ))}
+      </ul>
+      {waiting.length > 1 && (
+        <button className="btn btn-primary full" disabled={busy} onClick={() => accept(waiting.map((m) => m.id))}>
+          Accept for all {waiting.length}
+        </button>
+      )}
+      {error && <p className="search-error">{error}</p>}
+    </section>
+  );
+}

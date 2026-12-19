@@ -991,7 +991,11 @@ search, sort, CSV.
   account, set by a trigger; `respond_league_invite()`; declining deletes
   your spot); upcoming rounds you're grouped in (within 7 days) ask **I'm in / Can't make
   it** (`respond_round()` -> `league_events.rsvp` {memberId: bool}; the
-  commissioner sees "Who's playing" in the round's Manage). Triggers also
+  commissioner sees "Who's playing" in the round's Manage). Organizers see
+  "N players haven't accepted yet" on the Players tab (`AcceptFor` in
+  LeagueHome) with **Accept for them** / **Accept for all**
+  (`accept_invites_for()` in invites.sql, commissioners only; clears the
+  player's invite notification). Waiting players can still play. Triggers also
   write `league_invite` / `round_added` notifications (notifications.league_id
   / event_id; never block the change). Members show "waiting to accept".
 - Reopening the app goes back to where you were (`lib/place.js`, tested,

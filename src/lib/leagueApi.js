@@ -230,6 +230,11 @@ export async function linkAccount(spot, golfer, people) {
   return call(supabase.from('league_members').update({ user_id: golfer.id }).eq('id', spot.id).is('user_id', null));
 }
 
+// The organizer accepts waiting spots for players (supabase/invites.sql).
+export function acceptInvitesFor(memberIds) {
+  return call(supabase.rpc('accept_invites_for', { p_members: memberIds }));
+}
+
 export function stopWatching(leagueId) {
   return call(supabase.rpc('stop_watching', { p_league: leagueId }));
 }

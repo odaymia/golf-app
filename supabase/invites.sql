@@ -154,3 +154,34 @@ end;
 $$;
 revoke all on function public.respond_round(uuid, boolean) from public, anon;
 grant execute on function public.respond_round(uuid, boolean) to authenticated;
+
+-- 4. The organizer accepts for players -------------------------------------------
+-- A commissioner can accept a waiting spot for a player (the player said yes
+-- in person, or the event is today). Their Accept / Decline on Home goes away.
+create or replace function public.accept_invites_for(p_members uuid[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  v_league uuid;
+  v_count int;
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  select distinct league_id into v_league from league_members where id = any (p_members);
+  if v_league is null then return 0; end if;
+  if (select count(distinct league_id) from league_members where id = any (p_members)) > 1 then
+    raise exception 'Pick players from one league at a time';
+  end if;
+  if not exists (select 1 from league_members where league_id = v_league and user_id = auth.uid() and role = 'commissioner') then
+    raise exception 'Only the organizer can accept for players';
+  end if;
+  update league_members set invite_status = 'accepted'
+    where id = any (p_members) and invite_status = 'pending';
+  get diagnostics v_count = row_count;
+  update notifications n set read_at = now()
+    from league_members m
+    where m.id = any (p_members) and n.user_id = m.user_id
+      and n.type = 'league_invite' and n.league_id = v_league and n.read_at is null;
+  return v_count;
+end;
+$$;
+revoke all on function public.accept_invites_for(uuid[]) from public, anon;
+grant execute on function public.accept_invites_for(uuid[]) to authenticated;
