@@ -1296,3 +1296,8 @@ html.touring, html.touring body { overflow: hidden; }
 /* Organizer: accept invites for players (AcceptFor in LeagueHome) */
 .accept-for-list { list-style: none; margin: 8px 0 12px; padding: 0; }
 .accept-for-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--divider); }
+
+/* Pairings: edit one group (GroupEdit in PairingsEditor) */
+.group-edit { display: block; padding: 10px 0 14px; }
+.group-edit-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }
+.group-edit-row select { max-width: 60%; }

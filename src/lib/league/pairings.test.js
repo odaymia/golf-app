@@ -203,3 +203,20 @@ describe('tee groups from matches', () => {
     expect(teeGroups({ ...event, groups: [['x']] })).toEqual([['x']]);
   });
 });
+
+describe('movePlayer', () => {
+  it('moves a player between groups and keeps each group’s tee time', async () => {
+    const { movePlayer } = await import('./pairings.js');
+    expect(movePlayer([['a', 'b'], ['c']], ['8:00', '8:10'], 'b', 1)).toEqual({ groups: [['a'], ['c', 'b']], slots: ['8:00', '8:10'] });
+    expect(movePlayer([['a'], ['c']], ['8:00', '8:10'], 'a', 1)).toEqual({ groups: [['c', 'a']], slots: ['8:10'] });
+    expect(movePlayer([['a', 'b']], [], 'b', 1)).toEqual({ groups: [['a'], ['b']], slots: [] });
+    expect(movePlayer([['a', 'b']], [], 'b', -1)).toEqual({ groups: [['a']], slots: [] });
+    expect(movePlayer([['x'], ['a', 'b']], [], 'x', -1).groups).toEqual([['a', 'b']]);
+  });
+  it('holds up to 8 in a group', async () => {
+    const { movePlayer } = await import('./pairings.js');
+    const eight = ['1', '2', '3', '4', '5', '6', '7', '8'];
+    expect(movePlayer([eight, ['z']], [], 'z', 0)).toBe(null);
+    expect(movePlayer([eight.slice(1), ['z']], [], 'z', 0).groups).toEqual([[...eight.slice(1), 'z']]);
+  });
+});

@@ -223,3 +223,25 @@ export function myTeeTime(event, memberId) {
   if (!row) return null;
   return { ...row, label: slotLabel(event, row.slot) };
 }
+
+// A group can hold up to 8 players (two carts' worth more than a foursome, for
+// big groups that play and score together).
+export const MAX_GROUP = 8;
+
+// Move one player to another group (to = group index, groups.length = a new
+// group, -1 = out of every group). Groups left empty are dropped, and the
+// tee sheet's slots drop with them so each group keeps its own time.
+// Returns { groups, slots } or null when the group is already full.
+export function movePlayer(groups, slots = [], playerId, to) {
+  const next = groups.map((g) => g.filter((id) => id !== playerId));
+  if (to >= 0) {
+    if (to >= next.length) next.push([]);
+    if (next[to].length >= MAX_GROUP) return null;
+    next[to].push(playerId);
+  }
+  const keep = next.map((g) => g.length > 0);
+  return {
+    groups: next.filter((_, i) => keep[i]),
+    slots: slots.filter((_, i) => i >= keep.length || keep[i]),
+  };
+}

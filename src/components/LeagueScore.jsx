@@ -712,13 +712,13 @@ function FoursomeStart({ me, members, taken, onStart, onOther }) {
   const [busy, setBusy] = useState(false);
   const toggle = (id) => {
     if (id === me.id) return;
-    setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < 4 ? [...s, id] : s));
+    setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < 8 ? [...s, id] : s));
   };
   const open = members.filter((m) => m.id === me.id || !taken.has(m.id));
   return (
     <section className="who">
       <h3>Who’s in your foursome?</h3>
-      <p className="hint">You’re in. Tap the players in your group (up to 4). They’ll open straight onto this card on their phones too.</p>
+      <p className="hint">You’re in. Tap the players in your group (up to 8). They’ll open straight onto this card on their phones too.</p>
       <div className="chips">
         {open.map((m) => (
           <button key={m.id} className={`chip big ${sel.includes(m.id) ? 'on' : ''}`} onClick={() => toggle(m.id)} disabled={m.id === me.id}>

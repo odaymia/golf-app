@@ -849,7 +849,11 @@ search, sort, CSV.
 - Pairings (round Manage, `PairingsEditor`): the commissioner picks how
   to pair each round: manual, random draw, last round's finish (players
   who missed it follow in standings order), or season standings, with
-  leaders teeing off last (default) or first. Group size 4/3/2. Team
+  leaders teeing off last (default) or first. Group size 2-8 (`MAX_GROUP` in
+  league/pairings.js; also the foursome picker on Enter scores). **Edit** on a
+  group (`GroupEdit`, `movePlayer`, tested) moves a player to another group,
+  a new group or out, and adds players not in a group; emptied groups drop
+  with their tee time. Team
   formats keep teammates together; match play can also set the matches
   (neighbours in the order play; odd one out gets no match) and groups
   never split a match. Tee times (`league_events.tee_sheet`): tee times

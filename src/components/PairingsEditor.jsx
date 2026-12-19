@@ -10,6 +10,8 @@ import {
   teeSheetRows,
   formatTime,
   myTeeTime,
+  MAX_GROUP,
+  movePlayer,
 } from '../lib/league/pairings.js';
 import { MATCH_FORMATS } from '../lib/league/event.js';
 import { Seg, Toggle } from './controls.jsx';
@@ -34,6 +36,7 @@ export default function PairingsEditor({ data, event, computed, playable, roundF
   const [size, setSize] = useState(4);
   const [withMatches, setWithMatches] = useState(canMakeMatches);
   const [building, setBuilding] = useState([]);
+  const [editingGroup, setEditingGroup] = useState(null);
 
   const teamOf = individual ? null : (id) => members.find((m) => m.id === id)?.team || id;
   const ranked = method === 'last' || method === 'standings';
@@ -127,15 +130,13 @@ export default function PairingsEditor({ data, event, computed, playable, roundF
         <>
           <div className="field">
             <span>Group size</span>
-            <Seg
-              value={size}
-              options={[
-                [4, 'Foursomes'],
-                [3, 'Threesomes'],
-                [2, 'Twosomes'],
-              ]}
-              onChange={setSize}
-            />
+            <select value={size} onChange={(e) => setSize(Number(e.target.value))}>
+              {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <option key={n} value={n}>
+                  {n === 4 ? 'Foursomes (4)' : n === 3 ? 'Threesomes (3)' : n === 2 ? 'Twosomes (2)' : `Groups of ${n}`}
+                </option>
+              ))}
+            </select>
           </div>
           {canMakeMatches && (
             <Toggle
@@ -200,6 +201,16 @@ export default function PairingsEditor({ data, event, computed, playable, roundF
               <span className="tee-names">
                 <strong>Group {r.index + 1}:</strong> {r.ids.map(name).join(', ')}
               </span>
+              {groups.length > 0 && !teeTimesOnly && (
+                <button
+                  className="btn btn-ghost btn-small"
+                  disabled={busy}
+                  aria-expanded={editingGroup === r.index}
+                  onClick={() => setEditingGroup(editingGroup === r.index ? null : r.index)}
+                >
+                  {editingGroup === r.index ? 'Done' : 'Edit'}
+                </button>
+              )}
               {groups.length > 0 && (
                 <button
                   className="btn btn-ghost btn-small"
@@ -214,19 +225,36 @@ export default function PairingsEditor({ data, event, computed, playable, roundF
               )}
             </li>
           ))}
+          {editingGroup != null && groups[editingGroup] && (
+            <li className="group-edit">
+              <GroupEdit
+                index={editingGroup}
+                groups={groups}
+                free={free}
+                name={name}
+                busy={busy}
+                onMove={(id, to) => {
+                  const moved = movePlayer(groups, sheet.slots, id, to);
+                  if (!moved) return setError(`A group can have at most ${MAX_GROUP} players.`);
+                  if (!moved.groups[editingGroup]) setEditingGroup(null);
+                  onSave({ groups: moved.groups, teeSheet: { ...sheet, slots: moved.slots } });
+                }}
+              />
+            </li>
+          )}
         </ul>
       )}
       {groups.length === 0 && rows.length > 0 && <p className="hint">Each match plays as its own group.</p>}
 
       {!teeTimesOnly && free.length > 0 && (method === 'manual' || groups.length > 0) && (
         <>
-          <p className="hint">{groups.length ? 'Not in a group yet:' : 'Tap up to four players, then add the group.'}</p>
+          <p className="hint">{groups.length ? 'Not in a group yet:' : `Tap up to ${MAX_GROUP} players, then add the group.`}</p>
           <div className="chips">
             {free.map((m) => (
               <button
                 key={m.id}
                 className={`chip ${building.includes(m.id) ? 'on' : ''}`}
-                onClick={() => setBuilding((b) => (b.includes(m.id) ? b.filter((x) => x !== m.id) : b.length < 4 ? [...b, m.id] : b))}
+                onClick={() => setBuilding((b) => (b.includes(m.id) ? b.filter((x) => x !== m.id) : b.length < MAX_GROUP ? [...b, m.id] : b))}
               >
                 {m.name}
               </button>
@@ -245,6 +273,45 @@ export default function PairingsEditor({ data, event, computed, playable, roundF
         </>
       )}
     </section>
+  );
+}
+
+// Organizer: change one group. Each player can move to another group (or a
+// new one, or out); players not in a group can be added.
+function GroupEdit({ index, groups, free, name, busy, onMove }) {
+  const ids = groups[index];
+  return (
+    <div className="stack">
+      <p className="field-h">Group {index + 1} · {ids.length} of {MAX_GROUP}</p>
+      <ul className="lines">
+        {ids.map((id) => (
+          <li key={id} className="group-edit-row">
+            <span>{name(id)}</span>
+            <select aria-label={`Move ${name(id)}`} value={index} disabled={busy} onChange={(e) => onMove(id, Number(e.target.value))}>
+              {groups.map((g, j) => (
+                <option key={j} value={j} disabled={j !== index && g.length >= MAX_GROUP}>
+                  {j === index ? `Group ${j + 1} (here)` : `Move to group ${j + 1} (${g.length})`}
+                </option>
+              ))}
+              <option value={groups.length}>Move to a new group</option>
+              <option value={-1}>Take out of the group</option>
+            </select>
+          </li>
+        ))}
+      </ul>
+      {free.length > 0 && ids.length < MAX_GROUP && (
+        <>
+          <p className="hint">Add someone who isn't in a group yet:</p>
+          <div className="chips">
+            {free.map((m) => (
+              <button key={m.id} className="chip" disabled={busy} onClick={() => onMove(m.id, index)}>
+                + {m.name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
