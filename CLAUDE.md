@@ -503,8 +503,10 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
   longest run of pars-or-better and birdies-or-better (inside one round, an
   unscored hole ends it); first time under 100/90/80/70 (course par 66+);
   where each ace, albatross and eagle was. Gross, from casual, league and
-  tournament rounds that are final or that they finished; one-ball holes
-  (scramble, alternate shot; casual split matches too) never count. `player_stats()` works it all out
+  tournament rounds that are final or that they finished; only rounds played
+  with their own ball on every hole count (a round with any scramble or
+  alternate shot hole, a casual split match stretch or a scramble team
+  tournament is left out whole). `player_stats()` works it all out
   and returns nothing when they've hidden it ("Show on my profile" on your
   Stats tab, also Settings → Stats; `privacy_settings.share_stats`), are
   private and I don't follow them, or either of us blocked the other; then
@@ -1017,7 +1019,9 @@ search, sort, CSV.
 - Leaderboards (round Results and stroke/Stableford `TournamentBoard`) use
   `Leaderboard.jsx`: home club (`homeCourses` in social.js) or the team's
   players under each name, plus each round's score on multi-round boards; tap
-  a row for `PlayerScorecard` (pick the round and, for a team, the player).
+  a row for `PlayerScorecard` (pick the round and, for a team, the player;
+  a scramble team gets one Team scorecard, since every partner's card holds
+  the same team ball).
 - End of round review (`RoundReview` in LeagueEvent): after the last hole,
   "Review round" (or "Card" anytime) shows the group's full scorecard
   (birdies circled, bogeys boxed, Out/In, totals and to par, match results);

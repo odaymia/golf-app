@@ -13,8 +13,9 @@
 -- between blocked people, and for private accounts only to their followers.
 --
 -- What counts: gross scores from rounds that are final or that the golfer
--- finished. Holes with one ball per team (scramble, alternate shot) aren't
--- anyone's own score, so they never count. The average and best use full
+-- finished. Only rounds where they played their own ball on every hole
+-- count: a round with any team-ball hole (scramble, alternate shot, a split
+-- match's scramble stretch, a scramble tournament) is left out entirely. The average and best use full
 -- 18-hole rounds only. Streaks are inside one round and stop at a hole that
 -- wasn't scored. A hole in one counts as that, not also as an eagle. This is not a handicap and must never become one.
 
@@ -81,11 +82,22 @@ begin
                where seg ~ '^\d+-\d+:'
                  and h.n between split_part(split_part(seg, ':', 1), '-', 1)::int and split_part(split_part(seg, ':', 1), '-', 2)::int)
              else split_part(ev.match_format, '@', 1) in ('scramble', 'foursomes') end,
-             false) as one_ball,
+             false)
+           -- a scramble team format (stroke or Stableford teams playing one
+           -- ball): the season's own format for a finished season, else the
+           -- league's current one
+           or coalesce(
+             (select ls.settings from league_seasons ls where ls.id = ev.season_id and ls.ended_at is not null and ls.settings is not null),
+             lg.settings
+           ) @> '{"unit": "teams", "teamScore": "scramble"}'::jsonb
+             and coalesce(coalesce(
+               (select ls.settings from league_seasons ls where ls.id = ev.season_id and ls.ended_at is not null and ls.settings is not null),
+               lg.settings)->>'scoring', '') <> 'match' as one_ball,
            ev.status = 'final' as final
     from league_members m
     join event_scores s on s.member_id = m.id
     join league_events ev on ev.id = s.event_id
+    join leagues lg on lg.id = ev.league_id
     cross join lateral jsonb_array_elements(ev.course->'holes') with ordinality h(v, n)
     where m.user_id = p_user
   ),
@@ -99,7 +111,7 @@ begin
   own as (
     select h.round, h.course, h.day, h.at, h.hole, h.par, h.gross, h.gross - h.par as d
     from holes h join rounds r using (round)
-    where h.gross is not null and not h.one_ball and (r.final or r.played = r.holes)
+    where h.gross is not null and not r.one_ball and (r.final or r.played = r.holes)
   ),
   -- Each round's own-ball holes added up (an unfinished round: what was scored).
   cards as (

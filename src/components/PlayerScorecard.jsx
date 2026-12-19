@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { holeStableford } from '../lib/league/event.js';
+import { holeStableford, isScramble } from '../lib/league/event.js';
 import { cardTotals, pointsText, toParText } from '../lib/display.js';
 import { formatIndex } from '../lib/roundSetup.js';
 import { PickerRow } from './controls.jsx';
@@ -38,25 +38,35 @@ export default function PlayerScorecard({ ids, teamName, rounds, members, settin
   }, []);
 
   const round = list.find((r) => r.id === roundId) ?? list.at(-1);
-  const p = round?.players[id];
-  const name = members.find((m) => m.id === id)?.name ?? '?';
+  // A scramble team plays one ball: every partner's card holds the same team
+  // score, so the team gets one card instead of one per player.
+  const teamCard = ids.length > 1 && isScramble(settings);
+  const cardId = teamCard ? (ids.find((x) => round?.players[x]?.thru > 0) ?? ids.find((x) => round?.players[x]) ?? id) : id;
+  const p = round?.players[cardId];
+  const nameOf = (x) => members.find((m) => m.id === x)?.name ?? '?';
+  const name = teamCard ? teamName || ids.map(nameOf).join(' & ') : nameOf(id);
+  const mineHere = teamCard ? ids.includes(meId) : id === meId;
 
   return createPortal(
     <div className="card-over" role="dialog" aria-modal="true" aria-label={`${name}, scorecard`} tabIndex={-1} ref={ref}>
       <div className="screen pcard">
-        <AppHeader back={{ label: 'Leaderboard', onClick: onClose }} title="Player scorecard" />
-        {ids.length > 1 && (
+        <AppHeader back={{ label: 'Leaderboard', onClick: onClose }} title={teamCard ? 'Team scorecard' : 'Player scorecard'} />
+        {ids.length > 1 && !teamCard && (
           <>
             <p className="pc-team">{teamName}</p>
             <TextTabs tabs={ids.map((x) => [x, (members.find((m) => m.id === x)?.name ?? '?').split(' ')[0]])} value={id} onChange={setId} label="Player" />
           </>
         )}
-        <PageTitle stop={false} aside={id === meId ? <span className="citron-you"><YouChip /></span> : null} sub={round && `${round.course.name} · ${round.name}`}>
+        <PageTitle
+          stop={false}
+          aside={mineHere ? <span className="citron-you"><YouChip /></span> : null}
+          sub={round && [teamCard && `Team ball · ${ids.map((x) => nameOf(x).split(' ')[0]).join(', ')}`, `${round.course.name} · ${round.name}`].filter(Boolean).join(' · ')}
+        >
           {name}
         </PageTitle>
         {list.length > 1 && <PickerRow label="Round" value={round.id} options={list.map((r) => [r.id, r.name])} onChange={setRoundId} />}
         {p ? (
-          <Card key={`${round.id}:${id}`} p={p} round={round} settings={settings} index={indexes?.[round.id]?.[id]} nine={nine} setNine={setNine} />
+          <Card key={`${round.id}:${cardId}`} p={p} round={round} settings={settings} index={teamCard ? null : indexes?.[round.id]?.[id]} nine={nine} setNine={setNine} />
         ) : (
           <StateNote title="No card for this round" />
         )}
