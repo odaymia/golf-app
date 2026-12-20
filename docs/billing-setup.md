@@ -123,15 +123,34 @@ Stripe's Developers → Webhooks → your endpoint shows each delivery and our
 reply. A 400 there means the signing secret is wrong.
 
 ## 5. Going live (the owner's call, after the test flow works)
-1. In Stripe **live** mode, repeat step 2: the club prices, the portal (set
-   cancellation to end of period) and the webhook. Then swap the four
-   Supabase secrets to the live values.
-2. Set `PLANS_LIVE = true` in src/lib/plans.js and push.
-3. Run in the SQL Editor:
+Done Dec 2026: live club prices, portal (cancel at end of period), webhook
+(Snapshot payloads, API version 2026-11-18.endive) and the four Supabase
+secrets with live values. The secret key is a restricted key (`rk_live_…`,
+"Full access except sensitive operations"): enough for plans, not for
+creating Connect accounts (instructor payouts need their own key).
+
+Switch-on day, once Stripe has approved the account and the iPhone version
+with "pay in the browser" (1.0.8+) is in the App Store:
+1. Run in the SQL Editor:
    `update public.app_config set value = jsonb_build_object('on', true, 'since', now()) where key = 'plans';`
-   Leagues and tournaments created before this keep working, free.
-4. Test purchases recorded in test mode have `livemode = false`. Delete
+   That's the only switch: the database starts enforcing limits, and every
+   app (website, and phone apps from this version on) reads it at start
+   (`syncPlansSwitch` -> `serverPlansOn` in plans.js) and shows plans and
+   Buy buttons. `PLANS_LIVE` in plans.js can stay false. Leagues and
+   tournaments created before `since` keep working, free.
+2. Buy a $19.99 tournament plan with a real card, check the Plan card and
+   `purchases`, then refund it in Stripe.
+3. Test purchases recorded in test mode have `livemode = false`. Delete
    them if you like.
+
+Off again: `update public.app_config set value = jsonb_build_object('on', false, 'since', null) where key = 'plans';`
+
+Phone apps (iPhone / Android) pay on the website: `paysInBrowser()` in
+lib/billing.js. Stripe's page opens in the phone's browser (Capacitor sends
+outside links there), Stripe returns to https://scribblegolfclub.com/app/
+which reopens the app (Universal Links); when it doesn't, coming back to
+the app checks the plan again (`takeAway`, visibilitychange in PlanCard and
+BillingSettings). US App Store rules allow linking out to web purchases.
 
 ## Free for life
 Owner dashboard (scribblegolfclub.com/admin) → Users → **Give** (with a note to

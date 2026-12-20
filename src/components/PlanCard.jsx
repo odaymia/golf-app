@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { buy, loadPlan, takeCheckoutResult } from '../lib/billing.js';
+import { buy, loadPlan, paysInBrowser, takeAway, takeCheckoutResult } from '../lib/billing.js';
 import { LIMITS, LEAGUE_TIERS, TOURNAMENT_TIERS, billingTestMode, playedRounds, plansLive, tierToBuy, upgradeCents } from '../lib/plans.js';
 
 // What a plan looks like before paying, kept through the trip to Stripe so
@@ -23,12 +23,10 @@ export default function PlanCard({ data, reload }) {
   const kind = data.league.settings?.kind === 'tournament' ? 'tournament' : 'league';
 
   // Back from Stripe: the webhook records the payment a moment later, so
-  // check a few times until the plan changes.
-  useEffect(() => {
-    const result = takeCheckoutResult(data.league.id);
-    if (result === 'cancel') return setNote('Payment cancelled. Nothing was charged.');
-    if (result !== 'done') return undefined;
-    setNote('Payment received. Updating your plan…');
+  // check a few times until the plan changes. 'away' = the phone app sent
+  // them to pay in the browser and they've come back (paid or not).
+  function watch(mode) {
+    setNote(mode === 'done' ? 'Payment received. Updating your plan…' : 'Checking for your payment…');
     let before = null;
     try {
       before = sessionStorage.getItem(beforeKey(data.league.id));
@@ -47,14 +45,45 @@ export default function PlanCard({ data, reload }) {
         setNote('Payment received. Your plan is updated. Thank you!');
         reload({ quiet: true });
       } else if (tries < 10) setTimeout(tick, 2000);
-      else setNote('Payment received. It can take a minute to show here; pull to refresh or reopen the page.');
+      else
+        setNote(
+          mode === 'done'
+            ? 'Payment received. It can take a minute to show here; pull to refresh or reopen the page.'
+            : 'No payment has come through yet. If you just paid, it can take a minute: reopen this page to check.',
+        );
     };
     setTimeout(tick, 300);
     return () => {
       live = false;
     };
+  }
+
+  useEffect(() => {
+    const result = takeCheckoutResult(data.league.id);
+    if (result === 'cancel') return setNote('Payment cancelled. Nothing was charged.');
+    if (result === 'done') return watch('done');
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on return from Stripe
   }, []);
+
+  // Phone app: paying happens in the browser, so look again when the app
+  // comes back to the front.
+  useEffect(() => {
+    if (!paysInBrowser()) return undefined;
+    let stop = null;
+    const onShow = () => {
+      if (document.visibilityState !== 'visible' || !takeAway(data.league.id)) return;
+      setBusy('');
+      stop?.();
+      stop = watch('away');
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      stop?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the league stays the same
+  }, [data.league.id]);
 
   if (!plansLive()) return null;
 
@@ -79,6 +108,11 @@ export default function PlanCard({ data, reload }) {
     }
     try {
       await buy({ product, tier, leagueId: data.league.id });
+      // Phone app: the browser opened on top; this page stays as it was.
+      if (paysInBrowser()) {
+        setBusy('');
+        setNote('Finish paying in your browser, then come back to Scribble. Your plan updates here.');
+      }
     } catch (e) {
       setError(e.message);
       setBusy('');
@@ -137,7 +171,8 @@ export default function PlanCard({ data, reload }) {
             </div>
           )}
           <p className="hint">
-            Paid once{kind === 'league' ? ' per season (15 rounds or 12 months)' : ''} on Stripe’s secure checkout, plus sales tax where it applies. Players never pay. Running a club? The
+            Paid once{kind === 'league' ? ' per season (15 rounds or 12 months)' : ''} on Stripe’s secure checkout
+            {paysInBrowser() ? ' at scribblegolfclub.com (opens your browser)' : ''}, plus sales tax where it applies. Players never pay. Running a club? The
             club plan in Settings covers every league and tournament you organize.
           </p>
         </div>

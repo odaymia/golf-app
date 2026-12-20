@@ -27,7 +27,7 @@ import { getSession, loadProfile, onAuthChange } from './lib/account.js';
 import { readPlace, writePlace } from './lib/place.js';
 import { logEvent, logVisit, startHeartbeat } from './lib/usage.js';
 import { readBillingTestParam } from './lib/plans.js';
-import { saveCheckoutResult } from './lib/billing.js';
+import { saveCheckoutResult, syncPlansSwitch } from './lib/billing.js';
 import { watchLiveLeaderboardTokens } from './lib/liveActivity.js';
 import { onPushTap, startPush, watchPushTaps } from './lib/pushNotifications.js';
 import { useCasualLiveLeaderboard } from './components/useLiveLeaderboard.js';
@@ -142,6 +142,10 @@ function Screens() {
   const unreadCount = useUnreadNotifications(ready ? userId : null);
   // Time in the app for the owner dashboard: a ping a minute while on screen.
   useEffect(() => (ready && userId ? startHeartbeat() : undefined), [ready, userId]);
+  // Organizer plans follow the database's switch (lib/plans.js serverPlansOn).
+  useEffect(() => {
+    if (ready && userId) syncPlansSwitch().catch(() => {});
+  }, [ready, userId]);
   // A new member just made their profile (or reloaded before finishing the tour).
   useEffect(() => {
     if (ready && tourDue()) openTour();

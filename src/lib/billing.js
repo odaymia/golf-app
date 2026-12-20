@@ -2,7 +2,16 @@
 // Functions) or reads purchases. Payment happens on Stripe's own checkout
 // page; the app never sees card details and never writes a purchase (only
 // the stripe-webhook function can). See docs/billing-setup.md.
+import { Capacitor } from '@capacitor/core';
+import { rememberServerPlans } from './plans.js';
 import { supabase } from './supabase.js';
+
+// The iPhone / Android app pays on the website: Stripe's page opens in the
+// phone's browser (Capacitor sends any outside link there) and comes back to
+// scribblegolfclub.com/app/, which reopens the app when it's installed
+// (Universal Links). App Store: US apps may link out to web purchases.
+export const SITE = 'https://scribblegolfclub.com';
+export const paysInBrowser = () => Capacitor.isNativePlatform?.() === true;
 
 const fnError = async (error, data) => {
   if (data?.error) return data.error;
@@ -15,6 +24,13 @@ const fnError = async (error, data) => {
   return error?.message ?? 'Something went wrong.';
 };
 
+// Is the database's plans switch on? Read at app start and saved on the
+// phone (plans.js serverPlansOn). No signal or no table: left as it was.
+export async function syncPlansSwitch() {
+  const { data, error } = await supabase.from('app_config').select('value').eq('key', 'plans').maybeSingle();
+  if (!error) rememberServerPlans(data?.value?.on === true);
+}
+
 // What a league / tournament has paid for. Soft: null before billing.sql
 // is run or with no signal.
 export async function loadPlan(leagueId) {
@@ -24,8 +40,8 @@ export async function loadPlan(leagueId) {
 
 // Where Stripe sends people back to: the app, reopening this league
 // (App.jsx reads ?league= and ?checkout= once at load).
-const backTo = (leagueId) => {
-  const u = new URL(`${import.meta.env.BASE_URL}app/`, location.origin);
+export const backTo = (leagueId, inBrowser = paysInBrowser()) => {
+  const u = inBrowser ? new URL(`${SITE}/app/`) : new URL(`${import.meta.env.BASE_URL}app/`, location.origin);
   if (leagueId) u.searchParams.set('league', leagueId);
   return u.toString();
 };
@@ -42,6 +58,7 @@ export async function myFreeAccess() {
 export async function buy({ product, tier, leagueId }) {
   const { data, error } = await supabase.functions.invoke('create-checkout', { body: { product, tier, leagueId, returnUrl: backTo(leagueId) } });
   if (error || !data?.url) throw new Error(await fnError(error, data));
+  if (paysInBrowser()) markAway(leagueId);
   location.assign(data.url);
 }
 
@@ -49,6 +66,7 @@ export async function buy({ product, tier, leagueId }) {
 export async function openBillingPortal() {
   const { data, error } = await supabase.functions.invoke('billing-portal', { body: { returnUrl: backTo(null) } });
   if (error || !data?.url) throw new Error(await fnError(error, data));
+  if (paysInBrowser()) markAway(null);
   location.assign(data.url);
 }
 
@@ -89,8 +107,34 @@ export function takeCheckoutResult(leagueId = null) {
     const saved = JSON.parse(sessionStorage.getItem(RESULT_KEY) ?? 'null');
     if (!saved || (saved.leagueId || null) !== (leagueId || null)) return null;
     sessionStorage.removeItem(RESULT_KEY);
+    localStorage.removeItem(AWAY_KEY);
     return saved.result;
   } catch {
     return null;
+  }
+}
+
+// The phone app stays open while the browser takes the payment, so it
+// remembers that it sent someone to pay (for an hour) and checks the plan
+// again when they come back to the app.
+const AWAY_KEY = 'scribble:checkout-away';
+const AWAY_MS = 60 * 60 * 1000;
+function markAway(leagueId) {
+  try {
+    localStorage.setItem(AWAY_KEY, JSON.stringify({ leagueId: leagueId || null, at: Date.now() }));
+  } catch {
+    // storage blocked: the plan shows on the next visit
+  }
+}
+// True once (then forgotten) when this league / the club plan (null) was
+// sent to pay in the browser within the hour.
+export function takeAway(leagueId = null, now = Date.now()) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(AWAY_KEY) ?? 'null');
+    if (!saved || (saved.leagueId || null) !== (leagueId || null)) return false;
+    localStorage.removeItem(AWAY_KEY);
+    return now - saved.at < AWAY_MS;
+  } catch {
+    return false;
   }
 }

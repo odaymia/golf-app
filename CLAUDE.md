@@ -621,6 +621,15 @@ docs/billing-setup.md has the setup, test and go-live steps.
 - Promo codes are Stripe's, typed on its checkout page, never in the app
   (App Store 3.1.1); `isSettled` in stripe-webhook accepts $0 orders.
   Use $49 off, not 100% (docs/billing-setup.md).
+- Switch: `app_config.plans.on` (the SQL in docs/billing-setup.md step 5)
+  turns plans on everywhere: apps read it at start (`syncPlansSwitch` ->
+  `serverPlansOn`, saved on the phone); `PLANS_LIVE` can stay false.
+  Live Stripe keys and prices are in Supabase (Dec 2026); waiting for
+  Stripe's account review and the iPhone version that pays in the browser.
+- Phone apps pay on the website (`paysInBrowser`): Stripe opens in the
+  phone's browser and returns to https://scribblegolfclub.com/app/
+  (Universal Links reopen the app); coming back to the app re-checks the
+  plan (`takeAway`). US App Store rules allow the link out.
 - Test mode on one phone: `/app/?billing=test` (localStorage
   `scribble:billing-test`; `?billing=off` turns it off) makes `plansLive()`
   true there only. Keep `PLANS_LIVE` false until the test flow works and

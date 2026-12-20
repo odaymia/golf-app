@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { buy, clubPlan, myFreeAccess, myPurchases, openBillingPortal, takeCheckoutResult } from '../../lib/billing.js';
+import { buy, clubPlan, myFreeAccess, myPurchases, openBillingPortal, paysInBrowser, takeAway, takeCheckoutResult } from '../../lib/billing.js';
 import { PRICES, billingTestMode } from '../../lib/plans.js';
 
 const money = (cents) => `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`;
@@ -19,7 +19,7 @@ export default function BillingSettings() {
   const [free, setFree] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [note] = useState(() => {
+  const [note, setNote] = useState(() => {
     const r = takeCheckoutResult(null);
     return r === 'done' ? 'Payment received. It can take a moment to show here.' : r === 'cancel' ? 'Checkout cancelled. Nothing was charged.' : '';
   });
@@ -31,6 +31,32 @@ export default function BillingSettings() {
     });
   }, []);
 
+  // Phone app: the club plan and Stripe's portal open in the browser, so
+  // read purchases again (a few times, for the webhook) on coming back.
+  useEffect(() => {
+    if (!paysInBrowser()) return undefined;
+    let timer = null;
+    const onShow = () => {
+      if (document.visibilityState !== 'visible' || !takeAway(null)) return;
+      setBusy('');
+      setNote('Checking for changes…');
+      let tries = 0;
+      const tick = async () => {
+        tries++;
+        setList(await myPurchases());
+        if (tries < 5) timer = setTimeout(tick, 3000);
+        else setNote('');
+      };
+      clearTimeout(timer);
+      tick();
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      clearTimeout(timer);
+    };
+  }, []);
+
   const club = list ? clubPlan(list) : null;
 
   async function run(key, fn) {
@@ -38,6 +64,10 @@ export default function BillingSettings() {
     setError('');
     try {
       await fn();
+      if (paysInBrowser()) {
+        setBusy('');
+        setNote('Finish in your browser, then come back to Scribble. This page updates.');
+      }
     } catch (e) {
       setError(e.message);
       setBusy('');

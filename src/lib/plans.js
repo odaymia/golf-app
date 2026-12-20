@@ -27,7 +27,27 @@ export function readBillingTestParam(search = typeof location === 'undefined' ? 
   }
   return v;
 }
-export const plansLive = () => PLANS_LIVE || billingTestMode();
+// The database's switch (app_config 'plans' .on), saved on this phone at
+// every start (syncPlansSwitch in billing.js). Turning it on in the SQL
+// Editor turns plans on for the website and for app versions already in the
+// App Store at once, together with the server's limits.
+const ON_KEY = 'scribble:plans-on';
+export function serverPlansOn() {
+  try {
+    return localStorage.getItem(ON_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+export function rememberServerPlans(on) {
+  try {
+    if (on) localStorage.setItem(ON_KEY, '1');
+    else localStorage.removeItem(ON_KEY);
+  } catch {
+    // storage blocked: follows PLANS_LIVE only
+  }
+}
+export const plansLive = () => PLANS_LIVE || billingTestMode() || serverPlansOn();
 
 export const LIMITS = {
   casualPlayers: 8, // free casual rounds: two foursomes
