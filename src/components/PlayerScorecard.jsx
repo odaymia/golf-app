@@ -8,11 +8,12 @@ import { ActionButton, AppHeader, Disclosure, Icon, PageTitle, PenCircle, StateN
 
 const words = (n) => (n === 0 ? 'even par' : `${toParText(n)}`);
 
-// One player's card, opened over a leaderboard (which stays where it was
-// underneath, so Back returns to the same spot).
+// One player's card. inline (leaderboards): drops down under the tapped row,
+// tap the row again to fold it away. Otherwise it opens over the page
+// (which stays where it was underneath, so Back returns to the same spot).
 // ids: the player, or a team's players; rounds: [{ id, name, course, players }]
 // newest last, players = computeEvent's; indexes: { roundId: { memberId } }.
-export default function PlayerScorecard({ ids, teamName, rounds, members, settings, indexes, meId, onClose }) {
+export default function PlayerScorecard({ ids, teamName, rounds, members, settings, indexes, meId, onClose, inline = false }) {
   const [id, setId] = useState(ids.includes(meId) ? meId : ids[0]);
   const played = rounds.filter((r) => ids.some((x) => r.players[x]?.thru > 0));
   const list = played.length ? played : rounds.slice(-1);
@@ -24,6 +25,7 @@ export default function PlayerScorecard({ ids, teamName, rounds, members, settin
 
   // The page underneath keeps its scroll; Escape closes; focus comes back.
   useEffect(() => {
+    if (inline) return undefined;
     const before = document.activeElement;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -35,7 +37,7 @@ export default function PlayerScorecard({ ids, teamName, rounds, members, settin
       document.removeEventListener('keydown', key);
       before?.focus?.({ preventScroll: true });
     };
-  }, []);
+  }, [inline]);
 
   const round = list.find((r) => r.id === roundId) ?? list.at(-1);
   // A scramble team plays one ball: every partner's card holds the same team
@@ -46,6 +48,31 @@ export default function PlayerScorecard({ ids, teamName, rounds, members, settin
   const nameOf = (x) => members.find((m) => m.id === x)?.name ?? '?';
   const name = teamCard ? teamName || ids.map(nameOf).join(' & ') : nameOf(id);
   const mineHere = teamCard ? ids.includes(meId) : id === meId;
+
+  const picker = list.length > 1 && <PickerRow label="Round" value={round.id} options={list.map((r) => [r.id, r.name])} onChange={setRoundId} />;
+  const card = p ? (
+    <Card key={`${round.id}:${cardId}`} p={p} round={round} settings={settings} index={teamCard ? null : indexes?.[round.id]?.[id]} nine={nine} setNine={setNine} />
+  ) : (
+    <StateNote title="No card for this round" />
+  );
+  if (inline)
+    return (
+      <div className="pcard pc-inline" role="region" aria-label={`${name}, scorecard`}>
+        {ids.length > 1 && !teamCard && (
+          <TextTabs tabs={ids.map((x) => [x, nameOf(x).split(' ')[0]])} value={id} onChange={setId} label="Player" align="start" />
+        )}
+        {(teamCard || round) && (
+          <p className="pc-inline-sub">
+            {round && [teamCard && `Team ball · ${ids.map((x) => nameOf(x).split(' ')[0]).join(', ')}`, `${round.course.name} · ${round.name}`].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        {picker}
+        {card}
+        <button className="pc-fold" onClick={onClose}>
+          Hide scorecard
+        </button>
+      </div>
+    );
 
   return createPortal(
     <div className="card-over" role="dialog" aria-modal="true" aria-label={`${name}, scorecard`} tabIndex={-1} ref={ref}>
@@ -64,12 +91,8 @@ export default function PlayerScorecard({ ids, teamName, rounds, members, settin
         >
           {name}
         </PageTitle>
-        {list.length > 1 && <PickerRow label="Round" value={round.id} options={list.map((r) => [r.id, r.name])} onChange={setRoundId} />}
-        {p ? (
-          <Card key={`${round.id}:${cardId}`} p={p} round={round} settings={settings} index={teamCard ? null : indexes?.[round.id]?.[id]} nine={nine} setNine={setNine} />
-        ) : (
-          <StateNote title="No card for this round" />
-        )}
+        {picker}
+        {card}
         <ActionButton onClick={onClose}>Back to leaderboard</ActionButton>
       </div>
     </div>,

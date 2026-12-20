@@ -1045,7 +1045,8 @@ search, sort, CSV.
 - Leaderboards (round Results and stroke/Stableford `TournamentBoard`) use
   `Leaderboard.jsx`: home club (`homeCourses` in social.js) or the team's
   players under each name, plus each round's score on multi-round boards; tap
-  a row for `PlayerScorecard` (pick the round and, for a team, the player;
+  a row and its `PlayerScorecard` drops down under it (tap again or Hide
+  scorecard to fold it; one open at a time; pick the round and, for a team, the player;
   a scramble team gets one Team scorecard, since every partner's card holds
   the same team ball).
 - End of round review (`RoundReview` in LeagueEvent): after the last hole,
@@ -1749,9 +1750,10 @@ emojis; handwriting only in the logo (`public/logo.png`).
   the hole back as it was when opened.
 - Money order: status, your result, everyone's net, who pays whom, breakdown.
   "Final settlement" only on a finished round; "Done" only closes the view.
-- Leaderboards are rows (`Leaderboard.jsx`); tapping one opens
-  `PlayerScorecard` over it (front/back nine, gross, net, subtotals of holes
-  played, handicap details), and Back returns to the same scroll spot. Its
+- Leaderboards are rows (`Leaderboard.jsx`); tapping one drops its
+  `PlayerScorecard` down under the row (`inline`: front/back nine, gross,
+  net, subtotals of holes played, handicap details); tap the row again to
+  fold it. Its
   hole table: par quiet, Score (gross) bold with a blue dot per handicap
   stroke, Net in a shaded column with one line saying what it is.
 - Website (index.html + src/site/, also /support/, /privacy/, /terms/): same

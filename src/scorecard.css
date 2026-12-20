@@ -1414,3 +1414,12 @@ html.touring, html.touring body { overflow: hidden; }
 .g-pic { display: block; flex: none; object-fit: contain; }
 .bn-tab .bn-underline { position: absolute; left: -10px; bottom: -8px; width: calc(100% + 20px); height: 6px; }
 .g-fixed-btn .g-pic, .gh-start .g-pic { display: inline-block; }
+
+/* Leaderboard: the tapped player's scorecard drops down under the row */
+.lb-chev { transition: transform 0.15s; }
+.lb-open .lb-chev { transform: rotate(90deg); }
+.pc-inline { padding: 12px 0 18px; border-bottom: 1px solid var(--divider-strong); animation: pc-drop 0.16s ease-out; }
+.pc-inline > .tt { margin: 0 0 6px; }
+.pc-inline-sub { margin: 4px 0 10px; font-size: 14px; color: var(--secondary); }
+.pc-fold { display: block; width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--divider-strong); border-radius: 13px; background: none; color: var(--pine); font-size: 16px; font-weight: 700; }
+@keyframes pc-drop { from { transform: translateY(-6px); opacity: 0; } }
