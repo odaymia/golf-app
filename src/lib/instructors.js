@@ -339,6 +339,25 @@ export async function hasSwingReviews(meId) {
   return !error && (count ?? 0) > 0;
 }
 
+// What golfers said: [{ id, rating, note, ratedAt, golfer }], newest first,
+// for the instructor's page (only stars, note and who; never the swing).
+export async function instructorReviews(instructorId, limit = 20) {
+  const { data, error } = await supabase.rpc('instructor_reviews', { p_instructor: instructorId, p_limit: limit });
+  if (error) return [];
+  return (data ?? []).map((r) => ({
+    id: r.review_id,
+    rating: r.rating,
+    note: r.note ?? '',
+    ratedAt: r.rated_at,
+    golfer: {
+      id: r.golfer_id,
+      username: r.username ?? '',
+      displayName: r.display_name ?? '',
+      avatarUrl: r.avatar_path ? supabase.storage.from('media').getPublicUrl(r.avatar_path).data.publicUrl : null,
+    },
+  }));
+}
+
 // { average, count } of an instructor's rated reviews (null before the SQL).
 export async function instructorRating(instructorId) {
   const { data, error } = await supabase.rpc('instructor_rating', { p_instructor: instructorId });

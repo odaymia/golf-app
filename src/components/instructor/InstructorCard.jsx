@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { deleteOpenReview, instructorRating, listMyReviews, myAccess, registerInterest, requestReview, withdrawInterest } from '../../lib/instructors.js';
+import { deleteOpenReview, instructorRating, instructorReviews, listMyReviews, myAccess, registerInterest, requestReview, withdrawInterest } from '../../lib/instructors.js';
 import { formatPrice } from '../../lib/instructor/fees.js';
 import { openSubscriptionPortal, paymentsLive, paysInBrowser, startCheckout, takeAway, takeSubscribeResult } from '../../lib/instructor/payments.js';
 import { timeAgo } from '../../lib/socialFormat.js';
 import { ratingLine, reviewStatus } from '../../lib/instructor/reviewThread.js';
 import ReviewThread from './ReviewThread.jsx';
+import Avatar from '../social/Avatar.jsx';
+import { Stars } from '../RoundRecap.jsx';
 
 // The instructor part of a profile: who they are, their tiers, and (for
 // subscribers) swing reviews. `data` is { instructor, tiers }.
@@ -14,6 +16,7 @@ export default function InstructorCard({ data, userId, meId, mine, nav, name = '
   const [sheet, setSheet] = useState(null); // 'subscribe' | 'reviews'
   const [note, setNote] = useState('');
   const [rating, setRating] = useState(null);
+  const [said, setSaid] = useState([]); // golfers' ratings with notes
   const live = tiers.filter((t) => t.active);
   // Paid Subscribe only once payments are on (or test mode on this phone)
   // and the instructor's Stripe account can take payments.
@@ -32,7 +35,10 @@ export default function InstructorCard({ data, userId, meId, mine, nav, name = '
     load();
   }, [load]);
   useEffect(() => {
-    instructorRating(userId).then(setRating);
+    instructorRating(userId).then((r) => {
+      setRating(r);
+      if (r?.count) instructorReviews(userId, 50).then(setSaid);
+    });
   }, [userId]);
 
   // Back from Stripe: Stripe tells our server a moment later, so check
@@ -110,6 +116,7 @@ export default function InstructorCard({ data, userId, meId, mine, nav, name = '
         </div>
       )}
       {instructor.lessonInfo && <p className="lesson-info">{instructor.lessonInfo}</p>}
+      {said.length > 0 && <GolfersSay list={said} rating={rating} onAll={() => setSheet('said')} nav={nav} />}
 
       {mine ? (
         <div className="row2">
@@ -161,6 +168,23 @@ export default function InstructorCard({ data, userId, meId, mine, nav, name = '
           onClose={() => setSheet(null)}
           onChanged={load}
         />
+      )}
+      {sheet === 'said' && (
+        <div className="sheet-backdrop" onClick={() => setSheet(null)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="Swing review ratings" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <h2>{ratingLine(rating) || 'Reviews'}</h2>
+              <button className="btn btn-ghost" onClick={() => setSheet(null)}>
+                Close
+              </button>
+            </div>
+            <ul className="said-list">
+              {said.map((r) => (
+                <SaidRow key={r.id} r={r} nav={nav} />
+              ))}
+            </ul>
+          </div>
+        </div>
       )}
       {sheet === 'reviews' && (
         <ReviewsSheet instructorId={userId} name={name} meId={meId} left={access.reviewsLeft} onClose={() => setSheet(null)} onChanged={load} />
@@ -351,5 +375,44 @@ function ReviewsSheet({ instructorId, name, meId, left, onClose, onChanged }) {
         </ul>
       </div>
     </div>
+  );
+}
+
+// What golfers said about their swing reviews: the newest few, then "See all".
+function GolfersSay({ list, rating, onAll, nav }) {
+  const withNotes = list.filter((r) => r.note);
+  const shown = (withNotes.length ? withNotes : list).slice(0, 2);
+  return (
+    <div className="golfers-say">
+      <h4>
+        What golfers say <span className="muted">· {ratingLine(rating)}</span>
+      </h4>
+      <ul className="said-list">
+        {shown.map((r) => (
+          <SaidRow key={r.id} r={r} nav={nav} />
+        ))}
+      </ul>
+      {list.length > shown.length && (
+        <button className="link small-link" onClick={onAll}>
+          See all {list.length} reviews
+        </button>
+      )}
+    </div>
+  );
+}
+
+function SaidRow({ r, nav }) {
+  const name = r.golfer.displayName || r.golfer.username || 'Golfer';
+  return (
+    <li className="said-row">
+      <button className="said-who" onClick={() => nav?.('user', { userId: r.golfer.id })}>
+        <Avatar profile={r.golfer} size={28} />
+        <strong>{name}</strong>
+      </button>
+      <span className="said-meta">
+        <Stars value={r.rating} size="small" /> {r.ratedAt ? timeAgo(r.ratedAt) : ''}
+      </span>
+      {r.note && <p>{r.note}</p>}
+    </li>
   );
 }

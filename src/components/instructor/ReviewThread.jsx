@@ -287,6 +287,7 @@ function Rate({ review, onDone }) {
       <Stars value={stars} onChange={setStars} label="Rate this review" />
       {stars > 0 && <p className="muted small">{STAR_WORDS[stars]}</p>}
       <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="Anything to add? (optional)" />
+      <p className="muted small">Your stars, note and name show on the instructor’s page. Your swing and messages stay private.</p>
       <button className="btn btn-primary full" onClick={save} disabled={busy || !stars}>
         {busy ? 'Saving…' : 'Save rating'}
       </button>

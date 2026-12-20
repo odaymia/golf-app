@@ -26,7 +26,8 @@ charges Scribble" below).
   bucket). Monthly limit enforced by `reviews_left()` in the database.
   Under each swing the golfer and the instructor keep messaging (text, and
   a video either way) until the golfer marks it **fulfilled**, then the
-  golfer rates it 1-5 stars (average shown on the instructor's page). The
+  golfer rates it 1-5 stars; the average and what golfers wrote (stars,
+  note, name) show on the instructor's page, never the swing or messages. The
   instructor can **download** the golfer's video, and **ask for a new
   video** when it's too poor to review (the video is removed and the review
   doesn't count toward the golfer's month). Golfers see every review they've

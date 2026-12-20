@@ -1715,7 +1715,10 @@ docs/instructors.md.
   the instructor's under `coach/`) until the golfer taps **Mark as
   fulfilled** (`finish_review()`, only after the first answer); then the
   golfer rates it 1-5 stars with a note (`rate_review()`, changeable), shown
-  as "4.8 ★ (12 reviews)" on the instructor card (`instructor_rating()`).
+  as "4.8 ★ (12 reviews)" on the instructor card (`instructor_rating()`),
+  with "What golfers say" under it (`instructor_reviews()`: stars, note,
+  name and photo, newest first, blocked people left out; never the swing
+  or messages; the rating box says so), "See all" opens the whole list.
   Statuses: open (waiting for the first answer) / answered / done /
   returned; `last_from` says whose turn it is (Studio's count =
   `needsInstructor`). The instructor's first message answers the review

@@ -286,3 +286,27 @@ create policy "premium delete" on storage.objects for delete to authenticated
     or ((storage.foldername(name))[1] = 'reviews' and (storage.foldername(name))[3] = (select auth.uid())::text)
     or ((storage.foldername(name))[1] = 'reviews' and (storage.foldername(name))[2] = (select auth.uid())::text)
   ));
+
+-- ---------------------------------------------------------------------------
+-- Ratings anyone signed in can read on an instructor's page: stars, the
+-- golfer's note, when, and who (name and photo). Never the swing, the
+-- conversation or the golfer's question. Blocked people are left out both
+-- ways. Newest first.
+create or replace function public.instructor_reviews(p_instructor uuid, p_limit int default 20)
+returns table (review_id uuid, rating int, note text, rated_at timestamptz,
+               golfer_id uuid, username text, display_name text, avatar_path text)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.rating, r.rating_note, r.rated_at, p.id, p.username, p.display_name, p.avatar_path
+  from swing_reviews r
+  join public_profiles p on p.id = r.student_id
+  where r.instructor_id = p_instructor and r.rating is not null
+    and not exists (
+      select 1 from blocks b
+      where (b.blocker = auth.uid() and b.blocked = r.student_id)
+         or (b.blocker = r.student_id and b.blocked = auth.uid())
+    )
+  order by r.rated_at desc nulls last
+  limit least(greatest(coalesce(p_limit, 20), 1), 100);
+$$;
+revoke all on function public.instructor_reviews(uuid, int) from public, anon;
+grant execute on function public.instructor_reviews(uuid, int) to authenticated;
