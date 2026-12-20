@@ -331,6 +331,8 @@ supabase/instructors.sql  instructor profiles, tiers, subscriptions, interest,
                     swing reviews, posts.audience, private `premium` bucket
 supabase/instructor_payments.sql  Stripe Connect for instructors: payouts_ready, tier price ids,
                     instructor_customers, tier policies split, paid tiers can't be deleted
+supabase/swing_review_thread.sql  Swing review threads: review_messages, fulfilled + 1-5 star
+                    rating, return_review() (ask for a new video), instructor_rating()
 supabase/functions/instructor-connect|instructor-checkout|instructor-webhook  Instructor payouts,
                     checkout + portal, Connect webhook (docs/instructors.md)
 supabase/tee_times.sql  Adds league_events.tee_sheet
@@ -1705,8 +1707,28 @@ docs/instructors.md.
   given to the author and active subscribers (`has_premium_access`).
   Non-subscribers get `post.locked` and a locked tile.
 - Swing reviews: `reviews/<instructorId>/<studentId>/…` in `premium`; the
-  tier's `reviews_per_month` is enforced by `reviews_left()`. Answers are
-  also sent as a DM. Account deletion removes premium files and review videos.
+  tier's `reviews_per_month` is enforced by `reviews_left()`. Account
+  deletion removes premium files and review videos.
+  Threads (supabase/swing_review_thread.sql; `ReviewThread.jsx`, pure rules
+  in `lib/instructor/reviewThread.js`, tested): under each swing, golfer and
+  instructor message back and forth (`review_messages`: text and/or a video;
+  the instructor's under `coach/`) until the golfer taps **Mark as
+  fulfilled** (`finish_review()`, only after the first answer); then the
+  golfer rates it 1-5 stars with a note (`rate_review()`, changeable), shown
+  as "4.8 ★ (12 reviews)" on the instructor card (`instructor_rating()`).
+  Statuses: open (waiting for the first answer) / answered / done /
+  returned; `last_from` says whose turn it is (Studio's count =
+  `needsInstructor`). The instructor's first message answers the review
+  (no DM any more). **Download video** in the Studio (`saveVideoFile` in
+  lib/media.js: share sheet, else download). **Ask for a new video**
+  (`return_review()`): the instructor sends a poor video back with a
+  reason; its files are removed, it stops counting toward the golfer's
+  month and they're told (`review_returned`). The golfer's own profile has
+  a **Swing reviews** tab (`MyReviews.jsx`, once they've sent one): every
+  review from every instructor, filter by instructor. Notifications:
+  review_message / review_returned (to the golfer), review_followup /
+  review_rated (to the instructor). A guard trigger keeps fulfilled and
+  returned reviews closed. SQL rules tested in PGlite (scratch script).
 - Verified badge: set `instructor_profiles.verified` in the Supabase Table
   Editor after checking credentials.
 

@@ -7,7 +7,7 @@ import { supabase } from './supabase.js';
 import { call, PREMIUM, signPremium } from './social.js';
 import { prepareVideo, extFor } from './media.js';
 import { MAX_VIDEO_BYTES } from './socialFormat.js';
-import { sendMessage, startDM } from './messages.js';
+import { needsInstructor } from './instructor/reviewThread.js';
 
 const toInstructor = (r) =>
   r && {
@@ -167,6 +167,12 @@ const toReview = (r, signed) => ({
   status: r.status,
   reply: r.reply ?? '',
   answeredAt: r.answered_at,
+  lastFrom: r.last_from ?? (r.status === 'answered' ? 'instructor' : null), // swing_review_thread.sql
+  lastAt: r.last_at ?? null,
+  doneAt: r.done_at ?? null,
+  rating: r.rating ?? null,
+  returnedReason: r.returned_reason ?? '',
+  ratingNote: r.rating_note ?? '',
   createdAt: r.created_at,
   videoPath: r.video_path,
   posterPath: r.poster_path,
@@ -187,14 +193,16 @@ export async function listMyReviews(instructorId, meId) {
   return reviewsWithLinks(rows);
 }
 
-// As an instructor: open first, then answered; each newest first.
+// As an instructor: the ones waiting on me first (new swing, or the golfer
+// wrote last), then the rest; each newest first.
 export async function listReviewsForInstructor(meId) {
   const rows = await call(supabase.from('swing_reviews').select('*').eq('instructor_id', meId).order('created_at', { ascending: false }).limit(200));
   const people = await profilesById([...new Set(rows.map((r) => r.student_id))]);
   const list = await reviewsWithLinks(rows);
+  const rank = (r) => (needsInstructor(r) ? 0 : r.status === 'done' ? 2 : 1);
   return list
     .map((r) => ({ ...r, student: people.get(r.studentId) ?? { id: r.studentId, username: '', displayName: 'Golfer' } }))
-    .sort((a, b) => (a.status === b.status ? 0 : a.status === 'open' ? -1 : 1));
+    .sort((a, b) => rank(a) - rank(b));
 }
 
 // Send a swing video to an instructor for review (uses one of this month's reviews).
@@ -222,19 +230,121 @@ export async function requestReview({ instructorId, meId, file, note, onProgress
   }
 }
 
-// Answer a review; the student also gets it as a direct message.
-export async function answerReview(review, reply) {
-  const text = reply.trim().slice(0, 4000);
-  if (!text) throw new Error('Write your feedback first.');
-  await call(
-    supabase.from('swing_reviews').update({ status: 'answered', reply: text, answered_at: new Date().toISOString() }).eq('id', review.id),
-  );
-  try {
-    const conv = await startDM(review.studentId);
-    await sendMessage(conv, { body: `Swing review: ${text}`.slice(0, 2000) });
-  } catch {
-    // The review is saved either way; the message is a courtesy.
+// --- The thread under a review (swing_review_thread.sql) ------------------
+
+const toReviewMessage = (m, signed) => ({
+  id: m.id,
+  reviewId: m.review_id,
+  senderId: m.sender_id,
+  body: m.body ?? '',
+  videoPath: m.video_path,
+  posterPath: m.poster_path,
+  videoUrl: signed.get(m.video_path) ?? null,
+  posterUrl: signed.get(m.poster_path) ?? null,
+  createdAt: m.created_at,
+});
+
+// Oldest first, with signed video links. Before the SQL is run there's no
+// thread: an empty list (the old answer still shows from `reply`).
+export async function listReviewMessages(reviewId) {
+  const { data, error } = await supabase.from('review_messages').select('*').eq('review_id', reviewId).order('created_at');
+  if (error) {
+    if (/review_messages|schema cache|does not exist/i.test(error.message)) return [];
+    throw new Error(error.message);
   }
+  const signed = await signPremium(data.flatMap((m) => [m.video_path, m.poster_path]));
+  return data.map((m) => toReviewMessage(m, signed));
+}
+
+const threadMissing = (e) =>
+  /review_messages|finish_review|rate_review|schema cache|does not exist/i.test(e?.message ?? '')
+    ? new Error('Swing review messages aren’t switched on yet (run supabase/swing_review_thread.sql).')
+    : e;
+
+// Write in a review's thread: text, a video, or both. Videos go in the
+// review's own folder, the instructor's under coach/.
+export async function sendReviewMessage({ review, meId, body = '', file = null, onProgress }) {
+  const text = body.trim().slice(0, 2000);
+  if (!text && !file) throw new Error('Write a message or add a video.');
+  let videoPath = null;
+  let posterPath = null;
+  const bucket = supabase.storage.from(PREMIUM);
+  if (file) {
+    if (!file.type?.startsWith('video/')) throw new Error('Pick a video.');
+    if (file.size > MAX_VIDEO_BYTES * 2) throw new Error('That video is over 100 MB. Trim it a little.');
+    onProgress?.('Preparing video…');
+    const prepared = await prepareVideo(file, { shrink: false });
+    const coach = meId === review.instructorId ? 'coach/' : '';
+    const base = `reviews/${review.instructorId}/${review.studentId}/${coach}${Date.now()}`;
+    videoPath = `${base}.${extFor(file)}`;
+    onProgress?.('Uploading…');
+    await call(bucket.upload(videoPath, prepared.blob, { contentType: file.type || 'video/mp4' })).catch((e) => {
+      throw /row-level security|policy/i.test(e.message) ? new Error('The video couldn’t be uploaded here (run supabase/swing_review_thread.sql).') : e;
+    });
+    if (prepared.poster) {
+      posterPath = `${base}-poster.jpg`;
+      await call(bucket.upload(posterPath, prepared.poster, { contentType: 'image/jpeg' })).catch(() => (posterPath = null));
+    }
+  }
+  try {
+    await call(supabase.from('review_messages').insert({ review_id: review.id, body: text, video_path: videoPath, poster_path: posterPath }));
+  } catch (e) {
+    if (videoPath) await bucket.remove([videoPath, posterPath].filter(Boolean));
+    if (/row-level security/i.test(e.message)) throw new Error('This review is fulfilled, so the conversation is closed.');
+    throw threadMissing(e);
+  } finally {
+    onProgress?.('');
+  }
+}
+
+export async function deleteReviewMessage(m) {
+  await call(supabase.from('review_messages').delete().eq('id', m.id));
+  if (m.videoPath) await supabase.storage.from(PREMIUM).remove([m.videoPath, m.posterPath].filter(Boolean));
+}
+
+// The golfer: "my swing question is answered" (closes the conversation).
+export async function finishReview(reviewId) {
+  await call(supabase.rpc('finish_review', { p_review: reviewId })).catch((e) => {
+    throw threadMissing(e);
+  });
+}
+
+export async function rateReview(reviewId, stars, note = '') {
+  await call(supabase.rpc('rate_review', { p_review: reviewId, p_stars: stars, p_note: note })).catch((e) => {
+    throw threadMissing(e);
+  });
+}
+
+// The instructor: the video is too poor to review. Its files are removed,
+// the golfer is told why and gets the review back for this month.
+export async function returnReview(review, reason = '') {
+  await call(supabase.rpc('return_review', { p_review: review.id, p_reason: reason.trim().slice(0, 500) })).catch((e) => {
+    throw threadMissing(e);
+  });
+  await supabase.storage.from(PREMIUM).remove([review.videoPath, review.posterPath].filter(Boolean));
+}
+
+// As a golfer: every swing review I've sent, to any instructor, newest
+// first, with each instructor's profile (my profile's Swing reviews tab).
+export async function listAllMyReviews(meId) {
+  const rows = await call(supabase.from('swing_reviews').select('*').eq('student_id', meId).order('created_at', { ascending: false }).limit(300));
+  const people = await profilesById([...new Set(rows.map((r) => r.instructor_id))]);
+  const list = await reviewsWithLinks(rows);
+  return list.map((r) => ({ ...r, instructor: people.get(r.instructorId) ?? { id: r.instructorId, username: '', displayName: 'Instructor' } }));
+}
+
+// Have I ever sent a swing review? (shows the tab on my profile)
+export async function hasSwingReviews(meId) {
+  const { count, error } = await supabase.from('swing_reviews').select('id', { count: 'exact', head: true }).eq('student_id', meId);
+  return !error && (count ?? 0) > 0;
+}
+
+// { average, count } of an instructor's rated reviews (null before the SQL).
+export async function instructorRating(instructorId) {
+  const { data, error } = await supabase.rpc('instructor_rating', { p_instructor: instructorId });
+  if (error) return null;
+  const row = Array.isArray(data) ? data[0] : data;
+  return row ? { average: Number(row.average ?? 0), count: row.count ?? 0 } : null;
 }
 
 export async function deleteOpenReview(review) {

@@ -110,6 +110,14 @@ export function notificationText(n) {
       return n.body ? `sent you a swing to review: “${n.body}”` : 'sent you a swing to review.';
     case 'review_answer':
       return `reviewed your swing: ${n.body}`;
+    case 'review_message':
+      return `wrote about your swing: ${n.body}`;
+    case 'review_followup':
+      return `replied about their swing: ${n.body}`;
+    case 'review_rated':
+      return `rated your swing review ${n.body}.`;
+    case 'review_returned':
+      return `asked for a new swing video${n.body ? `: ${n.body}` : ''}. It doesn’t count toward your month.`;
     case 'league_invite':
       return `added you to ${n.body || 'a league'}. Accept it on your Golf home screen.`;
     case 'round_added':

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { deleteOpenReview, listMyReviews, myAccess, registerInterest, requestReview, withdrawInterest } from '../../lib/instructors.js';
+import { deleteOpenReview, instructorRating, listMyReviews, myAccess, registerInterest, requestReview, withdrawInterest } from '../../lib/instructors.js';
 import { formatPrice } from '../../lib/instructor/fees.js';
 import { openSubscriptionPortal, paymentsLive, paysInBrowser, startCheckout, takeAway, takeSubscribeResult } from '../../lib/instructor/payments.js';
 import { timeAgo } from '../../lib/socialFormat.js';
+import { ratingLine, reviewStatus } from '../../lib/instructor/reviewThread.js';
+import ReviewThread from './ReviewThread.jsx';
 
 // The instructor part of a profile: who they are, their tiers, and (for
 // subscribers) swing reviews. `data` is { instructor, tiers }.
-export default function InstructorCard({ data, userId, meId, mine, nav }) {
+export default function InstructorCard({ data, userId, meId, mine, nav, name = 'Your instructor' }) {
   const { instructor, tiers } = data;
   const [access, setAccess] = useState(null);
   const [sheet, setSheet] = useState(null); // 'subscribe' | 'reviews'
   const [note, setNote] = useState('');
+  const [rating, setRating] = useState(null);
   const live = tiers.filter((t) => t.active);
   // Paid Subscribe only once payments are on (or test mode on this phone)
   // and the instructor's Stripe account can take payments.
@@ -28,6 +31,9 @@ export default function InstructorCard({ data, userId, meId, mine, nav }) {
   useEffect(() => {
     load();
   }, [load]);
+  useEffect(() => {
+    instructorRating(userId).then(setRating);
+  }, [userId]);
 
   // Back from Stripe: Stripe tells our server a moment later, so check
   // again for up to half a minute. 'done' = back from Checkout on this page;
@@ -90,6 +96,7 @@ export default function InstructorCard({ data, userId, meId, mine, nav }) {
     <section className="card instructor-card">
       <div className="instructor-badge-row">
         <span className={`instructor-badge ${instructor.verified ? 'verified' : ''}`}>{instructor.verified ? 'Verified instructor' : 'Instructor'}</span>
+        {ratingLine(rating) && <span className="instructor-rating">{ratingLine(rating)}</span>}
       </div>
       {instructor.headline && <h3 className="instructor-headline">{instructor.headline}</h3>}
       {instructor.credentials && <p className="muted small">{instructor.credentials}</p>}
@@ -156,7 +163,7 @@ export default function InstructorCard({ data, userId, meId, mine, nav }) {
         />
       )}
       {sheet === 'reviews' && (
-        <ReviewsSheet instructorId={userId} meId={meId} left={access.reviewsLeft} onClose={() => setSheet(null)} onChanged={load} />
+        <ReviewsSheet instructorId={userId} name={name} meId={meId} left={access.reviewsLeft} onClose={() => setSheet(null)} onChanged={load} />
       )}
     </section>
   );
@@ -246,8 +253,9 @@ function SubscribeSheet({ instructorId, meId, tiers, access, canPay, onClose, on
 }
 
 // Subscriber: send a swing video, see answers.
-function ReviewsSheet({ instructorId, meId, left, onClose, onChanged }) {
+function ReviewsSheet({ instructorId, name, meId, left, onClose, onChanged }) {
   const [list, setList] = useState(null);
+  const [openId, setOpenId] = useState(null);
   const [file, setFile] = useState(null);
   const [note, setNote] = useState('');
   const [progress, setProgress] = useState('');
@@ -319,20 +327,25 @@ function ReviewsSheet({ instructorId, meId, left, onClose, onChanged }) {
         {list?.length === 0 && <p className="muted">None yet.</p>}
         <ul className="review-list">
           {(list ?? []).map((r) => (
-            <li key={r.id}>
-              {r.videoUrl && <video src={r.videoUrl} poster={r.posterUrl ?? undefined} controls playsInline preload="metadata" />}
-              <div>
-                <p className="muted small">
-                  Sent {timeAgo(r.createdAt)} · {r.status === 'open' ? 'waiting for feedback' : `answered ${timeAgo(r.answeredAt)}`}
-                </p>
-                {r.note && <p>“{r.note}”</p>}
-                {r.reply && <p className="review-reply">{r.reply}</p>}
-                {r.status === 'open' && (
-                  <button className="link small-link" onClick={() => remove(r)}>
-                    Take back
-                  </button>
-                )}
+            <li key={r.id} className="card">
+              <div className="review-head" onClick={() => setOpenId((x) => (x === r.id ? null : r.id))}>
+                <span>
+                  <strong>Sent {timeAgo(r.createdAt)}</strong>
+                  <em>{reviewStatus(r, 'student')}</em>
+                </span>
               </div>
+              {openId === r.id ? (
+                <>
+                  <ReviewThread review={r} meId={meId} otherName={name} onChanged={() => { load(); onChanged(); }} />
+                  {r.status === 'open' && r.lastFrom == null && (
+                    <button className="link small-link" onClick={() => remove(r)}>
+                      Take back
+                    </button>
+                  )}
+                </>
+              ) : (
+                r.note && <p className="muted small">“{r.note}”</p>
+              )}
             </li>
           ))}
         </ul>

@@ -3,9 +3,10 @@ import { Icon, Logo, TextTabs } from '../ui.jsx';
 import { Switch } from '../controls.jsx';
 import { LineIcon } from '../golf/art.jsx';
 import { startDM } from '../../lib/messages.js';
-import { getInstructor } from '../../lib/instructors.js';
+import { getInstructor, hasSwingReviews } from '../../lib/instructors.js';
 import { saveHandicapIndex } from '../../lib/account.js';
 import InstructorCard from '../instructor/InstructorCard.jsx';
+import MyReviews from '../instructor/MyReviews.jsx';
 import { useUnreadNotifications } from '../useUnreadNotifications.js';
 import {
   blockStatus,
@@ -48,7 +49,8 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
   const [blocks, setBlocks] = useState({ iBlocked: false, blockedMe: false });
-  const [teach, setTeach] = useState(null); // { instructor, tiers } if they teach
+  const [teach, setTeach] = useState(null);
+  const [swings, setSwings] = useState(initialTab === 'swings'); // my Swing reviews tab // { instructor, tiers } if they teach
   const [tab, setTab] = useState(initialTab ?? 'posts');
   const [career, setCareer] = useState(undefined); // stats, latest rounds and accolades; null = not shared or didn't load
   const [index, setIndex] = useState(undefined); // their shared handicap index (visitors)
@@ -67,6 +69,7 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
       getInstructor(userId)
         .then(setTeach)
         .catch(() => setTeach(null));
+      if (mine) hasSwingReviews(meId).then((has) => has && setSwings(true));
       if (!mine) golferIndexes([userId]).then((m) => setIndex(m.get(userId) ?? null));
       else
         getPrivacy(meId)
@@ -377,7 +380,7 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
           )}
           {!mine && teach && teach.instructor.active && (
             <div className="pf-pad">
-              <InstructorCard data={teach} userId={userId} meId={meId} mine={false} nav={nav} />
+              <InstructorCard data={teach} userId={userId} meId={meId} mine={false} nav={nav} name={profile?.displayName || profile?.username || 'Your instructor'} />
             </div>
           )}
           {lockedPrivate ? (
@@ -402,6 +405,7 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
                         ['accolades', 'Accolades'],
                       ]
                     : []),
+                  ...(mine && swings ? [['swings', 'Swing reviews']] : []),
                   ...(mine ? [['saved', 'Saved']] : []),
                 ]}
                 value={tab}
@@ -412,6 +416,10 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
           {lockedPrivate ? null : tab === 'stats' ? (
             <div className="pf-pad">
               <StatsTab s={career} mine={mine} meId={meId} />
+            </div>
+          ) : tab === 'swings' && mine ? (
+            <div className="pf-pad">
+              <MyReviews meId={meId} nav={nav} />
             </div>
           ) : tab === 'accolades' ? (
             <div className="pf-pad">

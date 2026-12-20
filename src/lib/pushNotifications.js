@@ -64,8 +64,8 @@ export function pushTarget(data = {}) {
   const { kind, postId, conversationId, actorId, leagueId } = data;
   if (kind === 'message' && conversationId) return { screen: 'social', start: { name: 'thread', params: { conversationId } } };
   if ((kind === 'league_invite' || kind === 'round_added') && leagueId) return { screen: 'home' };
-  if (kind === 'review_request') return { screen: 'social', start: { name: 'studio', params: {} } };
-  if (['follow', 'follow_request', 'follow_accept', 'review_answer'].includes(kind) && actorId)
+  if (['review_request', 'review_followup', 'review_rated'].includes(kind)) return { screen: 'social', start: { name: 'studio', params: {} } };
+  if (['follow', 'follow_request', 'follow_accept', 'review_answer', 'review_message', 'review_returned'].includes(kind) && actorId)
     return { screen: 'social', start: kind === 'follow_request' ? { name: 'activity', params: {} } : { name: 'user', params: { userId: actorId } } };
   if (postId) return { screen: 'social', start: { name: 'post', params: { postId } } };
   if (actorId) return { screen: 'social', start: { name: 'user', params: { userId: actorId } } };

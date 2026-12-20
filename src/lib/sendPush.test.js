@@ -14,6 +14,10 @@ describe('push notification text', () => {
     expect(pushText(n('comment', { body: 'Nice drive!' }), 'Mike')).toBe('Mike commented: Nice drive!');
     expect(pushText(n('message', { body: 'Tee time is 8:10' }), 'Mike')).toBe('Mike: Tee time is 8:10');
     expect(pushText(n('subs_open', { body: 'from $4.99 a month' }), 'Coach Kim')).toBe('Coach Kim opened subscriptions, from $4.99 a month. You asked to hear first.');
+    expect(pushText(n('review_message', { body: 'Try this drill' }), 'Coach Kim')).toBe('Coach Kim wrote about your swing: Try this drill');
+    expect(pushText(n('review_followup', { body: 'Got it' }), 'Mike')).toBe('Mike replied about their swing: Got it');
+    expect(pushText(n('review_rated', { body: '5 stars' }), 'Mike')).toBe('Mike rated your swing review 5 stars.');
+    expect(pushText(n('review_returned', { body: 'Too dark' }), 'Coach Kim')).toBe('Coach Kim asked for a new swing video: Too dark. It doesn’t count toward your month.');
     expect(pushText(n('league_invite', { body: 'Thanksgiving Cup' }), 'Mike')).toBe('Mike added you to Thanksgiving Cup. Accept it on your Golf home screen.');
     expect(pushText(n('follow'), '')).toBe('Someone started following you.');
     // Videos and photos in a chat.
@@ -47,6 +51,10 @@ describe('tapping a notification', () => {
     expect(pushTarget({ kind: 'follow', actorId: 'a' }).start).toEqual({ name: 'user', params: { userId: 'a' } });
     expect(pushTarget({ kind: 'follow_request', actorId: 'a' }).start.name).toBe('activity');
     expect(pushTarget({ kind: 'review_request', actorId: 'a' }).start.name).toBe('studio');
+    expect(pushTarget({ kind: 'review_followup', actorId: 'a' }).start.name).toBe('studio');
+    expect(pushTarget({ kind: 'review_rated', actorId: 'a' }).start.name).toBe('studio');
+    expect(pushTarget({ kind: 'review_message', actorId: 'coach' }).start).toEqual({ name: 'user', params: { userId: 'coach' } });
+    expect(pushTarget({ kind: 'review_returned', actorId: 'coach' }).start).toEqual({ name: 'user', params: { userId: 'coach' } });
     expect(pushTarget({ kind: 'league_invite', leagueId: 'l1' })).toEqual({ screen: 'home' });
     expect(pushTarget({})).toEqual({ screen: 'home' });
   });

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { answerReview, getInstructor, giveComp, listInterest, listReviewsForInstructor, listSubscribers, removeComp } from '../../lib/instructors.js';
+import { getInstructor, giveComp, listInterest, listReviewsForInstructor, listSubscribers, removeComp } from '../../lib/instructors.js';
 import { searchProfiles } from '../../lib/social.js';
 import { formatPrice, monthlyEarnings, PLATFORM_FEE_BPS } from '../../lib/instructor/fees.js';
 import { connectPayouts, openPayoutDashboard, paymentsLive, paysInBrowser, payoutStatus, takeAway } from '../../lib/instructor/payments.js';
 import { timeAgo } from '../../lib/socialFormat.js';
 import Avatar from '../social/Avatar.jsx';
+import ReviewThread from './ReviewThread.jsx';
+import { needsInstructor, reviewStatus } from '../../lib/instructor/reviewThread.js';
 
 // The instructor's dashboard: earnings, subscribers, people waiting for
 // subscriptions to open, and swing reviews to answer.
@@ -31,7 +33,7 @@ export default function Studio({ meId, nav, back }) {
   const tiers = data.inst?.tiers ?? [];
   const tierName = (id) => tiers.find((t) => t.id === id)?.name ?? 'No tier';
   const liveSubs = data.subs.filter((s) => s.live);
-  const open = data.reviews.filter((r) => r.status === 'open');
+  const open = data.reviews.filter(needsInstructor);
 
   return (
     <div className="screen studio">
@@ -59,7 +61,7 @@ export default function Studio({ meId, nav, back }) {
       </div>
       {tab === 'overview' && <Overview data={data} tiers={tiers} go={setTab} nav={nav} />}
       {tab === 'subscribers' && <Subscribers meId={meId} data={data} tiers={tiers} tierName={tierName} reload={load} />}
-      {tab === 'reviews' && <Reviews reviews={data.reviews} reload={load} />}
+      {tab === 'reviews' && <Reviews meId={meId} reviews={data.reviews} reload={load} />}
     </div>
   );
 }
@@ -70,7 +72,7 @@ function Overview({ data, tiers, go, nav }) {
     tiers,
   );
   const comps = data.subs.filter((s) => s.live && s.source === 'comp').length;
-  const open = data.reviews.filter((r) => r.status === 'open').length;
+  const open = data.reviews.filter(needsInstructor).length;
   // What the people waiting would pay if they all subscribed at the tier they picked.
   const hasAccess = new Set(data.subs.filter((s) => s.live).map((s) => s.subscriberId));
   const list = data.interest.filter((i) => !hasAccess.has(i.userId));
@@ -305,63 +307,23 @@ function Subscribers({ meId, data, tiers, tierName, reload }) {
   );
 }
 
-function Reviews({ reviews, reload }) {
-  const [openId, setOpenId] = useState(reviews.find((r) => r.status === 'open')?.id ?? null);
-  const [reply, setReply] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  async function send(r) {
-    setBusy(true);
-    setError('');
-    try {
-      await answerReview(r, reply);
-      setReply('');
-      setOpenId(null);
-      reload();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
+function Reviews({ meId, reviews, reload }) {
+  const [openId, setOpenId] = useState(reviews.find(needsInstructor)?.id ?? null);
   if (!reviews.length) return <p className="muted center">No swing reviews yet. Tiers with swing reviews let subscribers send you videos.</p>;
   return (
     <ul className="review-list studio-reviews">
       {reviews.map((r) => (
-        <li key={r.id} className={`card ${r.status}`}>
+        <li key={r.id} className={`card ${needsInstructor(r) ? 'open' : r.status}`}>
           <div className="review-head" onClick={() => setOpenId((x) => (x === r.id ? null : r.id))}>
             <Avatar profile={r.student} size={32} />
             <span>
               <strong>{r.student.username || r.student.displayName}</strong>
               <em>
-                {timeAgo(r.createdAt)} · {r.status === 'open' ? 'needs your feedback' : 'answered'}
+                {timeAgo(r.lastAt ?? r.createdAt)} · {reviewStatus(r, 'instructor')}
               </em>
             </span>
           </div>
-          {openId === r.id && (
-            <div className="stack">
-              {r.videoUrl ? (
-                <video src={r.videoUrl} poster={r.posterUrl ?? undefined} controls playsInline preload="metadata" />
-              ) : (
-                <p className="muted">Video unavailable.</p>
-              )}
-              {r.note && <p>“{r.note}”</p>}
-              {r.status === 'open' ? (
-                <>
-                  <textarea rows={4} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={4000} placeholder="Your feedback and a drill to try…" />
-                  <button className="btn btn-primary" disabled={busy || !reply.trim()} onClick={() => send(r)}>
-                    {busy ? 'Sending…' : 'Send feedback'}
-                  </button>
-                  <p className="muted small">They also get it as a direct message.</p>
-                </>
-              ) : (
-                <p className="review-reply">{r.reply}</p>
-              )}
-              {error && <p className="search-error">{error}</p>}
-            </div>
-          )}
+          {openId === r.id && <ReviewThread review={r} meId={meId} otherName={r.student.displayName || r.student.username || 'Golfer'} onChanged={reload} />}
         </li>
       ))}
     </ul>

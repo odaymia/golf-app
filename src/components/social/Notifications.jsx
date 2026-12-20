@@ -37,8 +37,8 @@ export default function Notifications({ meId, nav, back }) {
   function open(n) {
     if (n.type === 'message') return nav('thread', { conversationId: n.conversationId, peer: n.actor });
     if (n.type === 'follow') return nav('user', { userId: n.actor.id });
-    if (n.type === 'review_request') return nav('studio');
-    if (n.type === 'review_answer') return nav('user', { userId: n.actor.id });
+    if (['review_request', 'review_followup', 'review_rated'].includes(n.type)) return nav('studio');
+    if (['review_answer', 'review_message', 'review_returned'].includes(n.type)) return nav('user', { userId: meId, tab: 'swings' });
     if (n.postId) return nav('post', { postId: n.postId });
     return nav('user', { userId: n.actor.id });
   }

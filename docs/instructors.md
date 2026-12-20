@@ -23,8 +23,15 @@ charges Scribble" below).
 - **Free access ("comp")**: instructors give anyone access from the Studio
   (beta testers, students). Comp subscriptions earn nothing.
 - **Swing reviews**: subscribers on a tier with reviews send a video (private
-  bucket); the instructor answers in the Studio, and the answer is also sent
-  as a DM. Monthly limit enforced by `reviews_left()` in the database.
+  bucket). Monthly limit enforced by `reviews_left()` in the database.
+  Under each swing the golfer and the instructor keep messaging (text, and
+  a video either way) until the golfer marks it **fulfilled**, then the
+  golfer rates it 1-5 stars (average shown on the instructor's page). The
+  instructor can **download** the golfer's video, and **ask for a new
+  video** when it's too poor to review (the video is removed and the review
+  doesn't count toward the golfer's month). Golfers see every review they've
+  sent, from every instructor, in a **Swing reviews** tab on their profile.
+  Needs supabase/swing_review_thread.sql.
 - **Instructor Studio**: paying/free counts, monthly gross and "you keep",
   waiting list (and what it's worth), subscribers, reviews to answer.
 - **Verified badge**: set `instructor_profiles.verified = true` in the Supabase

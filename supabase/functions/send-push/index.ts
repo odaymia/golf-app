@@ -71,6 +71,14 @@ export function pushText(n: Note, actor: string) {
       return body ? `${who} sent you a swing to review: “${body}”` : `${who} sent you a swing to review.`;
     case 'review_answer':
       return `${who} reviewed your swing: ${body}`;
+    case 'review_message':
+      return `${who} wrote about your swing: ${body}`;
+    case 'review_followup':
+      return `${who} replied about their swing: ${body}`;
+    case 'review_rated':
+      return `${who} rated your swing review ${body}.`;
+    case 'review_returned':
+      return `${who} asked for a new swing video${body ? `: ${body}` : ''}. It doesn’t count toward your month.`;
     case 'league_invite':
       return `${who} added you to ${body || 'a league'}. Accept it on your Golf home screen.`;
     case 'round_added':

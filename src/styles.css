@@ -3663,3 +3663,26 @@ button.lm-row:active { background: var(--fill); }
 .player-edit-row { list-style: none; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
 .player-edit-row .player-editor { margin-top: 0; border-top: none; }
 .player-row.open { border-bottom: none; }
+/* Swing review threads (ReviewThread.jsx, MyReviews.jsx) */
+.rv-thread { margin-top: 10px; }
+.rv-swing { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.rv-swing video, .rv-msg video { width: 100%; max-height: 60vh; border-radius: 12px; background: #000; }
+.rv-note { margin: 0; font-style: italic; }
+.rv-messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rv-msg { max-width: 88%; align-self: flex-start; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: 14px; background: #E8EDE7; }
+.rv-msg.mine { align-self: flex-end; background: var(--green-soft); }
+.rv-msg p { margin: 0; white-space: pre-wrap; }
+.rv-who { font-size: 12px; color: var(--muted); }
+.rv-compose { display: flex; flex-direction: column; gap: 8px; }
+.rv-compose textarea, .rv-box textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; }
+.rv-compose-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.rv-compose-row .btn-ghost { margin-right: auto; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-box { display: flex; flex-direction: column; gap: 8px; }
+.rv-box h4 { margin: 0; }
+.rv-rated { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rv-rated p { flex-basis: 100%; margin: 0; }
+.rv-sendback { align-self: flex-start; }
+.instructor-rating { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--secondary); }
+.my-reviews .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.my-reviews .chip, .rv-box .chip { min-height: 36px; padding: 0 12px; }
+.rv-box .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }

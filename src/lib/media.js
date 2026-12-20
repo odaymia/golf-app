@@ -187,3 +187,21 @@ export function extFor(file) {
   if (file.type.startsWith('video/')) return 'mp4';
   return 'jpg';
 }
+
+// Save a video someone sent (signed link): the phone's share sheet (Save
+// Video) where it can take a file, else a download, else open the link.
+export async function saveVideoFile(url, name = 'scribble-video') {
+  try {
+    const blob = await (await fetch(url)).blob();
+    const file = new File([blob], `${name}.${blob.type.includes('quicktime') ? 'mov' : 'mp4'}`, { type: blob.type || 'video/mp4' });
+    if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  } catch (e) {
+    if (e?.name === 'AbortError') return; // closed the share sheet
+    window.open(url, '_blank', 'noopener');
+  }
+}
