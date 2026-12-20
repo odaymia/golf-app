@@ -130,6 +130,25 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
+**1.1.0 (uploaded Dec 20, 2026; payments built but switched off), What’s New:**
+
+A fresh look, and swing reviews with your instructor.
+
+• New full-screen feed, an expand view for photos and videos, and a new profile with a cover photo and your handicap badge
+• Club chats: a new look, emoji reactions, replies, edits, videos and golf invitation cards
+• Scorecards circle your birdies and box your bogeys, by hand
+• Swing reviews: keep the conversation going with your instructor, send videos both ways, mark it done and rate it
+• Your swing reviews from every instructor, in one tab on your profile
+• Instructor pages show what golfers say
+
+Add to the review notes for 1.1.0 (after the last line):
+
+> Coming soon, not active in this build's review: paid organizer plans and
+> instructor subscriptions. When they open, in the US storefront only, Buy
+> and Subscribe open Stripe's web checkout in Safari (an external purchase
+> link); the app never takes card details, and outside the US the buttons
+> are hidden. Until then plans are free and Subscribe offers "Notify me".
+
 **1.0.7 (build 202612191642, uploaded Dec 19, 2026; submit this instead of 1.0.6), What’s New:**
 
 Tournaments you play every year, and better tournament days.

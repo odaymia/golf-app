@@ -42,6 +42,11 @@ Organizer plans' live keys, prices and webhook are already in Supabase
 (done Dec 2026, docs/billing-setup.md step 5).
 
 ## 3. iPhone 1.1 (upload, then submit for review)
+Uploaded Dec 20, 2026 with payments switched off (the owner chose to send
+it before Stripe's ID check). What's New and the review note: docs/app-store.md
+"Updates" → 1.1.0. On switch-on day, also add Purchases → Purchase History
+in App Privacy.
+
 Version 1.1.0 is set in the code (`APP_VERSION`, `MARKETING_VERSION`).
 `npm run upload:ios`, then in App Store Connect: + iOS App → 1.1.0 → What's
 New below → pick the build → Add for Review → Submit.
