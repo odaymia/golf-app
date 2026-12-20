@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getInstructor, saveInstructor, saveTiers } from '../../lib/instructors.js';
+import { syncPrices } from '../../lib/instructor/payments.js';
 import { formatPrice, parsePrice, priceProblem, tierPreview, PLATFORM_FEE_BPS } from '../../lib/instructor/fees.js';
 
 const STARTER_TIERS = [
@@ -51,6 +52,7 @@ export default function InstructorSetup({ meId, back, onSaved }) {
     try {
       await saveInstructor(meId, { ...form, specialties: form.specialties.split(',') }, !loaded);
       await saveTiers(meId, clean, loaded ? loaded.tiers : []);
+      await syncPrices(); // Stripe prices for the tiers (only once payments are on)
       onSaved();
     } catch (e) {
       setError(e.message);

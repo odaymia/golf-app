@@ -28,6 +28,7 @@ import { readPlace, writePlace } from './lib/place.js';
 import { logEvent, logVisit, startHeartbeat } from './lib/usage.js';
 import { readBillingTestParam } from './lib/plans.js';
 import { saveCheckoutResult, syncPlansSwitch } from './lib/billing.js';
+import { readInstructorLink, saveSubscribeResult, syncPaymentsSwitch } from './lib/instructor/payments.js';
 import { watchLiveLeaderboardTokens } from './lib/liveActivity.js';
 import { onPushTap, startPush, watchPushTaps } from './lib/pushNotifications.js';
 import { useCasualLiveLeaderboard } from './components/useLiveLeaderboard.js';
@@ -56,6 +57,17 @@ const LINKED_POST = (() => {
   if (!id) return null;
   history.replaceState(null, '', location.pathname);
   return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+})();
+
+// Back from Stripe for instructors (docs/instructors.md): /app/?instructor=ID
+// (&sub=done|cancel) opens that instructor's profile; ?studio=payouts opens
+// the instructor's own Studio. Read once when the app loads.
+const LINKED_INSTRUCTOR = (() => {
+  const link = readInstructorLink(location.search);
+  if (!link) return null;
+  saveSubscribeResult(link);
+  history.replaceState(null, '', location.pathname);
+  return link;
 })();
 
 // The tour sits beside every screen so it can open over whichever is showing.
@@ -145,6 +157,7 @@ function Screens() {
   // Organizer plans follow the database's switch (lib/plans.js serverPlansOn).
   useEffect(() => {
     if (ready && userId) syncPlansSwitch().catch(() => {});
+    if (ready && userId) syncPaymentsSwitch().catch(() => {}); // instructor subscriptions' switch
   }, [ready, userId]);
   // A new member just made their profile (or reloaded before finishing the tour).
   useEffect(() => {
@@ -182,6 +195,14 @@ function Screens() {
     setSocialStart({ name: 'post', params: { postId: linkedPost }, under: 'feed' });
     setScreen('social');
   }, [ready, linkedPost]);
+
+  // Back from Stripe (instructor subscriptions / payouts): open where it started.
+  useEffect(() => {
+    if (!ready || !LINKED_INSTRUCTOR) return;
+    const l = LINKED_INSTRUCTOR;
+    setSocialStart(l.screen === 'user' ? { name: 'user', params: { userId: l.userId }, under: 'feed' } : { name: 'studio', params: {}, under: 'feed' });
+    setScreen('social');
+  }, [ready]);
 
   // iPhone push notifications: ask once and save this phone's token, then
   // open whatever a tapped notification points at.

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { answerReview, getInstructor, giveComp, listInterest, listReviewsForInstructor, listSubscribers, removeComp } from '../../lib/instructors.js';
 import { searchProfiles } from '../../lib/social.js';
 import { formatPrice, monthlyEarnings, PLATFORM_FEE_BPS } from '../../lib/instructor/fees.js';
-import { PAYMENTS_LIVE } from '../../lib/instructor/payments.js';
+import { connectPayouts, openPayoutDashboard, paymentsLive, payoutStatus } from '../../lib/instructor/payments.js';
 import { timeAgo } from '../../lib/socialFormat.js';
 import Avatar from '../social/Avatar.jsx';
 
@@ -77,7 +77,8 @@ function Overview({ data, tiers, go, nav }) {
   const waiting = list.reduce((sum, i) => sum + (tiers.find((t) => t.id === i.tierId)?.priceCents ?? 0), 0);
   return (
     <>
-      {!PAYMENTS_LIVE && (
+      {paymentsLive() && data.inst && <Payouts />}
+      {!paymentsLive() && (
         <div className="card notice">
           Paid subscriptions open soon. Golfers who tap Subscribe now join your waiting list, and you can give anyone free access to test
           your content.
@@ -121,6 +122,56 @@ function Overview({ data, tiers, go, nav }) {
         </button>
       </section>
     </>
+  );
+}
+
+// Stripe payouts: set up (Stripe's own form), its progress, and the
+// payout dashboard once golfers can pay.
+const PAYOUT_TEXT = {
+  none: ['Set up payouts', 'Golfers can pay you once Stripe, our payment partner, has your details and the bank account to pay you in. It takes about 5 minutes.', 'Set up payouts'],
+  incomplete: ['Finish setting up payouts', 'Stripe still needs a few details before golfers can pay you.', 'Continue with Stripe'],
+  pending: ['Stripe is checking your details', 'This usually takes a few minutes. Golfers can subscribe once it’s done.', 'Check with Stripe'],
+  ready: ['Payouts are on', 'Golfers can subscribe, and Stripe pays your share into your bank.', null],
+};
+
+function Payouts() {
+  const [state, setState] = useState(undefined); // undefined = asking
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    payoutStatus().then(setState);
+  }, []);
+
+  async function run(fn) {
+    setBusy(true);
+    setError('');
+    try {
+      await fn(); // leaves for Stripe
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+
+  if (state === undefined) return <section className="card"><p className="muted">Checking payouts…</p></section>;
+  if (state === null) return <section className="card"><p className="muted">Payouts can’t be checked right now. Try again with signal.</p></section>;
+  const [title, text, button] = PAYOUT_TEXT[state];
+  return (
+    <section className="card">
+      <h3>{title}</h3>
+      <p className="small">{text}</p>
+      {button && (
+        <button className="btn btn-primary full" disabled={busy} onClick={() => run(connectPayouts)}>
+          {busy ? 'Opening Stripe…' : button}
+        </button>
+      )}
+      {state === 'ready' && (
+        <button className="btn btn-ghost outline full" disabled={busy} onClick={() => run(openPayoutDashboard)}>
+          {busy ? 'Opening Stripe…' : 'Payouts and bank account'}
+        </button>
+      )}
+      {error && <p className="search-error">{error}</p>}
+    </section>
   );
 }
 

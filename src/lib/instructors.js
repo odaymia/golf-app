@@ -2,7 +2,7 @@
 // tiers, subscriptions, "notify me" interest and swing reviews, plus swing
 // review videos in the private "premium" bucket. The only module that
 // touches those tables. Money math lives in instructor/fees.js; taking
-// payments lives in instructor/payments.js (not live yet).
+// payments lives in instructor/payments.js (Stripe Connect, not live yet).
 import { supabase } from './supabase.js';
 import { call, PREMIUM, signPremium } from './social.js';
 import { prepareVideo, extFor } from './media.js';
@@ -19,10 +19,12 @@ const toInstructor = (r) =>
     verified: !!r.verified,
     active: r.active !== false,
     paymentsConnected: !!r.stripe_account_id,
+    payoutsReady: !!r.payouts_ready, // Stripe can take payments for them (instructor_payments.sql)
   };
 
 const toTier = (r) => ({
   id: r.id,
+  instructorId: r.instructor_id,
   name: r.name,
   priceCents: r.price_cents,
   perks: r.perks ?? '',
@@ -39,6 +41,7 @@ const toSub = (r) => ({
   status: r.status,
   source: r.source,
   currentPeriodEnd: r.current_period_end,
+  cancelAtPeriodEnd: !!r.cancel_at_period_end,
   createdAt: r.created_at,
 });
 

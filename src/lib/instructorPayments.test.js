@@ -1,0 +1,166 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { createHmac } from 'node:crypto';
+import { payoutState, priceNeedsSync, safeReturn as connectReturn } from '../../supabase/functions/instructor-connect/index.ts';
+import {
+  PLATFORM_FEE_BPS as SERVER_FEE_BPS,
+  checkoutBody,
+  checkoutProblem,
+  feePercent,
+  formEncode,
+  priceNeedsSync as checkoutPriceNeedsSync,
+  safeReturn,
+} from '../../supabase/functions/instructor-checkout/index.ts';
+import { payoutsReady, subStatus, subscriptionRow, verifyStripeSignature } from '../../supabase/functions/instructor-webhook/index.ts';
+import { PLATFORM_FEE_BPS } from './instructor/fees.js';
+import { readBillingTestParam } from './plans.js';
+
+vi.mock('./supabase.js', () => ({ supabase: {} }));
+const { paymentsLive, readInstructorLink, saveSubscribeResult, takeSubscribeResult } = await import('./instructor/payments.js');
+
+const SECRET = 'whsec_instructor_secret';
+const sign = (body, t, secret = SECRET) => `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
+
+describe('instructor webhook signature', () => {
+  const body = JSON.stringify({ id: 'evt_1', type: 'customer.subscription.updated', account: 'acct_1' });
+  const now = 1_800_000_000;
+  it('accepts its own secret only, recent, unchanged', async () => {
+    expect(await verifyStripeSignature(body, sign(body, now), SECRET, now)).toBe(true);
+    expect(await verifyStripeSignature(body, sign(body, now, 'whsec_organizer_plans'), SECRET, now)).toBe(false);
+    expect(await verifyStripeSignature(`${body} `, sign(body, now), SECRET, now)).toBe(false);
+    expect(await verifyStripeSignature(body, sign(body, now - 301), SECRET, now)).toBe(false);
+    expect(await verifyStripeSignature(body, null, SECRET, now)).toBe(false);
+    expect(await verifyStripeSignature(body, sign(body, now), '', now)).toBe(false);
+  });
+});
+
+describe('subscription -> our row', () => {
+  const sub = {
+    id: 'sub_1',
+    status: 'active',
+    cancel_at_period_end: false,
+    items: { data: [{ current_period_end: 1_800_000_000 }] },
+    metadata: { kind: 'instructor', instructor_id: 'i1', subscriber_id: 'g1', tier_id: 't1' },
+  };
+  it('is a paid (stripe) row with the period end', () => {
+    const row = subscriptionRow(sub, false);
+    expect(row).toMatchObject({
+      instructor_id: 'i1',
+      subscriber_id: 'g1',
+      tier_id: 't1',
+      source: 'stripe',
+      status: 'active',
+      cancel_at_period_end: false,
+      stripe_subscription_id: 'sub_1',
+      livemode: false,
+    });
+    expect(row.current_period_end).toBe(new Date(1_800_000_000 * 1000).toISOString());
+    // older API versions keep it on the subscription
+    expect(subscriptionRow({ ...sub, items: undefined, current_period_end: 1_700_000_000 }, true).current_period_end).toBe(
+      new Date(1_700_000_000 * 1000).toISOString(),
+    );
+  });
+  it('follows Stripe status; deleted is canceled; cancel at period end is kept', () => {
+    expect(subscriptionRow({ ...sub, status: 'past_due' }, false).status).toBe('past_due');
+    expect(subscriptionRow({ ...sub, status: 'unpaid' }, false).status).toBe('canceled');
+    expect(subscriptionRow(sub, false, true).status).toBe('canceled');
+    expect(subscriptionRow({ ...sub, cancel_at_period_end: true }, false).cancel_at_period_end).toBe(true);
+    expect(subStatus('trialing')).toBe('active');
+  });
+  it('ignores subscriptions that are not ours', () => {
+    expect(subscriptionRow({ ...sub, metadata: {} }, false)).toBe(null);
+    expect(subscriptionRow({ ...sub, metadata: { ...sub.metadata, kind: 'club' } }, false)).toBe(null);
+    expect(subscriptionRow({ ...sub, metadata: { kind: 'instructor', instructor_id: 'i1' } }, false)).toBe(null);
+  });
+});
+
+describe('payouts', () => {
+  it('says how far along the instructor is', () => {
+    expect(payoutState(null)).toBe('none');
+    expect(payoutState({ id: 'acct_1', details_submitted: false })).toBe('incomplete');
+    expect(payoutState({ id: 'acct_1', details_submitted: true, requirements: { currently_due: ['external_account'] } })).toBe('incomplete');
+    expect(payoutState({ id: 'acct_1', details_submitted: true, requirements: { currently_due: [] } })).toBe('pending');
+    expect(payoutState({ id: 'acct_1', details_submitted: true, charges_enabled: true, payouts_enabled: true })).toBe('ready');
+    expect(payoutsReady({ charges_enabled: true, payouts_enabled: true })).toBe(true);
+    expect(payoutsReady({ charges_enabled: true, payouts_enabled: false })).toBe(false);
+  });
+  it('makes a new price only when there is none or the amount changed', () => {
+    for (const f of [priceNeedsSync, checkoutPriceNeedsSync]) {
+      expect(f({ price_cents: 999 })).toBe(true);
+      expect(f({ price_cents: 999, stripe_price_id: 'price_1', stripe_price_cents: 999 })).toBe(false);
+      expect(f({ price_cents: 1499, stripe_price_id: 'price_1', stripe_price_cents: 999 })).toBe(true);
+    }
+  });
+});
+
+describe('checkout', () => {
+  const tier = { id: 't1', instructor_id: 'i1', active: true, price_cents: 999 };
+  const inst = { user_id: 'i1', active: true, stripe_account_id: 'acct_1', payouts_ready: true };
+  it('takes the same platform fee as the app shows', () => {
+    expect(SERVER_FEE_BPS).toBe(PLATFORM_FEE_BPS);
+    expect(feePercent()).toBe(15);
+  });
+  it('builds a monthly subscription with the fee, metadata and links back', () => {
+    const body = checkoutBody({ customer: 'cus_1', price: 'price_1', me: 'g1', tier, back: 'https://scribblegolfclub.com/app/?instructor=i1' });
+    expect(body.mode).toBe('subscription');
+    expect(body.line_items).toEqual([{ price: 'price_1', quantity: 1 }]);
+    expect(body.subscription_data.application_fee_percent).toBe(15);
+    expect(body.subscription_data.metadata).toEqual({ kind: 'instructor', instructor_id: 'i1', subscriber_id: 'g1', tier_id: 't1' });
+    expect(body.success_url).toBe('https://scribblegolfclub.com/app/?instructor=i1&sub=done');
+    expect(body.cancel_url).toBe('https://scribblegolfclub.com/app/?instructor=i1&sub=cancel');
+    const enc = formEncode(body);
+    expect(enc).toContain('subscription_data%5Bapplication_fee_percent%5D=15');
+    expect(enc).toContain('line_items%5B0%5D%5Bprice%5D=price_1');
+  });
+  it('refuses yourself, a tier that is off, unfinished payouts and double subscriptions', () => {
+    expect(checkoutProblem({ me: 'g1', tier, inst, existing: null })).toBe(null);
+    expect(checkoutProblem({ me: 'i1', tier, inst, existing: null })).toMatch(/yourself/);
+    expect(checkoutProblem({ me: 'g1', tier: { ...tier, active: false }, inst, existing: null })).toMatch(/available/);
+    expect(checkoutProblem({ me: 'g1', tier: null, inst, existing: null })).toMatch(/available/);
+    expect(checkoutProblem({ me: 'g1', tier, inst: { ...inst, payouts_ready: false }, existing: null })).toMatch(/setting up/);
+    expect(checkoutProblem({ me: 'g1', tier, inst: { ...inst, active: false }, existing: null })).toMatch(/isn’t taking/);
+    expect(checkoutProblem({ me: 'g1', tier, inst, existing: { source: 'stripe', status: 'active', current_period_end: null } })).toMatch(/already/);
+    // free access or a canceled / ended paid one can become paid
+    expect(checkoutProblem({ me: 'g1', tier, inst, existing: { source: 'comp', status: 'active' } })).toBe(null);
+    expect(checkoutProblem({ me: 'g1', tier, inst, existing: { source: 'stripe', status: 'canceled' } })).toBe(null);
+    expect(checkoutProblem({ me: 'g1', tier, inst, existing: { source: 'stripe', status: 'active', current_period_end: '2020-01-01T00:00:00Z' } })).toBe(null);
+  });
+  it('only returns to our own site', () => {
+    const app = 'https://scribblegolfclub.com';
+    expect(safeReturn('https://scribblegolfclub.com/app/?instructor=x', app)).toBe('https://scribblegolfclub.com/app/?instructor=x');
+    expect(safeReturn('https://evil.example/app/', app)).toBe('https://scribblegolfclub.com/app/');
+    expect(safeReturn('http://localhost:5173/app/', app)).toBe('http://localhost:5173/app/');
+    expect(connectReturn('nope', app, '/app/?studio=payouts')).toBe('https://scribblegolfclub.com/app/?studio=payouts');
+  });
+});
+
+describe('coming back from Stripe', () => {
+  const id = '0b5c7f0e-1111-4222-8333-444455556666';
+  let store;
+  beforeEach(() => {
+    store = {};
+    const fake = { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = String(v)), removeItem: (k) => delete store[k] };
+    vi.stubGlobal('localStorage', fake);
+    vi.stubGlobal('sessionStorage', fake);
+  });
+  it('reads the link', () => {
+    expect(readInstructorLink(`?instructor=${id}&sub=done`)).toEqual({ screen: 'user', userId: id, sub: 'done' });
+    expect(readInstructorLink(`?instructor=${id}`)).toEqual({ screen: 'user', userId: id, sub: null });
+    expect(readInstructorLink(`?instructor=${id}&sub=weird`).sub).toBe(null);
+    expect(readInstructorLink('?instructor=not-an-id')).toBe(null);
+    expect(readInstructorLink('?studio=payouts')).toEqual({ screen: 'studio' });
+    expect(readInstructorLink('?post=1')).toBe(null);
+  });
+  it('shows the result once, on that instructor only', () => {
+    saveSubscribeResult({ userId: id, sub: 'done' });
+    expect(takeSubscribeResult('someone-else')).toBe(null);
+    expect(takeSubscribeResult(id)).toBe('done');
+    expect(takeSubscribeResult(id)).toBe(null);
+  });
+  it('Subscribe is paid only in test mode while payments are off', () => {
+    expect(paymentsLive()).toBe(false);
+    readBillingTestParam('?billing=test');
+    expect(paymentsLive()).toBe(true);
+    readBillingTestParam('?billing=off');
+    expect(paymentsLive()).toBe(false);
+  });
+});

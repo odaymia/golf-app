@@ -329,6 +329,10 @@ supabase/privacy.sql  private accounts + follow requests, privacy_settings
                     (messages/comments/notification prefs), hide like counts
 supabase/instructors.sql  instructor profiles, tiers, subscriptions, interest,
                     swing reviews, posts.audience, private `premium` bucket
+supabase/instructor_payments.sql  Stripe Connect for instructors: payouts_ready, tier price ids,
+                    instructor_customers, tier policies split, paid tiers can't be deleted
+supabase/functions/instructor-connect|instructor-checkout|instructor-webhook  Instructor payouts,
+                    checkout + portal, Connect webhook (docs/instructors.md)
 supabase/tee_times.sql  Adds league_events.tee_sheet
 supabase/league_pro.sql  invite_email, league_invites(), claim_my_invites(),
                     join_league/can_score require an account
@@ -1654,6 +1658,24 @@ docs/instructors.md.
   (`source = 'comp'`). Paid rows (`source = 'stripe'`) may only ever be
   written by the Stripe webhook with the service role; RLS lets members
   write comp rows only, and never `verified`, `stripe_*` columns.
+- Stripe Connect (built, test mode; supabase/instructor_payments.sql,
+  `lib/instructor/payments.js` the only payment code, helpers tested in
+  src/lib/instructorPayments.test.js; owner setup in docs/instructors.md).
+  Instructors get an Express account (`instructor-connect`: onboard /
+  status / dashboard / prices; Studio's payouts card, `payouts_ready`).
+  Each tier gets a Product + monthly Price on the instructor's account
+  (after saving tiers; a new price when the amount changes). Subscribe →
+  `instructor-checkout` (direct charge on the connected account,
+  `application_fee_percent` = PLATFORM_FEE_BPS / 100, copy in the function
+  kept equal by a test) → back to `/app/?instructor=ID&sub=done` (App.jsx
+  reopens the profile; the card polls until the row shows). Manage
+  subscription = Stripe's portal on that account. `instructor-webhook`
+  (Connect events, own secret `INSTRUCTOR_WEBHOOK_SECRET`, Verify JWT off)
+  is the only writer of paid rows and `payouts_ready`; the organizer
+  `stripe-webhook` is separate. Paid Subscribe shows only with
+  `paymentsLive()` (PAYMENTS_LIVE or `?billing=test` on this phone) and the
+  instructor's payouts ready; else "Notify me". A tier people pay for can't
+  be deleted (turn it off).
 - Subscriber-only posts (`posts.audience = 'subscribers'`, only instructors
   may post them) keep media in the private `premium` bucket
   (`<instructorId>/<postId>/…`); `post_media` rows and signed links are only

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteOpenReview, listMyReviews, myAccess, registerInterest, requestReview, withdrawInterest } from '../../lib/instructors.js';
 import { formatPrice } from '../../lib/instructor/fees.js';
-import { PAYMENTS_LIVE, startCheckout } from '../../lib/instructor/payments.js';
+import { openSubscriptionPortal, paymentsLive, startCheckout, takeSubscribeResult } from '../../lib/instructor/payments.js';
 import { timeAgo } from '../../lib/socialFormat.js';
 
 // The instructor part of a profile: who they are, their tiers, and (for
@@ -10,13 +10,56 @@ export default function InstructorCard({ data, userId, meId, mine, nav }) {
   const { instructor, tiers } = data;
   const [access, setAccess] = useState(null);
   const [sheet, setSheet] = useState(null); // 'subscribe' | 'reviews'
+  const [note, setNote] = useState('');
   const live = tiers.filter((t) => t.active);
+  // Paid Subscribe only once payments are on (or test mode on this phone)
+  // and the instructor's Stripe account can take payments.
+  const canPay = paymentsLive() && instructor.payoutsReady;
 
   const load = useCallback(() => {
-    if (mine) return;
-    myAccess(userId, meId).then(setAccess).catch(() => setAccess({ subscription: null, interested: false, reviewsLeft: 0 }));
+    if (mine) return Promise.resolve(null);
+    return myAccess(userId, meId)
+      .then((a) => {
+        setAccess(a);
+        return a;
+      })
+      .catch(() => setAccess({ subscription: null, interested: false, reviewsLeft: 0 }));
   }, [userId, meId, mine]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Back from Stripe Checkout: Stripe tells our server a moment later, so
+  // check again for up to half a minute.
+  useEffect(() => {
+    if (mine) return undefined;
+    const result = takeSubscribeResult(userId);
+    if (result === 'cancel') setNote('No payment was taken.');
+    if (result !== 'done') return undefined;
+    setNote('Payment received. Turning on your subscription…');
+    let tries = 0;
+    const timer = setInterval(async () => {
+      tries += 1;
+      const a = await load();
+      if (a?.subscription?.source === 'stripe') {
+        setNote('You’re subscribed.');
+        clearInterval(timer);
+      } else if (tries >= 15) {
+        setNote('Your payment went through. Your subscription will show here shortly.');
+        clearInterval(timer);
+      }
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [userId, mine, load]);
+
+  async function manage() {
+    setNote('');
+    try {
+      await openSubscriptionPortal(userId);
+    } catch (e) {
+      setNote(e.message);
+    }
+  }
 
   const sub = access?.subscription;
   const subTier = sub && tiers.find((t) => t.id === sub.tierId);
@@ -55,19 +98,30 @@ export default function InstructorCard({ data, userId, meId, mine, nav }) {
             Subscribed{subTier ? ` · ${subTier.name}` : ''}
             {sub.source === 'comp' ? ' (free access)' : ''}
           </p>
+          {sub.source === 'stripe' && sub.currentPeriodEnd && (
+            <p className="muted small">
+              {sub.cancelAtPeriodEnd ? 'Ends' : 'Renews'} {new Date(sub.currentPeriodEnd).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+            </p>
+          )}
           {(subTier?.reviewsPerMonth ?? 0) > 0 && (
             <button className="btn btn-primary" onClick={() => setSheet('reviews')}>
               Swing reviews · {access.reviewsLeft} left this month
+            </button>
+          )}
+          {sub.source === 'stripe' && (
+            <button className="btn btn-ghost outline" onClick={manage}>
+              Manage subscription
             </button>
           )}
         </div>
       ) : (
         live.length > 0 && (
           <button className="btn btn-primary full" onClick={() => setSheet('subscribe')}>
-            {access?.interested ? 'You’ll be notified · See tiers' : `Subscribe · from ${formatPrice(lowest)}/mo`}
+            {access?.interested && !canPay ? 'You’ll be notified · See tiers' : `Subscribe · from ${formatPrice(lowest)}/mo`}
           </button>
         )
       )}
+      {note && <p className="share-status">{note}</p>}
 
       {sheet === 'subscribe' && (
         <SubscribeSheet
@@ -75,6 +129,7 @@ export default function InstructorCard({ data, userId, meId, mine, nav }) {
           meId={meId}
           tiers={live}
           access={access}
+          canPay={canPay}
           onClose={() => setSheet(null)}
           onChanged={load}
         />
@@ -86,7 +141,7 @@ export default function InstructorCard({ data, userId, meId, mine, nav }) {
   );
 }
 
-function SubscribeSheet({ instructorId, meId, tiers, access, onClose, onChanged }) {
+function SubscribeSheet({ instructorId, meId, tiers, access, canPay, onClose, onChanged }) {
   const [tierId, setTierId] = useState(access?.interestTierId ?? tiers[0]?.id);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -95,9 +150,8 @@ function SubscribeSheet({ instructorId, meId, tiers, access, onClose, onChanged 
     setBusy(true);
     setMsg('');
     try {
-      if (PAYMENTS_LIVE) {
-        const url = await startCheckout(tiers.find((t) => t.id === tierId));
-        window.location.href = url;
+      if (canPay) {
+        await startCheckout(tiers.find((t) => t.id === tierId)); // leaves for Stripe
         return;
       }
       await registerInterest(instructorId, tierId);
@@ -150,11 +204,15 @@ function SubscribeSheet({ instructorId, meId, tiers, access, onClose, onChanged 
             </li>
           ))}
         </ul>
-        {!PAYMENTS_LIVE && <p className="muted small center">Paid subscriptions open soon. Tap below and we&apos;ll notify you.</p>}
+        {canPay ? (
+          <p className="muted small center">Monthly, on Stripe&apos;s secure checkout. Cancel anytime from this page.</p>
+        ) : (
+          <p className="muted small center">Paid subscriptions open soon. Tap below and we&apos;ll notify you.</p>
+        )}
         <button className="btn btn-primary btn-xl full" disabled={busy || !tierId} onClick={go}>
-          {PAYMENTS_LIVE ? 'Continue to payment' : access?.interested ? 'Update my choice' : 'Notify me'}
+          {canPay ? (busy ? 'Opening checkout…' : 'Continue to payment') : access?.interested ? 'Update my choice' : 'Notify me'}
         </button>
-        {access?.interested && !PAYMENTS_LIVE && (
+        {access?.interested && !canPay && (
           <button className="link center-link" onClick={cancelInterest}>
             Don&apos;t notify me
           </button>
