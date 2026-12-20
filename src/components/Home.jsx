@@ -14,7 +14,7 @@ import { myClubs } from '../lib/clubs.js';
 import { respondRound } from '../lib/leagueApi.js';
 import { Icon, SectionHead, StatRow } from './ui.jsx';
 import { GolfTop } from './golf/parts.jsx';
-import { BannerArt, LeagueArt, ScorecardArt, TrophyArt } from './golf/art.jsx';
+import { BannerArt, LeagueArt, Pic, ScorecardArt, TrophyArt } from './golf/art.jsx';
 
 // The Golf tab's first screen. Everyday: Start a round, what's up next, and
 // My golf (Tournaments, Leagues, Casual rounds, each its own screen).
@@ -78,7 +78,7 @@ export default function Home({ profile, userId, onNew, onOpen, onOpenLeague, onO
       ) : (
         <button className="gh-start" onClick={onNew}>
           <span>
-            Start a round <Icon name="arrow" size={26} />
+            Start a round <Pic name="Arrow-Lime" size={28} />
           </span>
           <BannerArt />
         </button>
@@ -111,7 +111,7 @@ export default function Home({ profile, userId, onNew, onOpen, onOpenLeague, onO
           action={
             top && (
               <button className="gh-new" onClick={onNew}>
-                <Icon name="plus" size={22} /> New round
+                <Pic name="Plus" size={22} /> New round
               </button>
             )
           }
@@ -128,7 +128,7 @@ export default function Home({ profile, userId, onNew, onOpen, onOpenLeague, onO
               <strong>{c.name}</strong>
               <em>{c.role === 'owner' ? 'Your course account' : 'You’re on the course staff'}</em>
             </span>
-            <Icon name="next" />
+            <Pic name="Chevron" size={22} />
           </button>
         ))}
       </section>
@@ -149,7 +149,7 @@ function MyGolfRow({ art, title, count, word = 'active', hideZero = false, onCli
           {count} {word}
         </em>
       )}
-      <Icon name="next" />
+      <Pic name="Chevron" size={22} />
     </button>
   );
 }
@@ -171,7 +171,7 @@ function UpNext({ next, asking, reload, onOpen }) {
           <strong>{next.title}</strong>
           {next.sub && <span>{next.sub}</span>}
         </span>
-        <Icon name="next" />
+        <Pic name="Chevron" size={22} />
       </button>
       {asking && (
         <div className="hm-answers gh-answers">
@@ -195,7 +195,10 @@ export function GameDayCard({ card, item, onOpen }) {
   return (
     <section className="gh-day" aria-label={card.started ? 'Round in progress' : 'Today'}>
       <div className="gh-day-top">
-        <span className="gh-day-tag">{card.started ? 'In progress' : 'Today'}</span>
+        <span className="gh-day-tag">
+          <Pic name="Today-Dot" size={10} />
+          {card.started ? 'In progress' : 'Today'}
+        </span>
         {tee && <span className="gh-day-tee">{tee}</span>}
       </div>
       <h2>{card.title}</h2>
@@ -207,7 +210,7 @@ export function GameDayCard({ card, item, onOpen }) {
       )}
       <button className="gh-day-go" onClick={() => onOpen(card)}>
         <span>{card.started ? 'Resume round' : 'Tee off'}</span>
-        <Icon name="arrow" size={26} />
+        <Pic name="Arrow" size={28} />
       </button>
     </section>
   );

@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { joinLeague } from '../../lib/leagueApi.js';
 import { Icon, Logo } from '../ui.jsx';
-import { LineIcon } from './art.jsx';
+import { LineIcon, Pic } from './art.jsx';
 
 // Join a league or tournament with its code: your reserved spot if you're
 // playing, otherwise you follow along (supabase/join_code.sql).
@@ -63,7 +63,7 @@ export function GolfTop({ back = null, profile, onJoined }) {
     <header className="g-top">
       {back ? (
         <button className="hd-back" onClick={back.onClick} aria-label={`Back to ${back.label}`}>
-          <Icon name="back" />
+          <Pic name="Back" size={22} />
           <span>{back.label}</span>
         </button>
       ) : (
@@ -94,7 +94,7 @@ export function FixedAction({ children, onClick }) {
     <div className="g-fixed">
       <button className="g-fixed-btn" onClick={onClick}>
         <span>{children}</span>
-        <Icon name="plus" size={24} />
+        <Pic name="Plus-Lime" size={24} />
       </button>
     </div>
   );

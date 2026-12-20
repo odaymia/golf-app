@@ -4,7 +4,7 @@ import { initials } from '../../lib/crewChat.js';
 import { timeAgoLong } from '../../lib/socialFormat.js';
 import { Icon } from '../ui.jsx';
 import { Empty, FixedAction, GolfTitle, GolfTop } from '../golf/parts.jsx';
-import { ClubhouseArt } from '../golf/art.jsx';
+import { ClubhouseArt, Pic } from '../golf/art.jsx';
 
 // A club's round picture, or its initials.
 // tone 'citron' | 'pine' (the Clubs list alternates them; elsewhere sage).
@@ -59,7 +59,7 @@ export default function CrewsSection({ meId, profile, onOpen, onNew, onOpenLeagu
                 <em>{sub(c)}</em>
               </span>
               {c.unread && <i className="unread-dot" aria-label="New messages" />}
-              <Icon name="next" />
+              <Pic name="Chevron" size={22} />
             </button>
           </li>
         ))}

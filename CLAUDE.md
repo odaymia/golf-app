@@ -292,7 +292,7 @@ src/
                     controls.jsx (Switch, Toggle, Seg, OptionCards)
   components/golf/  The Golf tab's My golf screens (MyGolf.jsx: Tournaments,
                     Leagues, Casual rounds), shared parts (parts.jsx: top bar,
-                    Join with code sheet, fixed button) and drawings (art.jsx)
+                    Join with code sheet, fixed button) and icons (art.jsx)
   components/tournament/  NewTournament (+ steps), TournamentSetup (Set up:
                     a tab per round), RyderTeams, RyderMatches, RoundFormatFields
   components/instructor/  InstructorSetup (teach), InstructorCard (profile:
@@ -1663,8 +1663,13 @@ emojis; handwriting only in the logo (`public/logo.png`).
   StateNote, LivePill, YouChip, Icon, PenCircle/PenLine) with styles in
   `src/scorecard.css`, loaded after styles.css. Number and place wording in
   `lib/display.js` (tested). Use these before writing new styles.
-- Bottom menu: Golf, Clubs, Feed, Profile (line icons in `golf/art.jsx`
-  `LineIcon`, the blue pen line under the one you're on). New posts start
+- Bottom menu: Golf, Clubs, Feed, Profile (the owner's icon set, an on and
+  an off color, and its blue pen line under the one you're on).
+- Icons on the Golf screens, Clubs and the menu come from the owner's
+  Scribble icon set in `src/assets/icons/` (PNGs at 3x; line icons are
+  Lucide, ISC licence beside them), drawn by `Pic` / `LineIcon` /
+  `TrophyArt`… in `golf/art.jsx`. Add new ones there; older screens still
+  use the line `Icon` in ui.jsx. New posts start
   from the + on Feed and Profile; rounds from Golf; clubs from Clubs.
 - First-time tour (`components/Tour.jsx`, cards and rules in `lib/tour.js`,
   tested): a deck of 8 cards (welcome, new round, side games + settle-up,

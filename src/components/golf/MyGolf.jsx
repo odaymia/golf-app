@@ -14,7 +14,7 @@ import { useMyLeagues } from '../LeaguesSection.jsx';
 import { useHomeStatus } from '../HomeLeagueCards.jsx';
 import { Icon, TextTabs } from '../ui.jsx';
 import { Empty, FixedAction, GolfTitle, GolfTop } from './parts.jsx';
-import { LeagueArt, LineIcon, ScorecardArt, TrophyArt } from './art.jsx';
+import { LeagueArt, LineIcon, Pic, ScorecardArt, TrophyArt } from './art.jsx';
 
 const tabLabel = (word, n) => (n ? `${word} (${n})` : word);
 
@@ -41,7 +41,7 @@ function TeeOff({ today, onClick }) {
     <button className="mg-tee" onClick={onClick}>
       <span>{today.started ? 'Resume round' : 'Tee off'}</span>
       {!today.started && today.tee && <em>{today.tee}</em>}
-      <Icon name="arrow" size={22} />
+      <Pic name="Arrow" size={22} />
     </button>
   );
 }
@@ -103,7 +103,7 @@ export function Tournaments({ profile, userId, onBack, onOpenLeague, onOpenEvent
                   {course && <span>{course}</span>}
                   <span>{tournamentLine(l.s)}</span>
                 </span>
-                <Icon name="next" />
+                <Pic name="Chevron" size={22} />
               </button>
               {t && <TeeOff today={t} onClick={() => onOpenEvent(l.id, t.eventId, 'score')} />}
             </li>
@@ -170,7 +170,7 @@ export function Leagues({ profile, userId, onBack, onOpenLeague, onOpenPart, onO
                   <span>{line1}</span>
                   {line2 && <span>{line2}</span>}
                 </span>
-                <Icon name="next" />
+                <Pic name="Chevron-White" size={22} />
               </button>
               {t && <TeeOff today={t} onClick={() => onOpenEvent(l.id, t.eventId, 'score')} />}
               <ul className="mg-parts">
@@ -179,7 +179,7 @@ export function Leagues({ profile, userId, onBack, onOpenLeague, onOpenPart, onO
                     <button className="mg-part" onClick={() => onOpenPart(l.id, key)} aria-label={`${l.name}: ${label}`}>
                       <LineIcon name={icon} size={22} />
                       <span>{label}</span>
-                      <Icon name="next" size={20} />
+                      <Pic name="Chevron" size={20} />
                     </button>
                   </li>
                 ))}
@@ -198,7 +198,7 @@ export function Leagues({ profile, userId, onBack, onOpenLeague, onOpenPart, onO
                   <strong>{p.league.name}</strong>
                   <span>{leagueLines(p.league.s).filter(Boolean).join(' · ')}</span>
                 </span>
-                <Icon name="next" />
+                <Pic name="Chevron" size={22} />
               </button>
             </li>
           ))}
@@ -288,14 +288,14 @@ export function CasualRounds({ profile, userId, onBack, onOpen, onNew, onOpenLea
                     <strong>{r.course.name}</strong>
                     <span>{[`Started ${timeOf(r.createdAt)}`, `${r.course.holes.length} holes`, gamesText(r)].join(' · ')}</span>
                     <span className="mg-people">
-                      <LineIcon name="people" size={18} /> {playersText(r)}
+                      <LineIcon name="peopleMuted" size={18} /> {playersText(r)}
                     </span>
                   </span>
-                  <Icon name="next" />
+                  <Pic name="Chevron" size={22} />
                 </button>
                 <button className="mg-tee" onClick={() => onOpen(r.id, card?.finished)}>
                   <span>{card?.finished ? 'Settle up' : card?.started ? 'Resume round' : 'Tee off'}</span>
-                  <Icon name="arrow" size={22} />
+                  <Pic name="Arrow" size={22} />
                 </button>
               </li>
             );
@@ -310,7 +310,7 @@ export function CasualRounds({ profile, userId, onBack, onOpen, onNew, onOpenLea
                     <strong>{r.course.name}</strong>
                     <span>{[r.status === 'final' ? 'Final' : `Thru ${holesDone(r)}`, `${r.course.holes.length} holes`, gamesText(r)].join(' · ')}</span>
                     <span className="mg-people">
-                      <LineIcon name="people" size={18} /> {r.players.map((p) => p.name.split(' ')[0]).join(', ')}
+                      <LineIcon name="peopleMuted" size={18} /> {r.players.map((p) => p.name.split(' ')[0]).join(', ')}
                     </span>
                   </span>
                 </button>
