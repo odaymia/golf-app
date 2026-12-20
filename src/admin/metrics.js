@@ -127,8 +127,8 @@ export function usersCsv(list) {
     const s = v == null ? '' : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const rows = [['Name', 'Username', 'Email', 'Joined', 'Last opened', 'Active days (30)', 'Leagues/tournaments', 'Minutes in app (30)', 'Free for life']];
-  for (const u of list) rows.push([u.name, u.username, u.email, (u.joined ?? '').slice(0, 10), u.last_seen ?? '', u.active_days_30 ?? 0, u.leagues ?? 0, u.minutes_30 ?? '', u.free_since ? u.free_note || 'Yes' : '']);
+  const rows = [['Name', 'Username', 'Email', 'Joined', 'Last opened', 'Active days (30)', 'Leagues/tournaments', 'Minutes in app (30)', 'App', 'Free for life']];
+  for (const u of list) rows.push([u.name, u.username, u.email, (u.joined ?? '').slice(0, 10), u.last_seen ?? '', u.active_days_30 ?? 0, u.leagues ?? 0, u.minutes_30 ?? '', u.app ?? '', u.free_since ? u.free_note || 'Yes' : '']);
   return rows.map((r) => r.map(cell).join(',')).join('\n');
 }
 

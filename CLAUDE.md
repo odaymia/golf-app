@@ -178,6 +178,18 @@ Actions). A failing test blocks the deploy.
   `.dock` add it as translateY. 0 everywhere else and while typing; held
   still while the page bounces. `html, body { overscroll-behavior-y: none }`
   turns off the rubber-band past the top/bottom (it dragged the menu).
+- App versions (supabase/app_version.sql, `lib/appVersion.js` tested):
+  `APP_VERSION` (keep it equal to the iPhone MARKETING_VERSION) and
+  `APP_LEVEL` (raise it when every phone must have a change, like a new
+  scoring format). The Supabase client sends `x-scribble-level` on database
+  requests only (Edge Function CORS doesn't allow it). The heartbeat sends
+  "iphone 1.0.7" / "browser …" / "homescreen …" / "android …" (`p_app`);
+  apps before 1.0.7 show as "old"; the dashboard Users table has an App
+  column (`admin_app_versions()`). `app_config 'min_app' = { level,
+  enforce }`: an app below `level` shows **Update Scribble** (`UpdateApp`,
+  from 1.0.7 on); with `enforce`, a restrictive policy refuses
+  event_scores/score_entries writes below `level` (old apps count as 1).
+  Turn enforce on only once the iPhone update is in the App Store.
 - Crashes: `ErrorBoundary` (main.jsx) shows Reload / Go to home screen
   (which clears the reopen place) instead of a blank page.
 - Updates: the service worker auto-updates, and `main.jsx` checks for a new
@@ -352,6 +364,8 @@ supabase/league_fees.sql  league_fees: each player's season fee paid / not paid 
 supabase/league_seasons.sql  league_seasons, league_events.season_id/past, league_season_fees,
                     past_season_events(), start_league_season(), rename_league_season()
                     (also annual tournaments' years)
+supabase/app_version.sql  app_presence.app, log_heartbeat(p_app), admin_app_versions(),
+                    app_config 'min_app' + restrictive score policies (too-old apps)
 supabase/merge_members.sql  merge_league_member(): "This is…" moves a name-only spot onto a member
 supabase/public_board.sql  public_board(code): the public leaderboard link (/live/)
 supabase/chat_extras.sql  Club chat: message_reactions + react_message(), pins

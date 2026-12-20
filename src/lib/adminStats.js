@@ -51,6 +51,14 @@ export async function loadUserMinutes() {
   return Object.fromEntries((data ?? []).map((r) => [r.user_id, r]));
 }
 
+// { userId: { app: 'iphone 1.0.7' | 'browser 1.0.7' | 'old' …, at } }
+// (supabase/app_version.sql; empty before it's run).
+export async function loadAppVersions() {
+  const { data, error } = await supabase.rpc('admin_app_versions');
+  if (error) return {};
+  return data ?? {};
+}
+
 // One person: { usage, casual_started, casual: [...], league: [...] }.
 export async function loadUserDetail(userId) {
   const { data, error } = await supabase.rpc('admin_user_detail', { p_user: userId });

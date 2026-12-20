@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSession, onAuthChange, signOut } from '../lib/account.js';
-import { amIAdmin, deleteCasualRound, deleteCompetition, deleteLeagueRound, loadAdminStats, loadAdminUsers, loadFreeAccess, loadLive, loadUserDetail, loadUserMinutes, setFreeAccess } from '../lib/adminStats.js';
+import { amIAdmin, deleteCasualRound, deleteCompetition, deleteLeagueRound, loadAdminStats, loadAdminUsers, loadFreeAccess, loadLive, loadUserDetail, loadUserMinutes, loadAppVersions, setFreeAccess } from '../lib/adminStats.js';
+import { appLabel } from '../lib/appVersion.js';
 import SignIn from '../components/SignIn.jsx';
 import { BarChart, LineChart, Sparkline } from './charts.jsx';
 import { agoText, cumulative, deleteWarning, fillDays, fillWeeks, filterUsers, retentionPct, shortDate, sortUsers, minutesText, perSession, statsCsv, stickiness, userRounds, usersCsv, weekOf, weekOverWeek } from './metrics.js';
@@ -303,10 +304,11 @@ const USER_COLS = [
   ['active_days_30', 'Active days (30)', 'desc'],
   ['leagues', 'Leagues', 'desc'],
   ['minutes_30', 'Time in app (30)', 'desc'],
+  ['app', 'App', 'asc'],
   ['free_since', 'Free for life', 'desc'],
 ];
 
-export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, setFree = setFreeAccess, loadMinutes = loadUserMinutes, loadDetail = loadUserDetail }) {
+export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, setFree = setFreeAccess, loadMinutes = loadUserMinutes, loadDetail = loadUserDetail, loadApps = loadAppVersions }) {
   const [list, setUsers] = useState(null);
   const [free, setFreeMap] = useState(null); // { userId: { note, since } }; null = not loaded
   const [freeError, setFreeError] = useState('');
@@ -316,6 +318,7 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
   const [sort, setSort] = useState({ key: 'joined', dir: 'desc' });
   const [minutes, setMinutes] = useState(null); // { userId: { minutes_30, … } }; null = not loaded
   const [open, setOpen] = useState(null); // the user whose detail is showing
+  const [apps, setApps] = useState({}); // { userId: { app, at } }
 
   useEffect(() => {
     load()
@@ -327,6 +330,11 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
       .then(setMinutes)
       .catch(() => setMinutes({})); // admin_detail.sql not run yet: blank column
   }, [loadMinutes]);
+  useEffect(() => {
+    loadApps()
+      .then(setApps)
+      .catch(() => {});
+  }, [loadApps]);
   useEffect(() => {
     loadFree()
       .then(setFreeMap)
@@ -360,6 +368,7 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
     free_since: free?.[u.user_id]?.since ?? '',
     free_note: free?.[u.user_id]?.note ?? '',
     minutes_30: minutes ? Number(minutes[u.user_id]?.minutes_30 ?? 0) : null,
+    app: appLabel(apps?.[u.user_id]?.app),
   }));
   const shown = users ? sortUsers(filterUsers(users, q), sort.key, sort.dir) : [];
   const sortBy = (key, firstDir) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: firstDir }));
@@ -412,6 +421,7 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
                   <td className="num">{u.active_days_30 ?? 0}</td>
                   <td className="num">{u.leagues ?? 0}</td>
                   <td className="num">{u.minutes_30 == null ? '–' : minutesText(u.minutes_30)}</td>
+                  <td className={u.app.startsWith('Older') ? 'ad-warn' : ''}>{u.app || <span className="ad-muted">–</span>}</td>
                   <td className="num" onClick={(e) => e.stopPropagation()}>
                     {u.free_since && <span title={u.free_note || undefined}>Since {shortDate(u.free_since.slice(0, 10))}{u.free_note ? ` · ${u.free_note}` : ''} </span>}
                     {free && (

@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { appKind, appTag } from './appVersion.js';
 // Usage numbers for the owner dashboard (supabase/admin_stats.sql): one
 // "opened the app today" per person per day, and casual rounds started (those
 // live only on the phone), plus minutes on screen (startHeartbeat below,
@@ -32,7 +34,22 @@ export async function logEvent(kind) {
 // one log_heartbeat() a minute (the first right away). Nothing while it's in
 // the background or offline; errors are ignored. The server adds at most one
 // minute per minute. Returns a stop function.
-export function startHeartbeat({ doc = globalThis.document, nav = globalThis.navigator, rpc = () => supabase.rpc('log_heartbeat'), every = 60_000 } = {}) {
+// Where this copy of the app runs, for the dashboard's App column.
+function myAppTag() {
+  let standalone = false;
+  try {
+    standalone = globalThis.matchMedia?.('(display-mode: standalone)').matches || globalThis.navigator?.standalone === true;
+  } catch {
+    // no matchMedia: a plain browser
+  }
+  return appTag(appKind({ platform: Capacitor.getPlatform(), standalone }));
+}
+
+// Older SQL (before app_version.sql) has log_heartbeat() with no arguments.
+const heartbeat = () =>
+  supabase.rpc('log_heartbeat', { p_app: myAppTag() }).then((r) => (r.error ? supabase.rpc('log_heartbeat') : r));
+
+export function startHeartbeat({ doc = globalThis.document, nav = globalThis.navigator, rpc = heartbeat, every = 60_000 } = {}) {
   if (!doc) return () => {};
   let timer = null;
   const ping = () => {

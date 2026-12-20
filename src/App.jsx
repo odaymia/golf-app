@@ -1,3 +1,4 @@
+import UpdateApp from './components/UpdateApp.jsx';
 import { useEffect, useRef, useState } from 'react';
 import Home from './components/Home.jsx';
 import Setup from './components/Setup.jsx';
@@ -63,6 +64,7 @@ export default function App() {
     <>
       <Screens />
       <TourHost />
+      <UpdateApp />
     </>
   );
 }

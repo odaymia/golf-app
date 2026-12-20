@@ -1301,3 +1301,8 @@ html.touring, html.touring body { overflow: hidden; }
 .group-edit { display: block; padding: 10px 0 14px; }
 .group-edit-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }
 .group-edit-row select { max-width: 60%; }
+
+/* Update Scribble (UpdateApp): covers the app when it's too old to score */
+.update-app { position: fixed; inset: 0; z-index: 1000; background: rgba(24, 46, 41, 0.92); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.update-app-card { background: var(--surface, #fff); border-radius: 16px; padding: 24px; max-width: 420px; display: grid; gap: 14px; text-align: center; }
+.update-app-card h2 { margin: 0; }
