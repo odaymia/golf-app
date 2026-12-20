@@ -124,7 +124,11 @@ the Stripe dashboard). Never paste a key into the chat or the repo.
    Get started → choose **Platform or marketplace** → for who you pay,
    **Express**. Fill in the platform profile (what instructors sell: golf
    lessons and video content; you take a 15% fee).
-3. **Branding.** Stripe → Settings → Connect → Branding: name "Scribble Golf
+3. **Accounts v1.** Stripe → Settings → Developers → API policies → turn
+   on **Accounts v1 support** (Scribble makes classic Express accounts;
+   without it Set up payouts shows "Stripe no longer recommends Accounts
+   v1"). Needed in the sandbox and again in live mode.
+3b. **Branding.** Stripe → Settings → Connect → Branding: name "Scribble Golf
    Club", the logo, color #065025 (instructors see it on Stripe's forms).
 4. **Test key for instructor payments.** Stripe (Test mode) → Developers →
    API keys → **Secret key** (sk_test_…) → Reveal → copy. Supabase → Edge
@@ -195,7 +199,8 @@ before launch, Stripe may quote better rates at volume):
 
 ### Going live (later)
 
-1. Stripe **live** mode: activate Connect there too, make the two live
+1. Stripe **live** mode: activate Connect there too, turn on Accounts v1
+   support (Settings → Developers → API policies), make the two live
    webhook destinations (same settings) and put their whsec_ in
    `INSTRUCTOR_WEBHOOK_SECRET` / `INSTRUCTOR_CONNECT_WEBHOOK_SECRET`; put a
    **full-access live secret key**
