@@ -31,7 +31,7 @@ export function useHomeStatus(userId, { fetchStatus = homeLeagueStatus, fetchLea
 }
 
 // Run an answer (accept, decline, I'm in…), then refresh.
-function useAnswer(reload) {
+export function useAnswer(reload) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState('');
   async function answer(key, fn) {
@@ -88,7 +88,7 @@ const SHORT = 2; // rows before "View all"
 
 // Upcoming league / tournament rounds I'm in. Ones still waiting for an
 // answer (within a week) ask "I'm in" / "Can't make it" under the row.
-export function ComingUp({ upcoming, asking, reload, onOpen }) {
+export function ComingUp({ upcoming, asking, reload, onOpen, title = 'Coming up' }) {
   const [all, setAll] = useState(false);
   const { busy, error, answer } = useAnswer(reload);
   if (!upcoming.length) return null;
@@ -105,7 +105,7 @@ export function ComingUp({ upcoming, asking, reload, onOpen }) {
           )
         }
       >
-        Coming up
+        {title}
       </SectionHead>
       {shown.map((r) => {
         const d = r.event.date ? new Date(`${r.event.date}T12:00:00`) : null;

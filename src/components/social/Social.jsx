@@ -16,11 +16,12 @@ import CoursePage from './CoursePage.jsx';
 import CrewChat from '../crews/CrewChat.jsx';
 import CrewInfo from '../crews/CrewInfo.jsx';
 import NewCrew from '../crews/NewCrew.jsx';
+import CrewsSection from '../crews/CrewsSection.jsx';
 import { crewForConversation } from '../../lib/crews.js';
 import { getPublicProfile } from '../../lib/social.js';
 
 // The social side of the app, with its own back stack.
-// start: { name: 'feed' | 'new' | 'user', params }
+// start: { name: 'feed' | 'new' | 'user' | 'crews', params }
 export default function Social({ start, user, account, onTab, onSettings, onOpenLeague }) {
   // start.under puts a screen beneath it, so Back works (shared post links).
   const initial = (st) => (st.under ? [{ name: st.under, params: {} }, st] : [st]);
@@ -118,18 +119,20 @@ export default function Social({ start, user, account, onTab, onSettings, onOpen
       return <Inbox meId={meId} nav={nav} back={back ?? (() => onTab('feed'))} />;
     case 'thread':
       return <ThreadOrClub key={top.params.conversationId} {...top.params} meId={meId} account={account} onOpenLeague={onOpenLeague} nav={nav} back={back ?? (() => onTab('feed'))} />;
-    // Clubs (private groups with a group chat; components/crews).
+    // Clubs (private groups with a group chat; components/crews): the Clubs tab.
+    case 'crews':
+      return <CrewsSection meId={meId} profile={account} onOpen={(crewId) => nav('crew', { crewId })} onNew={() => nav('newCrew')} onOpenLeague={onOpenLeague} />;
     case 'crew':
       return (
-        <CrewChat key={top.params.crewId} crewId={top.params.crewId} meId={meId} profile={account} nav={nav} back={back ?? (() => onTab('golf'))} onOpenLeague={onOpenLeague} />
+        <CrewChat key={top.params.crewId} crewId={top.params.crewId} meId={meId} profile={account} nav={nav} back={back ?? (() => onTab('clubs'))} onOpenLeague={onOpenLeague} />
       );
     case 'crewInfo':
-      return <CrewInfo key={top.params.crewId} crewId={top.params.crewId} meId={meId} nav={nav} back={back} onGone={() => onTab('golf')} />;
+      return <CrewInfo key={top.params.crewId} crewId={top.params.crewId} meId={meId} nav={nav} back={back} onGone={() => onTab('clubs')} />;
     case 'newCrew':
       return (
         <NewCrew
           meId={meId}
-          back={back ?? (() => onTab('golf'))}
+          back={back ?? (() => onTab('clubs'))}
           onCreated={(crewId) => setStack((s) => [...s.slice(0, -1), { name: 'crew', params: { crewId } }])}
         />
       );

@@ -182,8 +182,12 @@ export function dayLabel(iso, now = new Date()) {
 export const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 
 // "SC" for "Saturday Crew".
+// A club's initials: "Saturday Crew" -> SC; a short all-caps word stands on
+// its own ("2027 CGA TOUR" -> CGA); years and numbers are skipped.
 export function initials(name) {
-  const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  const all = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  const words = all.filter((w) => /^\p{L}/u.test(w)).length ? all.filter((w) => /^\p{L}/u.test(w)) : all;
+  if (/^\p{Lu}{2,3}$/u.test(words[0] ?? '')) return words[0];
   return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? '?').slice(0, 2)).toUpperCase();
 }
 

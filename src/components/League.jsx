@@ -23,11 +23,14 @@ export default function League(props) {
 
 // Loads one league and moves between its screens.
 // start: { eventId, tab } to open straight onto a round (e.g. reopening the
-// app mid-round). onPlace(place | null): where to come back to next time.
+// app mid-round), { homeTab } onto one of its tabs (Standings, Rounds,
+// Players: Golf → Leagues), or { view: 'seasons' } (past seasons). onPlace(place | null): where to come back to next time.
 function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {}, onSettings }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [view, setView] = useState(() => (start?.eventId ? { name: 'event', eventId: start.eventId, tab: start.tab ?? 'results' } : { name: 'home' }));
+  const [view, setView] = useState(() =>
+    start?.eventId ? { name: 'event', eventId: start.eventId, tab: start.tab ?? 'results' } : start?.view === 'seasons' ? { name: 'seasons' } : { name: 'home' },
+  );
   // Laptops and desktops get the full League Pro console; phones keep the app screens.
   const wide = useWide();
   // Finished seasons' rounds (league_seasons.sql), loaded when one is opened.
@@ -234,6 +237,7 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
       onRunAgain={() => setView({ name: 'newSeason' })}
       onPlayerRecord={openRecord}
       onBack={onBack}
+      initialTab={start?.homeTab ?? null}
     />
   );
 }

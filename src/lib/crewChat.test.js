@@ -70,6 +70,9 @@ describe('club chat', () => {
     expect(dayLabel('2026-12-05T23:00:00', now)).toBe('Yesterday');
     expect(initials('Saturday Crew')).toBe('SC');
     expect(initials('dawgs')).toBe('DA');
+    expect(initials('2027 CGA TOUR')).toBe('CGA');
+    expect(initials('Test club')).toBe('TC');
+    expect(initials('2027')).toBe('20');
     const nameOf = (id) => ({ a: 'Mike', b: 'Dave' })[id];
     expect(namesText(['a', 'b', 'me'], nameOf, 'me')).toBe('Mike, Dave and you');
     expect(namesText(['a'], nameOf, 'me')).toBe('Mike');

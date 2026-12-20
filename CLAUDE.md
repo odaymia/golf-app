@@ -247,6 +247,8 @@ src/
                     (newest per key wins), setup for the server (tested)
     casualRounds.js The only casual_rounds/casual_entries code: offline
                     queue, flush, pull one round / my rounds, delete/hide
+    myGolf.js       Pure: Golf tab home + My golf lists (active/completed,
+                    date order, up next, game day, wording; tested)
     league/         Pure league engine. No React, network or storage.
       format.js     Builder options, valid combinations, defaults, labels
       event.js      One round: handicaps, stroke/Stableford board, matches,
@@ -279,7 +281,7 @@ src/
     account.js      The only Supabase code: email-code sign-in, profile,
                     saved players, with an offline cache in localStorage
   components/       SignIn, Profile (+ My players), Home (+ LeaguesSection,
-                    PastCompetitions),
+                    HomeLeagueCards, HomeHero),
                     Setup (+ CourseSearch), Play (Score/Money/Card tabs), Settle,
                     League -> LeagueHome / LeagueEvent / LeagueBuilder,
                     AddRound, RoundManage, formatFields,
@@ -288,6 +290,9 @@ src/
                     PlayerScorecard, LeagueScore, RoundReview, ui.jsx,
                     PairingsEditor (+ TeeSheet, MyTeeTime),
                     controls.jsx (Switch, Toggle, Seg, OptionCards)
+  components/golf/  The Golf tab's My golf screens (MyGolf.jsx: Tournaments,
+                    Leagues, Casual rounds), shared parts (parts.jsx: top bar,
+                    Join with code sheet, fixed button) and drawings (art.jsx)
   components/tournament/  NewTournament (+ steps), TournamentSetup (Set up:
                     a tab per round), RyderTeams, RyderMatches, RoundFormatFields
   components/instructor/  InstructorSetup (teach), InstructorCard (profile:
@@ -483,7 +488,7 @@ supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
   set (two foursomes can share a set, so it never counts twice). Anyone in
   the round can add it; `add_to_tab()` checks everyone named is in it.
   Then it shows "✓ On the running tab" and "Overall: Mike owes you $42".
-- Home → **Running tabs** dropdown (only when you have one): each friend
+- Golf home, under My golf → **Running tabs** dropdown (only when you have one): each friend
   with +/− total (`tabSummary`; + = they owe you), tap for the history and
   **Mark paid** (all or part, `mark_tab_paid()` refuses more than owed).
   Only the person getting paid can mark it (and Undo their own "paid");
@@ -628,10 +633,14 @@ Free private groups of golf friends with one group chat (supabase/crews.sql,
 "crews" in the database and code; `lib/crews.js` the only code touching it,
 `lib/crewChat.js` pure + tested; UI `components/crews/`). Not to be mixed up
 with Course accounts below (the old "clubs" table).
-- Home → **Your clubs** (`CrewsSection`: latest message, unread dot,
-  + New club). New club = a name + Scribble members (`PeoplePicker`, friends
-  first). Screens live in Social's stack ('crew', 'crewInfo', 'newCrew') with
-  the Golf tab lit.
+- The **Clubs** tab (`CrewsSection`, Social screen 'crews'): each club's
+  picture or initials (`initials`: "2027 CGA TOUR" -> CGA), name, the new
+  message when unread (with a dot), else when it was last active or how many
+  members; fixed **Create a club**; Join with code at the top (league and
+  tournament codes). New club = a name + Scribble members (`PeoplePicker`,
+  friends first). Screens live in Social's stack ('crews', 'crew',
+  'crewInfo', 'newCrew') with the Clubs tab lit; a club chat opened from a
+  notification stays under Feed as before.
 - The chat reuses the DM tables: each club has its own `conversations` row
   (`crews.conversation_id`) and `conversation_members` mirror `crew_members`,
   so the inbox, unread counts, the message notification and iPhone push all
@@ -1377,8 +1386,8 @@ search, sort, CSV.
 
 ## Social feed
 
-- Bottom tab bar (`BottomNav`): Golf (rounds/leagues/tournaments), Feed,
-  Profile; + (new post) is on Feed and Profile. Social screens live in `components/social/` under
+- Bottom tab bar (`BottomNav`): Golf (rounds/leagues/tournaments), Clubs,
+  Feed, Profile; + (new post) is on Feed and Profile. Social screens live in `components/social/` under
   `Social.jsx`, which keeps its own back stack.
 - Layout (Instagram-like, our own icons/brand; styles in the "Social feed
   layout" block at the end of src/styles.css): the Feed has a slim pinned
@@ -1654,11 +1663,12 @@ emojis; handwriting only in the logo (`public/logo.png`).
   StateNote, LivePill, YouChip, Icon, PenCircle/PenLine) with styles in
   `src/scorecard.css`, loaded after styles.css. Number and place wording in
   `lib/display.js` (tested). Use these before writing new styles.
-- Bottom menu: Golf, Feed, Profile. New posts start from the + on Feed and
-  Profile; rounds from Golf.
+- Bottom menu: Golf, Clubs, Feed, Profile (line icons in `golf/art.jsx`
+  `LineIcon`, the blue pen line under the one you're on). New posts start
+  from the + on Feed and Profile; rounds from Golf; clubs from Clubs.
 - First-time tour (`components/Tour.jsx`, cards and rules in `lib/tour.js`,
   tested): a deck of 8 cards (welcome, new round, side games + settle-up,
-  leagues/tournaments + join with a code, Your clubs, Feed, Profile, done),
+  leagues/tournaments + Join with code, Clubs tab, Feed, Profile, done),
   each with a small drawing of that screen on a pine panel; full screen on a
   phone, a centered card on a computer. A deck, not callouts on the real
   screens, because a new member's screens are empty. Opens once on this
@@ -1669,20 +1679,52 @@ emojis; handwriting only in the logo (`public/logo.png`).
   Next / Back / Skip, swipe, arrow keys, Escape; Android Back presses
   `.tour-back` (Back, or Skip on the first card). Update the cards when a
   main feature or tab changes.
-- Home: today's round on a pine panel (HomeHero, `lib/homeRound.js`, tested:
-  hole, score, position), New round, Coming up (next 7 days only,
-  `isComingUp`), Your competitions
-  (dropdowns), invite code. The Tournaments, Leagues and Casual rounds
-  dropdowns list and count only what's on now or coming up
-  (`lib/competitions.js`, tested): a tournament is completed once every
-  planned round is final; a league (no planned end), or a tournament that
-  never added its last round, once every round is final and the latest was
-  30+ days ago; a casual round once it's final or
-  untouched for a day (`activeCasualRounds`). `listMyLeagues` brings each
-  one's rounds (status + day) for this. Finished ones are a "Completed …"
-  row at the bottom of each dropdown that opens the Completed page
-  (`PastCompetitions.jsx`, screen 'past': Rounds / Tournaments / Leagues
-  tabs); opening one from there and going Back returns to it.
+- Golf home (redesign Dec 2026, `Home.jsx`, rules in `lib/myGolf.js`,
+  tested): logo and **Join with code** (ticket icon; a sheet, `JoinSheet` in
+  golf/parts.jsx, also on every My golf screen and Clubs), "Good morning,
+  Omar" (time of day + first name), then either
+  - everyday: the pine **Start a round** banner (flag + contour drawing,
+    the whole banner opens New round) and **Up next**: only the nearest
+    round after today I'm in (date tile, name, course; `upNext`: the next
+    7 days from `homeLeagueStatus().upcoming`, then the next dated round of
+    a league I play in from `listMyLeagues`); asks I'm in / Can't make it
+    under it when the organizer asks (other asking rounds: "Are you
+    playing?" rows); hidden when nothing's coming;
+  - game day (`gameDay(cards)`: Home's cards from `lib/homeRound.js`, a
+    casual round going or a league/tournament round today I'm in, not
+    finished): the pine card (lime dot + TODAY or IN PROGRESS, my tee time,
+    name, course · round, the lime **Tee off** / **Resume round** button
+    opening the scorecard exactly as before: casual `Play`, league Enter
+    scores). More rounds today and finished ones waiting (Settle up / View
+    leaderboard) are rows under it, so none is unreachable; "+ New round"
+    shows beside My golf.
+  Then invites to accept (league/tournament, course-account staff), **My
+  golf**: Tournaments (N active), Leagues (N active), Casual rounds (N
+  playing), each a drawing + title + count opening its own screen, course
+  accounts I'm staff of, and Running tabs.
+- My golf screens (`components/golf/MyGolf.jsx`, App screens 'tournaments',
+  'leagues', 'casual'; Back to Golf is `.hd-back`; a round or league opened
+  from one goes Back to it, `backTo` in App). Fixed button above the menu
+  (`FixedAction`, `.g-fixed`; `.has-fixed` pads the page so nothing hides
+  under it). Active vs completed is `lib/competitions.js` (tested): a
+  tournament is completed once every planned round is final; a league (no
+  planned end), or a tournament that never added its last round, once every
+  round is final and the latest was 30+ days ago; a casual round once it's
+  final or untouched for a day (`activeCasualRounds`). `listMyLeagues`
+  brings each one's rounds (id, name, status, day, course name) and seasons.
+  - Tournaments: Active (n) / Completed (n); active in date order, today's
+    first (`sortActive`); each row the day, name, course, format + scoring
+    (`tournamentLine`), and Tee off (with my tee time) / Resume round when
+    today's round is mine. **Create a tournament**.
+  - Leagues: Active (n) / Past seasons; a pine card per league (its current
+    season's name, format + scoring, season type, `leagueLines`) with
+    Standings, Schedule, Players rows opening that league on that tab
+    (League `start.homeTab` -> LeagueHome `initialTab`). Past seasons:
+    finished seasons (open the league's Seasons screen, `start.view`) and
+    leagues that are over. **Create a league**.
+  - Casual rounds: Upcoming (rounds being played: started time, holes,
+    games, players, Resume round / Settle up) / Completed (✕ deletes, or
+    takes it off my list when someone else started it). **Start a round**.
 - New round: three steps (Course, Players, Games; `components/setup/`);
   going back keeps everything. New tournament: five, with the same step
   indicator (`setup/Steps.jsx`).

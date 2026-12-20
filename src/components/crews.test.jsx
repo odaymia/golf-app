@@ -1,4 +1,4 @@
-// Clubs: the Home list and the chat's poll, round plan and tournament cards.
+// Clubs: the Clubs tab list and the chat's poll, round plan and tournament cards.
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import CrewsSection from './crews/CrewsSection.jsx';
@@ -11,14 +11,18 @@ const vote = (userId, choice, at = '2026-12-01T10:00:00Z') => ({ userId, choice,
 const shared = { meId: 'me', nameOf, onChanged: () => {} };
 
 describe('clubs', () => {
-  it('Home lists my clubs with the latest message and a dot for new ones', () => {
+  it('the Clubs tab lists my clubs: the new message, last active or members, a dot for new ones', () => {
     const crews = [
       { id: '1', name: 'Saturday Crew', memberCount: 6, unread: true, last: { senderId: 'a', body: 'Who’s in?', createdAt: new Date().toISOString() } },
       { id: '2', name: 'Work Golf', memberCount: 3, unread: false, last: null },
+      { id: '3', name: 'Ajji’s', memberCount: 9, unread: false, last: { senderId: 'me', body: 'Done', createdAt: new Date(Date.now() - 3 * 3600e3).toISOString() } },
     ];
     const html = renderToStaticMarkup(<CrewsSection meId="me" crews={crews} onOpen={() => {}} onNew={() => {}} />);
-    expect(html).toMatch(/Your clubs/);
-    expect(html).toMatch(/New club/);
+    expect(html).toMatch(/Clubs/);
+    expect(html).toMatch(/Create a club/);
+    expect(html).toMatch(/Join with code/);
+    expect(html).toMatch(/Who’s in\?/);
+    expect(html).toMatch(/Last active 3 hours ago/);
     expect(html).toMatch(/Saturday Crew/);
     expect(html).toMatch(/SC/); // initials when there's no picture
     expect(html).toMatch(/3 members/);

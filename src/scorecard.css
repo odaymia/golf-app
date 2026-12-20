@@ -1142,7 +1142,7 @@ html.touring, html.touring body { overflow: hidden; }
 .ta-check { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 99px; background: var(--citron); color: var(--pine); }
 .ta-check .icon path { stroke-width: 2.6; }
 
-/* ---------- Completed rounds, tournaments, leagues (PastCompetitions.jsx) ---------- */
+/* ---------- Older list rows (hg-*), still used by a few screens ---------- */
 .hg-past {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 8px; padding: 0 2px;
   border: none; border-top: 1px solid var(--divider); background: none; color: var(--cobalt-ink); font-size: 16px; font-weight: 700; text-align: left;
@@ -1306,3 +1306,107 @@ html.touring, html.touring body { overflow: hidden; }
 .update-app { position: fixed; inset: 0; z-index: 1000; background: rgba(24, 46, 41, 0.92); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .update-app-card { background: var(--surface, #fff); border-radius: 16px; padding: 24px; max-width: 420px; display: grid; gap: 14px; text-align: center; }
 .update-app-card h2 { margin: 0; }
+
+/* ---------- Golf tab: home, My golf screens, Clubs tab (Dec 2026) ----------
+   components/Home.jsx, components/golf/, crews/CrewsSection.jsx. */
+.g-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+.g-top .logo { height: 44px; }
+.g-top .hd-back { font-size: 16.5px; }
+.g-join { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; margin-right: -4px; padding: 0 4px; background: none; border: none; font-size: 16px; font-weight: 700; color: var(--pine); white-space: nowrap; }
+.join-sheet { padding: 18px var(--pad) max(24px, env(safe-area-inset-bottom)); }
+.join-sheet > p { margin: 8px 0 14px; color: var(--secondary); line-height: 1.4; }
+.join-sheet .join-row { display: flex; gap: 10px; }
+.join-sheet .join-row input { flex: 1; min-width: 0; min-height: 52px; padding: 0 14px; letter-spacing: 0.2em; font-weight: 700; font-size: 18px; }
+.join-sheet .join-row .btn { min-height: 52px; padding: 0 22px; }
+
+/* Home */
+.gh .gh-hello { margin: 22px 0 18px; font-size: clamp(27px, 8.2vw, 33px); line-height: 1.1; letter-spacing: -0.03em; font-weight: 700; }
+.gh .sec { margin-top: 26px; }
+.gh .sec h2 { font-size: 22px; font-weight: 700; }
+.gh-wait { min-height: 112px; border-radius: 22px; background: var(--pine); opacity: 0.1; }
+.gh-start { position: relative; display: flex; align-items: center; width: 100%; min-height: 112px; padding: 20px 24px; overflow: hidden; border: none; border-radius: 22px; background: var(--pine); text-align: left; }
+.gh-start > span { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 16px; font-family: var(--display); font-size: clamp(23px, 7vw, 27px); font-weight: 700; letter-spacing: -0.02em; color: var(--citron); }
+.gh-start:active { background: var(--pine-2); }
+.sb-art { position: absolute; right: 0; top: 0; bottom: 0; width: 56%; height: 100%; }
+.gh-day { padding: 20px 20px 20px; border-radius: 22px; background: var(--pine); color: #fff; }
+.gh-day-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gh-day-tag { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--citron); }
+.gh-day-tag::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--citron); }
+.gh-day-tee { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gh-day h2 { margin: 12px 0 0; font-size: clamp(25px, 7.4vw, 30px); line-height: 1.12; color: #fff; overflow-wrap: anywhere; }
+.gh-day > p { margin: 10px 0 0; font-size: 16px; line-height: 1.4; color: #dfe8e3; }
+.gh-day .hm-stats { margin-top: 14px; padding-top: 14px; }
+.gh-day-go { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 58px; margin-top: 22px; padding: 10px 20px; border: none; border-radius: 16px; background: var(--citron); color: var(--pine); font-size: 20px; font-weight: 800; }
+.gh-day-go:active { background: #cfe789; }
+.gh-next .up-row { min-height: 72px; }
+.gh-date { width: 54px; min-height: 58px; border-radius: 12px; background: var(--sage); }
+.gh-date span { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #2c5747; }
+.gh-date b { font-size: 23px; }
+.gh-next .up-text strong { font-size: 18px; }
+.gh-answers { padding: 0 0 12px; }
+.gh-mine { margin-top: 24px; padding-top: 4px; border-top: 1px solid var(--divider); }
+.gh-new { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; background: none; border: none; font-size: 16px; font-weight: 700; color: #1d5c49; }
+.gh-row { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 76px; padding: 8px 0; background: none; border: none; color: var(--pine); text-align: left; position: relative; }
+.gh-row + .gh-row::before { content: ''; position: absolute; top: 0; left: 66px; right: 0; border-top: 1px solid var(--divider); }
+.gh-art { flex: none; display: grid; place-items: center; width: 48px; height: 48px; }
+.gh-row strong { flex: 1; min-width: 0; font-size: 18.5px; font-weight: 700; letter-spacing: -0.01em; }
+.gh-row em { font-style: normal; font-size: 16px; color: var(--secondary); white-space: nowrap; }
+.gh-row .icon, .mg-row .icon, .mg-part .icon, .crew-row > .icon { color: #4c5d56; flex: none; }
+.gh .hm-club { border-bottom: 0; border-top: 1px solid var(--divider); }
+.gh .hm-others { margin-top: 10px; }
+
+/* My golf screens + Clubs tab */
+.g-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0 10px; }
+.g-title h1 { margin: 0; font-size: clamp(30px, 8.8vw, 36px); line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; }
+.g-title .g-art { flex: none; }
+.mg .tt { margin-top: 6px; border-bottom-color: var(--divider); }
+.mg .tt button { text-align: left; font-size: 16.5px; }
+.mg .tt button > span { padding: 0; }
+.mg .tt .pen-line { left: -2px; right: auto; width: min(100%, 70px); bottom: -12px; }
+.mg-rule { border-top: 1px solid var(--divider); margin-top: 8px; }
+.g-empty { margin: 22px 0; color: var(--secondary); font-size: 15.5px; line-height: 1.45; }
+.mg-list { list-style: none; margin: 0; padding: 0; }
+.mg-item { padding: 6px 0 18px; border-bottom: 1px solid var(--divider); }
+.mg-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 0 0; background: none; border: none; color: var(--pine); text-align: left; }
+.mg-row-wrap { display: flex; align-items: flex-start; gap: 6px; }
+.mg-row-wrap .mg-row { flex: 1; min-width: 0; }
+.mg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mg-when { margin-bottom: 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: #2c5747; }
+.mg-text strong { font-size: 19px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; overflow-wrap: anywhere; margin-bottom: 4px; }
+.mg-text > span:not(.mg-when) { font-size: 15px; line-height: 1.4; color: var(--secondary); }
+.mg-people { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }
+.mg-del { display: grid; place-items: center; width: 44px; height: 44px; margin: 14px -10px 0 0; background: none; border: none; color: var(--secondary); }
+.mg-tee { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 16px; padding: 8px 16px; border: none; border-radius: 13px; background: #e6eee0; color: var(--pine); font-size: 16px; font-weight: 700; }
+.mg-tee > span { flex: 1; text-align: left; }
+.mg-tee em { font-style: normal; font-variant-numeric: tabular-nums; }
+.mg-tee:active { background: var(--sage); }
+.mg-live { padding-bottom: 20px; }
+.mg-league { margin-top: 20px; }
+.mg-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 20px 20px 20px; border: none; border-radius: 18px; background: var(--pine); color: #fff; text-align: left; }
+.mg-card:active { background: var(--pine-2); }
+.mg-card .icon { color: #fff; flex: none; }
+.mg-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mg-card-tag { margin-bottom: 4px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--citron); }
+.mg-card-text strong { margin-bottom: 6px; font-family: var(--display); font-size: clamp(22px, 6.6vw, 26px); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.mg-card-text > span:not(.mg-card-tag) { font-size: 15px; line-height: 1.4; color: #dfe8e3; }
+.mg-card .mini-badge { vertical-align: 4px; }
+.mg-parts { list-style: none; margin: 6px 0 0; padding: 0; }
+.mg-parts li + li { border-top: 1px solid var(--divider); }
+.mg-part { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 60px; padding: 6px 4px; background: none; border: none; color: var(--pine); font-size: 17px; font-weight: 700; text-align: left; }
+.mg-part > span { flex: 1; }
+.has-fixed { padding-bottom: calc(176px + env(safe-area-inset-bottom)); }
+.g-fixed { position: fixed; left: 0; right: 0; z-index: 30; bottom: calc(59px + max(8px, env(safe-area-inset-bottom))); max-width: 560px; margin: 0 auto; padding: 12px var(--pad) 12px; background: linear-gradient(to bottom, rgb(247 248 244 / 0%), var(--paper) 14px); transform: translateY(var(--vv-shift, 0px)); }
+.g-fixed-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 10px 20px; border: none; border-radius: 15px; background: var(--pine); color: #fff; font-size: 17px; font-weight: 700; text-align: left; }
+.g-fixed-btn:active { background: var(--pine-2); }
+.typing .g-fixed { display: none; }
+.clubs-tab .crew-row { min-height: 96px; gap: 18px; padding: 14px 0; }
+.clubs-tab .crew-row-text strong { font-size: 18px; font-weight: 700; }
+.clubs-tab .crew-row-text em { font-size: 15px; margin-top: 3px; }
+.crew-badge.citron { background: var(--citron); color: var(--pine); }
+.crew-badge.pine { background: var(--pine); color: var(--citron); }
+@media (max-width: 350px) {
+  .g-join span { font-size: 15px; }
+  .gh-row { gap: 12px; }
+  .gh-row + .gh-row::before { left: 60px; }
+}
+.gh .hm-others li:last-child { border-bottom: 0; }

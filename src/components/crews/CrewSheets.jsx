@@ -207,7 +207,7 @@ export function EventSheet({ meId, onSend, onClose }) {
     <Sheet title="Send a tournament or league" onClose={onClose}>
       <p className="muted small">Everyone in the club sees the details and an I’m in button. Tapping it signs them up, so the field fills itself. Online sign-up turns on if it was off.</p>
       {list === null && <p className="muted">Loading…</p>}
-      {list?.length === 0 && !error && <p className="muted">You aren’t running a tournament or league yet. Make one from Golf → Your competitions, then send it here.</p>}
+      {list?.length === 0 && !error && <p className="muted">You aren’t running a tournament or league yet. Make one from Golf → My golf → Tournaments or Leagues, then send it here.</p>}
       <ul className="crew-add">
         {(list ?? []).map((x) => (
           <li key={x.league.id}>

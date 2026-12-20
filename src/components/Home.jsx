@@ -1,37 +1,41 @@
 import { useEffect, useMemo, useState } from 'react';
 import { listRounds } from '../lib/storage.js';
 import { pullMyRounds } from '../lib/casualRounds.js';
-import { splitCasual } from '../lib/competitions.js';
-import { CasualRoundRow, CompletedLink } from './PastCompetitions.jsx';
-import { activeCasualRounds, casualCard, leagueCard, orderCards } from '../lib/homeRound.js';
-import { JoinCode, LeagueDropdowns, useMyLeagues } from './LeaguesSection.jsx';
-import { ComingUp, InviteCards, useHomeStatus } from './HomeLeagueCards.jsx';
-import HomeHero, { OtherRounds } from './HomeHero.jsx';
-import Dropdown from './Dropdown.jsx';
+import { splitCasual, todayString } from '../lib/competitions.js';
+import { casualCard, leagueCard, orderCards, activeCasualRounds } from '../lib/homeRound.js';
+import { competitionLists, dateParts, firstName, gameDay, greeting, upNext } from '../lib/myGolf.js';
+import { myTeeTime } from '../lib/league/pairings.js';
+import { useMyLeagues } from './LeaguesSection.jsx';
+import { ComingUp, InviteCards, useAnswer, useHomeStatus } from './HomeLeagueCards.jsx';
+import { OtherRounds } from './HomeHero.jsx';
 import RunningTabs from './RunningTabs.jsx';
 import { ClubInvites, ClubLogo } from './ClubPage.jsx';
 import { myClubs } from '../lib/clubs.js';
-import CrewsSection from './crews/CrewsSection.jsx';
-import { ActionButton, Icon, Logo, PageTitle, SectionHead } from './ui.jsx';
+import { respondRound } from '../lib/leagueApi.js';
+import { Icon, SectionHead, StatRow } from './ui.jsx';
+import { GolfTop } from './golf/parts.jsx';
+import { BannerArt, LeagueArt, ScorecardArt, TrophyArt } from './golf/art.jsx';
 
-const greeting = (h = new Date().getHours()) => (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
-
-// The first screen everyone sees: the round to play or continue, what's
-// coming up, then leagues, tournaments and past rounds.
-// fetchers: overrides for previews ({ fetchStatus, fetchLeague }).
-export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpenLeague, onCreateLeague, onOpenEvent, onOpenClub, onOpenCrew, onNewCrew, onPast, fetchers, leagues: givenLeagues, clubs: givenClubs, crews }) {
-  const [rounds, setRounds] = useState(null);
-  const myLeagues = useMyLeagues();
+// The Golf tab's first screen. Everyday: Start a round, what's up next, and
+// My golf (Tournaments, Leagues, Casual rounds, each its own screen).
+// Game day (a round to tee off or resume today, lib/myGolf.js gameDay): the
+// pine card with Tee off / Resume round in place of the banner and Up next.
+// fetchers / leagues / clubs / rounds: given for previews and tests.
+export default function Home({ profile, userId, onNew, onOpen, onOpenLeague, onOpenEvent, onOpenClub, onMyGolf, fetchers, leagues: givenLeagues, clubs: givenClubs, rounds: givenRounds }) {
+  const [rounds, setRounds] = useState(givenRounds ?? null);
+  const myLeagues = useMyLeagues(!givenLeagues);
   const leagues = givenLeagues ?? myLeagues;
   const { status, loading, leagues: leagueData, reload } = useHomeStatus(userId, fetchers);
+  const today = todayString();
 
-  // Clubs I'm on the staff of, and clubs asking me to join (clubs.js).
+  // Course accounts I'm on the staff of, and ones asking me to join (clubs.js).
   const [staffOf, setStaffOf] = useState(givenClubs ?? { clubs: [], invites: [] });
   useEffect(() => {
     if (!givenClubs) myClubs(userId).then(setStaffOf, () => {});
   }, [userId, givenClubs]);
 
   useEffect(() => {
+    if (givenRounds) return;
     listRounds()
       .then(setRounds)
       .catch(() => setRounds([]));
@@ -39,7 +43,7 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
     pullMyRounds(userId)
       .then((changed) => changed && listRounds().then(setRounds))
       .catch(() => {}); // no signal: the phone's copy is fine
-  }, [userId]);
+  }, [userId, givenRounds]);
 
   const cards = useMemo(() => {
     const casual = activeCasualRounds(rounds).map((r) => {
@@ -52,33 +56,34 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
     return orderCards([...status.today.map((t) => leagueCard(t, leagueData[t.leagueId])), ...casual.filter(Boolean)]);
   }, [rounds, status.today, leagueData, userId]);
   const checking = loading && rounds === null;
-  // Only rounds being played are listed; finished ones are on the Completed page.
-  const casual = useMemo(() => splitCasual(rounds ?? []), [rounds]);
+  const { top, others, done } = gameDay(cards);
+  const lists = competitionLists(leagues, today);
+  const playingCasual = rounds ? splitCasual(rounds).current.length : null;
+  const next = top ? null : upNext({ upcoming: status.upcoming, leagues, today });
 
   const openCard = (c) => (c.roundId ? onOpen(c.roundId, c.finished) : onOpenEvent(c.leagueId, c.eventId, c.finished ? 'results' : 'score'));
-  const first = profile.name.trim().split(/\s+/)[0] || 'golfer';
-  const [top, ...others] = cards;
+  // Rounds asking "Are you playing?" (Up next answers its own).
+  const asking = status.rounds.filter((r) => r.event.id !== next?.eventId);
   return (
-    <div className="screen home">
-      <header className="hm-head">
-        <Logo />
-        <button className="hm-me" onClick={onProfile} aria-label="Your profile">
-          {profile.name.trim().charAt(0).toUpperCase()}
-        </button>
-      </header>
-      <PageTitle sub={`${greeting()}, ${first}.`}>Your golf</PageTitle>
+    <div className="screen home gh">
+      <GolfTop profile={profile} onJoined={onOpenLeague} />
+      <h1 className="gh-hello">
+        {greeting()}, {firstName(profile.name)}
+      </h1>
 
       {checking ? (
-        <div className="panel hm-hero hm-wait" aria-busy="true" aria-label="Checking for rounds" />
+        <div className="gh-wait" aria-busy="true" aria-label="Checking for rounds" />
+      ) : top ? (
+        <GameDayCard card={top} item={status.today.find((t) => t.event.id === top.eventId)} onOpen={openCard} />
       ) : (
-        <HomeHero card={top} item={status.today.find((t) => t.event.id === top?.eventId)} onOpen={openCard} onNew={onNew} />
+        <button className="gh-start" onClick={onNew}>
+          <span>
+            Start a round <Icon name="arrow" size={26} />
+          </span>
+          <BannerArt />
+        </button>
       )}
-      <OtherRounds cards={others} onOpen={openCard} />
-      {(top || checking) && (
-        <ActionButton tone="outline" className="hm-new" onClick={onNew}>
-          <Icon name="plus" /> New round
-        </ActionButton>
-      )}
+      <OtherRounds cards={[...others, ...done]} onOpen={openCard} />
 
       <ClubInvites
         invites={staffOf.invites}
@@ -88,12 +93,34 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
         }}
       />
       <InviteCards invites={status.invites} reload={reload} onOpenLeague={onOpenLeague} />
-      <ComingUp upcoming={status.upcoming} asking={status.rounds} reload={reload} onOpen={(id, eventId) => onOpenEvent(id, eventId, 'results')} />
 
-      {onOpenCrew && <CrewsSection meId={userId} onOpen={onOpenCrew} onNew={onNewCrew} crews={crews} />}
+      {next && (
+        <UpNext
+          next={next}
+          asking={status.rounds.some((r) => r.event.id === next.eventId)}
+          reload={reload}
+          onOpen={() => (next.eventId ? onOpenEvent(next.leagueId, next.eventId, 'results') : onOpenLeague(next.leagueId))}
+        />
+      )}
+      {asking.length > 0 && (
+        <ComingUp title="Are you playing?" upcoming={asking} asking={asking} reload={reload} onOpen={(id, eventId) => onOpenEvent(id, eventId, 'results')} />
+      )}
 
-      <section aria-label="Your competitions">
-        <SectionHead>Your competitions</SectionHead>
+      <section className="gh-mine" aria-label="My golf">
+        <SectionHead
+          action={
+            top && (
+              <button className="gh-new" onClick={onNew}>
+                <Icon name="plus" size={22} /> New round
+              </button>
+            )
+          }
+        >
+          My golf
+        </SectionHead>
+        <MyGolfRow art={<TrophyArt />} title="Tournaments" count={lists?.tournaments.active.length} onClick={() => onMyGolf('tournaments')} />
+        <MyGolfRow art={<LeagueArt />} title="Leagues" count={lists?.leagues.active.length} onClick={() => onMyGolf('leagues')} />
+        <MyGolfRow art={<ScorecardArt />} title="Casual rounds" count={playingCasual} word="playing" hideZero onClick={() => onMyGolf('casual')} />
         {staffOf.clubs.map((c) => (
           <button key={c.id} className="hm-club" onClick={() => onOpenClub(c.id)}>
             <ClubLogo club={c} size={40} />
@@ -104,20 +131,84 @@ export default function Home({ profile, userId, onProfile, onNew, onOpen, onOpen
             <Icon name="next" />
           </button>
         ))}
-        <LeagueDropdowns leagues={leagues} onOpen={onOpenLeague} onCreate={onCreateLeague} onPast={onPast} />
-        <Dropdown id="casual" title="Casual rounds" count={rounds === null ? null : casual.current.length}>
-          {rounds === null && <p className="hg-empty">Loading…</p>}
-          {rounds?.length === 0 && <p className="hg-empty">No rounds yet. Start one and it will be kept here.</p>}
-          {rounds?.length > 0 && casual.current.length === 0 && <p className="hg-empty">No rounds being played right now.</p>}
-          {casual.current.map((r) => (
-            <CasualRoundRow key={r.id} round={r} userId={userId} onOpen={onOpen} onRemoved={() => listRounds().then(setRounds)} />
-          ))}
-          <CompletedLink label="Completed rounds" count={casual.completed.length} onClick={() => onPast('rounds')} />
-        </Dropdown>
-        <RunningTabs me={userId} myName={profile.name} />
       </section>
-
-      <JoinCode profile={profile} onOpen={onOpenLeague} />
+      <RunningTabs me={userId} myName={profile.name} />
     </div>
+  );
+}
+
+// One My golf row: drawing, title, "2 active", chevron.
+function MyGolfRow({ art, title, count, word = 'active', hideZero = false, onClick }) {
+  const show = count != null && !(hideZero && count === 0);
+  return (
+    <button className="gh-row" onClick={onClick}>
+      <span className="gh-art">{art}</span>
+      <strong>{title}</strong>
+      {show && (
+        <em>
+          {count} {word}
+        </em>
+      )}
+      <Icon name="next" />
+    </button>
+  );
+}
+
+// The nearest round coming up: date tile, name, course. When the organizer
+// asks who's playing, I'm in / Can't make it under it.
+function UpNext({ next, asking, reload, onOpen }) {
+  const { busy, error, answer } = useAnswer(reload);
+  const d = dateParts(next.date);
+  return (
+    <section className="gh-next" aria-label="Up next">
+      <SectionHead>Up next</SectionHead>
+      <button className="up-row" onClick={onOpen}>
+        <span className="up-date gh-date" role="img" aria-label={new Date(`${next.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}>
+          <span>{d.month}</span>
+          <b>{d.day}</b>
+        </span>
+        <span className="up-text">
+          <strong>{next.title}</strong>
+          {next.sub && <span>{next.sub}</span>}
+        </span>
+        <Icon name="next" />
+      </button>
+      {asking && (
+        <div className="hm-answers gh-answers">
+          <button className="btn btn-primary" disabled={busy === next.eventId} onClick={() => answer(next.eventId, () => respondRound(next.eventId, true))}>
+            I’m in
+          </button>
+          <button className="btn outline" disabled={busy === next.eventId} onClick={() => answer(next.eventId, () => respondRound(next.eventId, false))}>
+            Can’t make it
+          </button>
+        </div>
+      )}
+      {error && <p className="search-error">{error}</p>}
+    </section>
+  );
+}
+
+// Game day: the round to tee off (or resume), opening its scorecard the
+// same way Home always has (casual Play, or the round's Enter scores).
+export function GameDayCard({ card, item, onOpen }) {
+  const tee = item && !card.started ? myTeeTime(item.event, item.memberId)?.label : null;
+  return (
+    <section className="gh-day" aria-label={card.started ? 'Round in progress' : 'Today'}>
+      <div className="gh-day-top">
+        <span className="gh-day-tag">{card.started ? 'In progress' : 'Today'}</span>
+        {tee && <span className="gh-day-tee">{tee}</span>}
+      </div>
+      <h2>{card.title}</h2>
+      {card.sub && <p>{card.sub}</p>}
+      {card.started && card.stats.length > 0 && (
+        <div className="hm-stats">
+          <StatRow items={card.stats} />
+        </div>
+      )}
+      <button className="gh-day-go" onClick={() => onOpen(card)}>
+        <span>{card.started ? 'Resume round' : 'Tee off'}</span>
+        <Icon name="arrow" size={26} />
+      </button>
+    </section>
   );
 }

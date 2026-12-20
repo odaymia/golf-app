@@ -1,5 +1,6 @@
-// Home → Your competitions shows what's on now or coming up; finished ones
-// move to the Completed page (components/PastCompetitions.jsx). Pure, tested.
+// Golf → My golf (Tournaments, Leagues, Casual rounds) lists what's on now or
+// coming up; finished ones go on each screen's second tab (lib/myGolf.js,
+// components/golf/MyGolf.jsx). Pure, tested.
 import { activeCasualRounds } from './homeRound.js';
 
 export const QUIET_DAYS = 30;

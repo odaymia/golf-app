@@ -38,13 +38,14 @@ import { ActionButton, AppHeader, Icon, LivePill, MoreMenu, PageTitle, SectionHe
 // (to show that season's fee tracker). onSeasons opens the Seasons screen.
 // Annual tournaments (league/annual.js): onRunAgain opens Run it again,
 // onPlayerRecord(memberId) a player's lifetime record.
-export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat, onBack, onSeasons = null, onRunAgain = null, onPlayerRecord = null, past = null, realAdmin = false }) {
+// initialTab: open on that tab (Golf → Leagues → Standings / Schedule / Players).
+export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat, onBack, onSeasons = null, onRunAgain = null, onPlayerRecord = null, past = null, realAdmin = false, initialTab = null }) {
   const computed = useLeagueComputed(data);
   const isAdmin = !past && me?.role === 'commissioner';
   const { league, members, events } = data;
   // Tournaments and Ryder Cups: the organizer's tab for each round.
   const hasSetup = isAdmin && (computed.settings.kind === 'tournament' || computed.settings.unit === 'ryder');
-  const [tab, setTab] = useState(() => (hasSetup && opensOnSetup(computed.settings, data) ? 'setup' : 'standings'));
+  const [tab, setTab] = useState(() => initialTab ?? (hasSetup && opensOnSetup(computed.settings, data) ? 'setup' : 'standings'));
 
   // Tap Play to go straight to your foursome's scorecard.
   const today = new Date().toLocaleDateString('en-CA');

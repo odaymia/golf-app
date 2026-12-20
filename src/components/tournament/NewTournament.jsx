@@ -60,7 +60,7 @@ export default function NewTournament({ club = null, onCreate, onDiscard, onCanc
       try {
         await onDiscard(d.setupId);
       } catch {
-        alert('There’s no connection to clean up what was sent. If this tournament shows up under Your competitions, open it to finish it or delete it.');
+        alert('There’s no connection to clean up what was sent. If this tournament shows up under Golf → Tournaments, open it to finish it or delete it.');
       }
     }
     onCancel();

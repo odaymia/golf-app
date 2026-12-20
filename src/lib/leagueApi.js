@@ -119,11 +119,27 @@ export async function listMyLeagues() {
     const roleOf = Object.fromEntries(mine.map((m) => [m.league_id, m.role === 'viewer' ? 'watching' : m.plays === false ? 'organizing' : 'playing']));
     // Each one's rounds (status + day), so Home can move finished ones to
     // Completed (lib/competitions.js). Unknown (null) keeps it current.
+    // Each round's name and course too, for the Golf tab's lists (lib/myGolf.js).
+    const ids = rows.map((r) => r.id);
+    const evQuery = (cols) => call(supabase.from('league_events').select(cols).in('league_id', ids));
     const events = rows.length
-      ? await call(supabase.from('league_events').select('league_id, status, event_date').in('league_id', rows.map((r) => r.id))).catch(() => null)
+      ? await evQuery('id, league_id, name, status, event_date, course_name:course->>name')
+          .catch(() => evQuery('league_id, status, event_date'))
+          .catch(() => null)
       : [];
-    const roundsOf = (id) => events && events.filter((e) => e.league_id === id).map((e) => ({ status: e.status, date: e.event_date }));
-    const leagues = rows.map((r) => ({ ...toLeague(r), myRole: roleOf[r.id] ?? 'playing', rounds: roundsOf(r.id) }));
+    const roundsOf = (id) =>
+      events &&
+      events.filter((e) => e.league_id === id).map((e) => ({ id: e.id ?? null, name: e.name ?? null, status: e.status, date: e.event_date, course: e.course_name ?? null }));
+    // Seasons (league_seasons.sql): the current one's name and finished ones; [] before that SQL.
+    const seasons = rows.length
+      ? await call(supabase.from('league_seasons').select('id, league_id, name, number, ended_at').in('league_id', ids)).catch(() => [])
+      : [];
+    const seasonsOf = (id) =>
+      seasons
+        .filter((x) => x.league_id === id)
+        .map((x) => ({ id: x.id, name: x.name, number: x.number, endedAt: x.ended_at }))
+        .sort((a, b) => b.number - a.number);
+    const leagues = rows.map((r) => ({ ...toLeague(r), myRole: roleOf[r.id] ?? 'playing', rounds: roundsOf(r.id), seasons: seasonsOf(r.id) }));
     write(`${CACHE}list`, leagues);
     return leagues;
   } catch (e) {

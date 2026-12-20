@@ -144,7 +144,8 @@ export function Tour({ onClose, steps = TOUR_STEPS }) {
 // --- The drawings: tiny versions of real screens, no real data -------------
 
 const TAB_ICONS = {
-  Golf: 'M9 21V3l8 4-8 4M5.5 21h9',
+  Golf: 'M6.5 21V3.5l11 4.5-11 4.5M3.5 21h7',
+  Clubs: 'M9 11a3.6 3.6 0 1 0 0-7.2A3.6 3.6 0 0 0 9 11zM2.5 20.5c.5-3.9 3.1-6 6.5-6s6 2.1 6.5 6M15.6 4.1a3.6 3.6 0 0 1 0 6.8M17.6 14.7c2.2.6 3.6 2.6 3.9 5.8',
   Feed: 'M4 5h16v14H4zM4 16l4.5-5 4 4.5 3-3L20 17',
   Profile: 'M12 11.5a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4zM4 21c.6-4.2 3.6-6.4 8-6.4s7.4 2.2 8 6.4',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4',
@@ -165,7 +166,7 @@ function Art({ kind }) {
       <div className="ta ta-tabs">
         <Logo className="ta-logo" />
         <div className="ta-tabbar">
-          {['Golf', 'Feed', 'Profile'].map((t) => (
+          {['Golf', 'Clubs', 'Feed', 'Profile'].map((t) => (
             <span key={t}>
               <Glyph name={t} size={28} />
               {t}

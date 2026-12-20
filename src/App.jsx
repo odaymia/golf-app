@@ -11,7 +11,7 @@ import NewTournament from './components/tournament/NewTournament.jsx';
 import ClubPage, { NewClub } from './components/ClubPage.jsx';
 import { claimMyInvites, createLeague, createTournament, discardTournament, joinLeague } from './lib/leagueApi.js';
 import SignUpScreen from './components/SignUpScreen.jsx';
-import PastCompetitions from './components/PastCompetitions.jsx';
+import { CasualRounds, Leagues, Tournaments } from './components/golf/MyGolf.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import Settings from './components/settings/Settings.jsx';
 import { useUnreadNotifications } from './components/useUnreadNotifications.js';
@@ -90,8 +90,8 @@ function Screens() {
     window.addEventListener('scribble:open-signup', open);
     return () => window.removeEventListener('scribble:open-signup', open);
   }, []);
-  const [pastTab, setPastTab] = useState('rounds'); // Completed page: which tab
-  const [fromPast, setFromPast] = useState(false); // opened from Completed: Back returns there
+  // Golf → My golf screen a round or league was opened from: Back returns there.
+  const [backTo, setBackTo] = useState(null); // 'tournaments' | 'leagues' | 'casual' | null
 
   // Signed in? The session is kept on the phone, so this works offline.
   useEffect(() => {
@@ -316,33 +316,34 @@ function Screens() {
   function goHome() {
     setRound(null);
     setClubId(null);
-    setFromPast(false);
+    setBackTo(null);
     setScreen('home');
   }
-  // Leaving a round or league: back to Completed when it was opened there.
+  // Leaving a round or league: back to the My golf screen it was opened from.
   function leave() {
-    if (!fromPast) return goHome();
+    if (!backTo) return goHome();
     setRound(null);
-    setFromPast(false);
-    setScreen('past');
+    setScreen(backTo);
+  }
+  // Golf → My golf: Tournaments, Leagues or Casual rounds.
+  function openMyGolf(kind) {
+    setBackTo(kind);
+    setScreen(kind);
   }
 
   // Bottom tabs, plus 'new' (New post, from the Feed and your profile). A new object each tap resets that tab to its first screen.
   function onTab(tab) {
     if (tab === 'golf') return goHome();
     setClubId(null);
-    const name = tab === 'me' ? 'user' : tab === 'new' ? 'new' : 'feed';
+    setBackTo(null);
+    const name = { me: 'user', new: 'new', clubs: 'crews' }[tab] ?? 'feed';
     setSocialStart({ name, params: tab === 'me' ? { userId } : {} });
     setScreen('social');
   }
-  // Clubs open from Golf, so their screens keep the Golf tab lit.
+  // Clubs (friends' groups) live in Social's stack under the Clubs tab.
+  const CLUB_SCREENS = ['crews', 'crew', 'crewInfo', 'newCrew'];
   const activeTab =
-    screen === 'social' && !['crew', 'newCrew'].includes(socialStart.name) ? (socialStart.name === 'user' ? 'me' : 'feed') : 'golf';
-  function openSocial(name, params = {}) {
-    setClubId(null);
-    setSocialStart({ name, params });
-    setScreen('social');
-  }
+    screen !== 'social' ? 'golf' : CLUB_SCREENS.includes(socialStart.name) ? 'clubs' : socialStart.name === 'user' ? 'me' : 'feed';
   function openLeague(id) {
     setLeagueStart(null);
     setLeagueId(id);
@@ -418,7 +419,7 @@ function Screens() {
       setLeagueId(id);
       setScreen('league');
     };
-    const cancel = () => (newFor ? setScreen('club') : goHome());
+    const cancel = () => (newFor ? setScreen('club') : backTo ? setScreen(backTo) : goHome());
     return newKind === 'tournament' ? (
       <NewTournament club={newFor} onCancel={cancel} onCreate={(t) => create(createTournament, t)} onDiscard={discardTournament} />
     ) : (
@@ -463,24 +464,47 @@ function Screens() {
         }}
       />
     );
-  if (screen === 'past')
+  // Golf → My golf screens.
+  const openEvent = (id, eventId, tab) => {
+    setLeagueStart({ eventId, tab });
+    setLeagueId(id);
+    setScreen('league');
+  };
+  const createKind = (kind) => {
+    setNewFor(null);
+    setNewKind(kind);
+    setScreen('newLeague');
+  };
+  if (screen === 'tournaments')
     return withNav(
-      <PastCompetitions
+      <Tournaments profile={profile} userId={userId} onBack={goHome} onOpenLeague={openLeague} onOpenEvent={openEvent} onCreate={() => createKind('tournament')} />,
+    );
+  if (screen === 'leagues')
+    return withNav(
+      <Leagues
+        profile={profile}
         userId={userId}
-        start={pastTab}
-        onTab={setPastTab}
         onBack={goHome}
-        onOpenRound={(id) => {
-          setFromPast(true);
-          openRound(id);
+        onOpenLeague={openLeague}
+        onOpenEvent={openEvent}
+        onOpenPart={(id, homeTab) => {
+          setLeagueStart({ homeTab });
+          setLeagueId(id);
+          setScreen('league');
         }}
-        onOpenLeague={(id) => {
-          setFromPast(true);
-          openLeague(id);
+        onOpenSeasons={(id) => {
+          setLeagueStart({ view: 'seasons' });
+          setLeagueId(id);
+          setScreen('league');
         }}
+        onCreate={() => createKind('league')}
       />,
     );
-  if (screen === 'setup') return <Setup profile={profile} meId={userId} onStart={startRound} onCancel={goHome} />;
+  if (screen === 'casual')
+    return withNav(
+      <CasualRounds profile={profile} userId={userId} onBack={goHome} onOpen={openRound} onNew={() => setScreen('setup')} onOpenLeague={openLeague} />,
+    );
+  if (screen === 'setup') return <Setup profile={profile} meId={userId} onStart={startRound} onCancel={() => (backTo ? setScreen(backTo) : goHome())} />;
   // One round, three views (Scores, Money, Card). 'settle' = on Money, so a
   // reopened app comes back to it.
   if ((screen === 'play' || screen === 'settle') && round)
@@ -512,31 +536,12 @@ function Screens() {
       <Home
         profile={profile}
         userId={user?.id}
-        onOpenEvent={(id, eventId, tab) => {
-          setLeagueStart({ eventId, tab });
-          setLeagueId(id);
-          setScreen('league');
-        }}
-        onProfile={() => onTab('me')}
+        onOpenEvent={openEvent}
         onNew={() => setScreen('setup')}
         onOpen={openRound}
-        onOpenLeague={(id) => {
-          setLeagueStart(null);
-          setLeagueId(id);
-          setScreen('league');
-        }}
+        onOpenLeague={openLeague}
         onOpenClub={openClub}
-        onPast={(tab) => {
-          setPastTab(tab);
-          setScreen('past');
-        }}
-        onOpenCrew={(crewId) => openSocial('crew', { crewId })}
-        onNewCrew={() => openSocial('newCrew')}
-        onCreateLeague={(kind) => {
-          setNewFor(null);
-          setNewKind(kind);
-          setScreen('newLeague');
-        }}
+        onMyGolf={openMyGolf}
       />
     </>
   );
