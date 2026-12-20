@@ -114,6 +114,8 @@ export function notificationText(n) {
       return `added you to ${n.body || 'a league'}. Accept it on your Golf home screen.`;
     case 'round_added':
       return `put you in ${n.body || 'a round'}. Say if you're in on your Golf home screen.`;
+    case 'subs_open':
+      return `opened subscriptions${n.body ? `, ${n.body}` : ''}. You asked to hear first.`;
     default:
       return '';
   }

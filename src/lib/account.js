@@ -82,6 +82,9 @@ export function onAuthChange(callback) {
 // Delete the account: photos/videos first, then the sign-in and everything
 // tied to it (see delete_my_account in supabase/account_safety.sql).
 export async function deleteAccount(userId) {
+  // Paid instructor subscriptions are canceled in Stripe first (refuses to go on otherwise).
+  const { cancelPaidBeforeDelete } = await import('./instructor/payments.js');
+  await cancelPaidBeforeDelete(userId);
   const { deleteMyMedia } = await import('./social.js');
   await deleteMyMedia(userId);
   await call(supabase.rpc('delete_my_account'));

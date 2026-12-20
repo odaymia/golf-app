@@ -6,10 +6,12 @@
 // Deploy: Supabase dashboard -> Edge Functions -> Deploy a new function ->
 // name it "instructor-webhook", paste this file, and turn OFF "Verify JWT"
 // (Stripe can't sign in; the signature check below is the lock).
-// Secrets: STRIPE_SECRET_KEY, INSTRUCTOR_WEBHOOK_SECRET (whsec_... of THIS
+// Secrets: STRIPE_CONNECT_KEY (instructor payments' own key, not
+// STRIPE_SECRET_KEY), INSTRUCTOR_WEBHOOK_SECRET (whsec_... of THIS
 // endpoint, not the organizer one).
 // Stripe dashboard -> Developers -> Webhooks -> Add endpoint, choose
-// "Events on Connected accounts":
+// "Connected accounts" events, Snapshot payloads, API version
+// 2026-11-18.endive:
 //   https://qdnrmeipmggpxynggsnl.supabase.co/functions/v1/instructor-webhook
 // Events: checkout.session.completed, customer.subscription.created,
 // customer.subscription.updated, customer.subscription.deleted,
@@ -74,7 +76,7 @@ export function subscriptionRow(sub: any, livemode: boolean, deleted = false) {
 export const payoutsReady = (a: any) => !!(a?.charges_enabled && a?.payouts_enabled);
 
 async function stripe(path: string, account?: string) {
-  const headers: Record<string, string> = { Authorization: `Bearer ${env('STRIPE_SECRET_KEY')}` };
+  const headers: Record<string, string> = { Authorization: `Bearer ${env('STRIPE_CONNECT_KEY')}` };
   if (account) headers['Stripe-Account'] = account;
   const res = await fetch(`https://api.stripe.com/v1/${path}`, { headers });
   const data = await res.json();
@@ -100,6 +102,9 @@ async function save(sub: any, account: string, livemode: boolean, deleted = fals
   if (!row) return;
   const [inst] = await db(`instructor_profiles?user_id=eq.${encodeURIComponent(row.instructor_id)}&select=stripe_account_id`);
   if (!inst || inst.stripe_account_id !== account) return;
+  // The golfer deleted their account (their subscription was canceled first).
+  const [golfer] = await db(`public_profiles?id=eq.${encodeURIComponent(row.subscriber_id)}&select=id`);
+  if (!golfer) return;
   const [cur] = await db(
     `instructor_subscriptions?instructor_id=eq.${row.instructor_id}&subscriber_id=eq.${row.subscriber_id}&select=stripe_subscription_id,status`,
   );
@@ -113,6 +118,7 @@ async function save(sub: any, account: string, livemode: boolean, deleted = fals
 }
 
 async function handler(req: Request) {
+  if (!env('STRIPE_CONNECT_KEY')) return new Response('STRIPE_CONNECT_KEY secret is missing', { status: 500 });
   if (req.method !== 'POST') return new Response('POST only', { status: 405 });
   const body = await req.text();
   if (!(await verifyStripeSignature(body, req.headers.get('Stripe-Signature'), env('INSTRUCTOR_WEBHOOK_SECRET')))) {

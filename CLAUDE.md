@@ -1672,10 +1672,21 @@ docs/instructors.md.
   subscription = Stripe's portal on that account. `instructor-webhook`
   (Connect events, own secret `INSTRUCTOR_WEBHOOK_SECRET`, Verify JWT off)
   is the only writer of paid rows and `payouts_ready`; the organizer
-  `stripe-webhook` is separate. Paid Subscribe shows only with
-  `paymentsLive()` (PAYMENTS_LIVE or `?billing=test` on this phone) and the
-  instructor's payouts ready; else "Notify me". A tier people pay for can't
-  be deleted (turn it off).
+  `stripe-webhook` is separate. The three functions use their own secret
+  `STRIPE_CONNECT_KEY` (never STRIPE_SECRET_KEY, a restricted live key that
+  can't do Connect; test sk_test_ now, full-access live key at launch).
+  Paid Subscribe shows only with `paymentsLive()` (PAYMENTS_LIVE, compiled,
+  false; or the database switch `app_config` 'instructor_payments' .on read
+  at start, `syncPaymentsSwitch`; or `?billing=test` on this phone) and the
+  instructor's payouts ready; else "Notify me". Phone apps open Stripe in
+  the browser and come back via https://scribblegolfclub.com/app/ (like
+  organizer plans: `paysInBrowser`, `takeAway` re-checks on return). When
+  paid tiers open (switch on + payouts ready + a tier on) the waiting list
+  gets one `subs_open` notification (`notify_subscriptions_open`,
+  `subscription_interest.notified_at`). Deleting an account first cancels
+  paid subscriptions in Stripe (`cancelPaidBeforeDelete` → 'cancel_all');
+  the database refuses to delete a running paid row. A tier people pay for
+  can't be deleted (turn it off).
 - Subscriber-only posts (`posts.audience = 'subscribers'`, only instructors
   may post them) keep media in the private `premium` bucket
   (`<instructorId>/<postId>/…`); `post_media` rows and signed links are only

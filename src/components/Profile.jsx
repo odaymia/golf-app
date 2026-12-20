@@ -300,7 +300,7 @@ export function DeleteAccount({ userId }) {
   async function run() {
     const typed = prompt(
       'This permanently deletes your account, profile, posts, photos, videos, likes, comments and follows. ' +
-        'League and tournament results stay, under your name. Type DELETE to confirm.',
+        'League and tournament results stay, under your name. Paid instructor subscriptions are canceled. Type DELETE to confirm.',
     );
     if (typed?.trim().toUpperCase() !== 'DELETE') return;
     setBusy(true);

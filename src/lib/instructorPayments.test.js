@@ -3,6 +3,8 @@ import { createHmac } from 'node:crypto';
 import { payoutState, priceNeedsSync, safeReturn as connectReturn } from '../../supabase/functions/instructor-connect/index.ts';
 import {
   PLATFORM_FEE_BPS as SERVER_FEE_BPS,
+  alreadyGone,
+  cancelTargets,
   checkoutBody,
   checkoutProblem,
   feePercent,
@@ -15,7 +17,11 @@ import { PLATFORM_FEE_BPS } from './instructor/fees.js';
 import { readBillingTestParam } from './plans.js';
 
 vi.mock('./supabase.js', () => ({ supabase: {} }));
-const { paymentsLive, readInstructorLink, saveSubscribeResult, takeSubscribeResult } = await import('./instructor/payments.js');
+const native = { on: false };
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.on } }));
+const { appUrl, paymentsLive, readInstructorLink, rememberServerPayments, saveSubscribeResult, takeAway, takeSubscribeResult } = await import(
+  './instructor/payments.js'
+);
 
 const SECRET = 'whsec_instructor_secret';
 const sign = (body, t, secret = SECRET) => `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
@@ -162,5 +168,52 @@ describe('coming back from Stripe', () => {
     expect(paymentsLive()).toBe(true);
     readBillingTestParam('?billing=off');
     expect(paymentsLive()).toBe(false);
+  });
+});
+
+describe('the database switch and the phone apps', () => {
+  let store;
+  beforeEach(() => {
+    store = {};
+    vi.stubGlobal('localStorage', { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = String(v)), removeItem: (k) => delete store[k] });
+    native.on = false;
+  });
+  it('app_config instructor_payments on turns paid Subscribe on, off turns it off', () => {
+    expect(paymentsLive()).toBe(false);
+    rememberServerPayments(true);
+    expect(paymentsLive()).toBe(true);
+    rememberServerPayments(false);
+    expect(paymentsLive()).toBe(false);
+  });
+  it('phone apps come back through the website (Universal Links)', () => {
+    expect(appUrl({ instructor: 'abc' }, true)).toBe('https://scribblegolfclub.com/app/?instructor=abc');
+    expect(appUrl({ studio: 'payouts' }, true)).toBe('https://scribblegolfclub.com/app/?studio=payouts');
+  });
+  it('remembers a trip to Stripe for an hour, once, for that page only', () => {
+    const now = 1_800_000_000_000;
+    store['scribble:instructor-away'] = JSON.stringify({ what: 'i1', at: now });
+    expect(takeAway('studio', now)).toBe(false);
+    expect(takeAway('i1', now + 60_000)).toBe(true);
+    expect(takeAway('i1', now + 60_000)).toBe(false);
+    store['scribble:instructor-away'] = JSON.stringify({ what: 'i1', at: now });
+    expect(takeAway('i1', now + 2 * 60 * 60 * 1000)).toBe(false);
+  });
+});
+
+describe('deleting an account', () => {
+  it('cancels only paid subscriptions still running', () => {
+    const rows = [
+      { id: 1, source: 'stripe', status: 'active', stripe_subscription_id: 'sub_1' },
+      { id: 2, source: 'stripe', status: 'past_due', stripe_subscription_id: 'sub_2' },
+      { id: 3, source: 'stripe', status: 'canceled', stripe_subscription_id: 'sub_3' },
+      { id: 4, source: 'comp', status: 'active', stripe_subscription_id: null },
+      { id: 5, source: 'stripe', status: 'active', stripe_subscription_id: null },
+    ];
+    expect(cancelTargets(rows).map((r) => r.id)).toEqual([1, 2]);
+  });
+  it('treats a subscription Stripe already ended as done', () => {
+    expect(alreadyGone('No such subscription: sub_1')).toBe(true);
+    expect(alreadyGone('This subscription has already been canceled.')).toBe(true);
+    expect(alreadyGone('Your card was declined.')).toBe(false);
   });
 });

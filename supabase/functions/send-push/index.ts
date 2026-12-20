@@ -75,6 +75,8 @@ export function pushText(n: Note, actor: string) {
       return `${who} added you to ${body || 'a league'}. Accept it on your Golf home screen.`;
     case 'round_added':
       return `${who} put you in ${body || 'a round'}. Say if you're in on your Golf home screen.`;
+    case 'subs_open':
+      return `${who} opened subscriptions${body ? `, ${body}` : ''}. You asked to hear first.`;
     default:
       return '';
   }

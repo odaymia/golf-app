@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteOpenReview, listMyReviews, myAccess, registerInterest, requestReview, withdrawInterest } from '../../lib/instructors.js';
 import { formatPrice } from '../../lib/instructor/fees.js';
-import { openSubscriptionPortal, paymentsLive, startCheckout, takeSubscribeResult } from '../../lib/instructor/payments.js';
+import { openSubscriptionPortal, paymentsLive, paysInBrowser, startCheckout, takeAway, takeSubscribeResult } from '../../lib/instructor/payments.js';
 import { timeAgo } from '../../lib/socialFormat.js';
 
 // The instructor part of a profile: who they are, their tiers, and (for
@@ -29,28 +29,49 @@ export default function InstructorCard({ data, userId, meId, mine, nav }) {
     load();
   }, [load]);
 
-  // Back from Stripe Checkout: Stripe tells our server a moment later, so
-  // check again for up to half a minute.
+  // Back from Stripe: Stripe tells our server a moment later, so check
+  // again for up to half a minute. 'done' = back from Checkout on this page;
+  // 'away' = the phone app sent them to pay in the browser and they're back.
+  const watching = useRef(null);
+  const watch = useCallback(
+    (mode) => {
+      clearInterval(watching.current);
+      setNote(mode === 'done' ? 'Payment received. Turning on your subscription…' : 'Checking for your subscription…');
+      let tries = 0;
+      watching.current = setInterval(async () => {
+        tries += 1;
+        const a = await load();
+        if (a?.subscription?.source === 'stripe') {
+          setNote(a.subscription.cancelAtPeriodEnd ? 'Your subscription is set to end.' : 'You’re subscribed.');
+          clearInterval(watching.current);
+        } else if (tries >= 15) {
+          setNote(
+            mode === 'done'
+              ? 'Your payment went through. Your subscription will show here shortly.'
+              : 'No subscription has come through yet. If you just paid, reopen this page in a minute.',
+          );
+          clearInterval(watching.current);
+        }
+      }, 2000);
+    },
+    [load],
+  );
+  useEffect(() => () => clearInterval(watching.current), []);
   useEffect(() => {
-    if (mine) return undefined;
+    if (mine) return;
     const result = takeSubscribeResult(userId);
     if (result === 'cancel') setNote('No payment was taken.');
-    if (result !== 'done') return undefined;
-    setNote('Payment received. Turning on your subscription…');
-    let tries = 0;
-    const timer = setInterval(async () => {
-      tries += 1;
-      const a = await load();
-      if (a?.subscription?.source === 'stripe') {
-        setNote('You’re subscribed.');
-        clearInterval(timer);
-      } else if (tries >= 15) {
-        setNote('Your payment went through. Your subscription will show here shortly.');
-        clearInterval(timer);
-      }
-    }, 2000);
-    return () => clearInterval(timer);
-  }, [userId, mine, load]);
+    if (result === 'done') watch('done');
+  }, [userId, mine, watch]);
+  // Phone app: paying (or managing) happens in the browser; look again on return.
+  useEffect(() => {
+    if (mine || !paysInBrowser()) return undefined;
+    const onShow = () => {
+      if (document.visibilityState === 'visible' && takeAway(userId)) watch('away');
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [userId, mine, watch]);
 
   async function manage() {
     setNote('');
@@ -152,6 +173,7 @@ function SubscribeSheet({ instructorId, meId, tiers, access, canPay, onClose, on
     try {
       if (canPay) {
         await startCheckout(tiers.find((t) => t.id === tierId)); // leaves for Stripe
+        if (paysInBrowser()) onClose(); // phone app: the browser opened on top
         return;
       }
       await registerInterest(instructorId, tierId);

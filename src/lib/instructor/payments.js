@@ -13,14 +13,49 @@
 //   - Only the instructor-webhook function writes paid subscriptions
 //     (source 'stripe'). The app never writes them and never sees cards.
 //
-// PAYMENTS_LIVE stays false until the owner says go: until then Subscribe
-// records "notify me" interest, except on a phone in billing test mode
-// (/app/?billing=test, the same switch as organizer plans; ?billing=off ends it).
+// Turning it on: the database switch app_config 'instructor_payments' .on
+// (supabase/instructor_payments.sql), read at every app start
+// (syncPaymentsSwitch), so the website and the phone apps already in the
+// stores open together. Until then Subscribe records "notify me" interest,
+// except on a phone in billing test mode (/app/?billing=test, the same
+// switch as organizer plans; ?billing=off ends it). PAYMENTS_LIVE (compiled)
+// stays false.
+//
+// Phone apps (iPhone / Android) pay on the website: Stripe opens in the
+// phone's browser and comes back to https://scribblegolfclub.com/app/
+// (Universal Links reopen the app); the app also looks again when it comes
+// back to the front (takeAway), like organizer plans in billing.js.
 import { supabase } from '../supabase.js';
 import { billingTestMode } from '../plans.js';
+import { SITE, paysInBrowser } from '../billing.js';
+
+export { paysInBrowser };
 
 export const PAYMENTS_LIVE = false;
-export const paymentsLive = () => PAYMENTS_LIVE || billingTestMode();
+
+const ON_KEY = 'scribble:instructor-payments-on';
+export function serverPaymentsOn() {
+  try {
+    return localStorage.getItem(ON_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+export function rememberServerPayments(on) {
+  try {
+    if (on) localStorage.setItem(ON_KEY, '1');
+    else localStorage.removeItem(ON_KEY);
+  } catch {
+    // storage blocked: follows PAYMENTS_LIVE / test mode only
+  }
+}
+// Read the switch (no signal or no table: left as it was).
+export async function syncPaymentsSwitch() {
+  const { data, error } = await supabase.from('app_config').select('value').eq('key', 'instructor_payments').maybeSingle();
+  if (!error) rememberServerPayments(data?.value?.on === true);
+}
+
+export const paymentsLive = () => PAYMENTS_LIVE || billingTestMode() || serverPaymentsOn();
 
 const fnError = async (error, data) => {
   if (data?.error) return data.error;
@@ -39,8 +74,10 @@ async function invoke(name, body) {
   return data;
 }
 
-const appUrl = (params) => {
-  const u = new URL(`${import.meta.env.BASE_URL}app/`, location.origin);
+// Where Stripe sends people back: the website's /app/ from the phone apps
+// (it reopens the app), else this same site.
+export const appUrl = (params, inBrowser = paysInBrowser()) => {
+  const u = inBrowser ? new URL(`${SITE}/app/`) : new URL(`${import.meta.env.BASE_URL}app/`, location.origin);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
   return u.toString();
 };
@@ -57,14 +94,20 @@ export async function payoutStatus() {
   }
 }
 
+// Leave for Stripe; the phone app remembers why, to look again on return.
+function go(url, awayFor) {
+  if (paysInBrowser()) markAway(awayFor);
+  location.assign(url);
+}
+
 export async function connectPayouts() {
   const { url } = await invoke('instructor-connect', { action: 'onboard', returnUrl: appUrl({ studio: 'payouts' }) });
-  location.assign(url);
+  go(url, 'studio');
 }
 
 export async function openPayoutDashboard() {
   const { url } = await invoke('instructor-connect', { action: 'dashboard' });
-  location.assign(url);
+  go(url, 'studio');
 }
 
 // After saving tiers. Soft: checkout makes a missing price itself anyway.
@@ -81,12 +124,35 @@ export async function startCheckout(tier) {
     tierId: tier.id,
     returnUrl: appUrl({ instructor: tier.instructorId }),
   });
-  location.assign(url);
+  go(url, tier.instructorId);
 }
 
 export async function openSubscriptionPortal(instructorId) {
   const { url } = await invoke('instructor-checkout', { action: 'portal', instructorId, returnUrl: appUrl({ instructor: instructorId }) });
-  location.assign(url);
+  go(url, instructorId);
+}
+
+// Before deleting my account: cancel paid subscriptions I have or get, so
+// nobody keeps paying for an account that's gone. Asks Stripe only when one
+// is still running (members who never paid don't need payments set up).
+// Throws in plain words when it can't, and the account isn't deleted.
+export async function cancelPaidBeforeDelete(meId) {
+  const { data, error } = await supabase
+    .from('instructor_subscriptions')
+    .select('id, status, source, stripe_subscription_id')
+    .or(`subscriber_id.eq.${meId},instructor_id.eq.${meId}`)
+    .eq('source', 'stripe')
+    .neq('status', 'canceled');
+  if (error) {
+    if (/does not exist|schema cache/i.test(error.message)) return 0; // instructors.sql never run
+    throw new Error('Couldn’t check your instructor subscriptions. Try again with signal.');
+  }
+  if (!data?.length) return 0;
+  try {
+    return (await invoke('instructor-checkout', { action: 'cancel_all' })).canceled ?? 0;
+  } catch (e) {
+    throw new Error(`Your paid instructor subscriptions couldn’t be canceled, so your account wasn’t deleted. ${e.message}`);
+  }
 }
 
 // --- Coming back from Stripe ------------------------------------------------------
@@ -105,6 +171,28 @@ export function readInstructorLink(search) {
   }
   if (q.get('studio')) return { screen: 'studio' };
   return null;
+}
+
+// The phone app sent someone to Stripe (for an instructor id, or 'studio'):
+// true once, within the hour, when they come back to the app.
+const AWAY_KEY = 'scribble:instructor-away';
+const AWAY_MS = 60 * 60 * 1000;
+function markAway(what) {
+  try {
+    localStorage.setItem(AWAY_KEY, JSON.stringify({ what, at: Date.now() }));
+  } catch {
+    // storage blocked: it shows on the next visit
+  }
+}
+export function takeAway(what, now = Date.now()) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(AWAY_KEY) ?? 'null');
+    if (!saved || saved.what !== what) return false;
+    localStorage.removeItem(AWAY_KEY);
+    return now - saved.at < AWAY_MS;
+  } catch {
+    return false;
+  }
 }
 
 // Back from Checkout: the instructor card shows "turning on…" once.

@@ -2,6 +2,10 @@
 //   { action: 'checkout', tierId, returnUrl } -> a Stripe Checkout link
 //   { action: 'portal', instructorId, returnUrl } -> Stripe's page to see
 //     receipts, change the card, or cancel
+//   { action: 'cancel_all' } -> before deleting my account: cancel every
+//     paid subscription I have (as a golfer) or get (as an instructor) now,
+//     and mark them canceled, so nobody is charged for an account that's gone
+//     (instructor_payments.sql refuses to delete live paid rows otherwise)
 // The subscription lives on the instructor's own connected Stripe account
 // (direct charge): the money goes to them, Scribble's PLATFORM_FEE_BPS comes
 // off each payment as the application fee, and card fees come out of the
@@ -9,7 +13,8 @@
 // instructor-webhook function records the subscription.
 //
 // Deploy: Supabase dashboard -> Edge Functions -> Deploy a new function ->
-// name it "instructor-checkout", paste this file. Secrets: STRIPE_SECRET_KEY,
+// name it "instructor-checkout", paste this file. Secrets: STRIPE_CONNECT_KEY
+// (instructor payments' own key, see instructor-connect),
 // optional APP_URL, optional INSTRUCTOR_TAX_CODE. See docs/instructors.md.
 
 const cors = {
@@ -38,13 +43,13 @@ export function formEncode(obj: Record<string, unknown>, prefix = ''): string {
   return parts.filter(Boolean).join('&');
 }
 
-async function stripe(path: string, body?: Record<string, unknown>, account?: string) {
+async function stripe(path: string, body?: Record<string, unknown>, account?: string, method?: string) {
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${env('STRIPE_SECRET_KEY')}`,
+    Authorization: `Bearer ${env('STRIPE_CONNECT_KEY')}`,
     'Content-Type': 'application/x-www-form-urlencoded',
   };
   if (account) headers['Stripe-Account'] = account;
-  const res = await fetch(`https://api.stripe.com/v1/${path}`, { method: body ? 'POST' : 'GET', headers, body: body ? formEncode(body) : undefined });
+  const res = await fetch(`https://api.stripe.com/v1/${path}`, { method: method ?? (body ? 'POST' : 'GET'), headers, body: body ? formEncode(body) : undefined });
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error?.message ?? `Stripe error ${res.status}`);
   return data;
@@ -139,6 +144,14 @@ async function priceFor(t: any, account: string) {
   return price.id as string;
 }
 
+// Paid subscriptions to cancel when this person deletes their account:
+// still running (not canceled) and made by Stripe. Pure; tested.
+export const cancelTargets = (rows: any[]) =>
+  rows.filter((r) => r.source === 'stripe' && r.status !== 'canceled' && r.stripe_subscription_id);
+
+// Stripe's answer when the subscription is already over: fine to mark it canceled.
+export const alreadyGone = (message: string) => /no such subscription|already been canceled|status of canceled/i.test(message);
+
 // The connected account's customer portal settings (made once).
 async function portalConfig(account: string) {
   const list = await stripe('billing_portal/configurations?active=true&limit=1', undefined, account);
@@ -160,7 +173,7 @@ async function portalConfig(account: string) {
 
 async function handler(req: Request) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  if (!env('STRIPE_SECRET_KEY')) return json({ error: "Payments aren't set up yet." }, 503);
+  if (!env('STRIPE_CONNECT_KEY')) return json({ error: "Instructor payments aren't set up yet (the STRIPE_CONNECT_KEY secret is missing)." }, 503);
   try {
     const auth = req.headers.get('Authorization') ?? '';
     const ures = await fetch(`${env('SUPABASE_URL')}/auth/v1/user`, { headers: { Authorization: auth, apikey: env('SUPABASE_ANON_KEY') } });
@@ -195,6 +208,33 @@ async function handler(req: Request) {
       const configuration = await portalConfig(account);
       const s = await stripe('billing_portal/sessions', { customer: row.customer_id, return_url: back, configuration }, account);
       return json({ url: s.url });
+    }
+
+    if (action === 'cancel_all') {
+      const rows = await db(
+        `instructor_subscriptions?or=(subscriber_id.eq.${user.id},instructor_id.eq.${user.id})&source=eq.stripe&select=id,instructor_id,source,status,stripe_subscription_id`,
+      );
+      const todo = cancelTargets(rows ?? []);
+      const ids = [...new Set(todo.map((r: any) => r.instructor_id))];
+      const accounts = new Map<string, string>();
+      if (ids.length) {
+        for (const p of await db(`instructor_profiles?user_id=in.(${ids.join(',')})&select=user_id,stripe_account_id`)) accounts.set(p.user_id, p.stripe_account_id);
+      }
+      for (const r of todo) {
+        const account = accounts.get(r.instructor_id);
+        if (account) {
+          try {
+            await stripe(`subscriptions/${r.stripe_subscription_id}`, undefined, account, 'DELETE');
+          } catch (e) {
+            if (!alreadyGone((e as Error).message)) throw e;
+          }
+        }
+        await db(`instructor_subscriptions?id=eq.${r.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'canceled', cancel_at_period_end: false, current_period_end: new Date().toISOString(), updated_at: new Date().toISOString() }),
+        });
+      }
+      return json({ canceled: todo.length });
     }
 
     return json({ error: 'Unknown action.' }, 400);

@@ -10,7 +10,9 @@
 //
 // Deploy: Supabase dashboard -> Edge Functions -> Deploy a new function ->
 // name it "instructor-connect", paste this file (Verify JWT can stay on).
-// Secrets: STRIPE_SECRET_KEY (sk_test_... while testing), optional APP_URL,
+// Secrets: STRIPE_CONNECT_KEY (its own key, never the organizer
+// plans' STRIPE_SECRET_KEY: sk_test_... while testing, a full-access live
+// key at launch; Connect needs one), optional APP_URL,
 // optional INSTRUCTOR_TAX_CODE. Needs supabase/instructor_payments.sql.
 // See docs/instructors.md.
 
@@ -40,7 +42,7 @@ export function formEncode(obj: Record<string, unknown>, prefix = ''): string {
 // account: on the connected account (Stripe-Account header).
 async function stripe(path: string, body?: Record<string, unknown>, account?: string) {
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${env('STRIPE_SECRET_KEY')}`,
+    Authorization: `Bearer ${env('STRIPE_CONNECT_KEY')}`,
     'Content-Type': 'application/x-www-form-urlencoded',
   };
   if (account) headers['Stripe-Account'] = account;
@@ -117,7 +119,7 @@ async function syncTier(t: any, account: string, instructorName: string) {
 
 async function handler(req: Request) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  if (!env('STRIPE_SECRET_KEY')) return json({ error: "Payments aren't set up yet." }, 503);
+  if (!env('STRIPE_CONNECT_KEY')) return json({ error: "Instructor payments aren't set up yet (the STRIPE_CONNECT_KEY secret is missing)." }, 503);
   try {
     const auth = req.headers.get('Authorization') ?? '';
     const ures = await fetch(`${env('SUPABASE_URL')}/auth/v1/user`, { headers: { Authorization: auth, apikey: env('SUPABASE_ANON_KEY') } });

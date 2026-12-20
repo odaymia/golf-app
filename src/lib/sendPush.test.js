@@ -13,6 +13,7 @@ describe('push notification text', () => {
     expect(pushText(n('like'), 'Mike Torres')).toBe('Mike Torres liked your post.');
     expect(pushText(n('comment', { body: 'Nice drive!' }), 'Mike')).toBe('Mike commented: Nice drive!');
     expect(pushText(n('message', { body: 'Tee time is 8:10' }), 'Mike')).toBe('Mike: Tee time is 8:10');
+    expect(pushText(n('subs_open', { body: 'from $4.99 a month' }), 'Coach Kim')).toBe('Coach Kim opened subscriptions, from $4.99 a month. You asked to hear first.');
     expect(pushText(n('league_invite', { body: 'Thanksgiving Cup' }), 'Mike')).toBe('Mike added you to Thanksgiving Cup. Accept it on your Golf home screen.');
     expect(pushText(n('follow'), '')).toBe('Someone started following you.');
     // Videos and photos in a chat.

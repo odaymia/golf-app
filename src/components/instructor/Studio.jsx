@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { answerReview, getInstructor, giveComp, listInterest, listReviewsForInstructor, listSubscribers, removeComp } from '../../lib/instructors.js';
 import { searchProfiles } from '../../lib/social.js';
 import { formatPrice, monthlyEarnings, PLATFORM_FEE_BPS } from '../../lib/instructor/fees.js';
-import { connectPayouts, openPayoutDashboard, paymentsLive, payoutStatus } from '../../lib/instructor/payments.js';
+import { connectPayouts, openPayoutDashboard, paymentsLive, paysInBrowser, payoutStatus, takeAway } from '../../lib/instructor/payments.js';
 import { timeAgo } from '../../lib/socialFormat.js';
 import Avatar from '../social/Avatar.jsx';
 
@@ -140,13 +140,24 @@ function Payouts() {
   const [error, setError] = useState('');
   useEffect(() => {
     payoutStatus().then(setState);
+    // Phone app: Stripe's form opens in the browser; ask again on return.
+    if (!paysInBrowser()) return undefined;
+    const onShow = () => {
+      if (document.visibilityState !== 'visible' || !takeAway('studio')) return;
+      setBusy(false);
+      setState(undefined);
+      payoutStatus().then(setState);
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
   }, []);
 
   async function run(fn) {
     setBusy(true);
     setError('');
     try {
-      await fn(); // leaves for Stripe
+      await fn(); // leaves for Stripe (the phone app stays here, the browser opens)
+      if (paysInBrowser()) setBusy(false);
     } catch (e) {
       setError(e.message);
       setBusy(false);
