@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteOpenReview, instructorRating, instructorReviews, listMyReviews, myAccess, registerInterest, requestReview, withdrawInterest } from '../../lib/instructors.js';
 import { formatPrice } from '../../lib/instructor/fees.js';
-import { openSubscriptionPortal, paymentsLive, paysInBrowser, startCheckout, takeAway, takeSubscribeResult } from '../../lib/instructor/payments.js';
+import { canBuyHere, openSubscriptionPortal, paymentsLive, paysInBrowser, startCheckout, takeAway, takeSubscribeResult } from '../../lib/instructor/payments.js';
 import { timeAgo } from '../../lib/socialFormat.js';
 import { ratingLine, reviewStatus } from '../../lib/instructor/reviewThread.js';
 import ReviewThread from './ReviewThread.jsx';
@@ -20,7 +20,8 @@ export default function InstructorCard({ data, userId, meId, mine, nav, name = '
   const live = tiers.filter((t) => t.active);
   // Paid Subscribe only once payments are on (or test mode on this phone)
   // and the instructor's Stripe account can take payments.
-  const canPay = paymentsLive() && instructor.payoutsReady;
+  // iPhone outside the US App Store can't link out to paying (canBuyHere).
+  const canPay = paymentsLive() && instructor.payoutsReady && canBuyHere();
 
   const load = useCallback(() => {
     if (mine) return Promise.resolve(null);
@@ -143,7 +144,7 @@ export default function InstructorCard({ data, userId, meId, mine, nav, name = '
               Swing reviews · {access.reviewsLeft} left this month
             </button>
           )}
-          {sub.source === 'stripe' && (
+          {sub.source === 'stripe' && canBuyHere() && (
             <button className="btn btn-ghost outline" onClick={manage}>
               Manage subscription
             </button>

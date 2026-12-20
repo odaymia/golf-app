@@ -14,6 +14,7 @@ import Capacitor
 import ActivityKit
 import UserNotifications
 import UIKit
+import StoreKit
 
 // Must match ScribbleLive/LeaderboardAttributes.swift field for field (the
 // widget decodes what the app encodes). Change both together.
@@ -59,7 +60,18 @@ public class LiveLeaderboardPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "environment", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setBadge", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "storefront", returnType: CAPPluginReturnPromise),
     ]
+
+    /// The App Store country this phone buys from ("USA"). Apple lets an app
+    /// link out to paying on a website only in the US storefront, so the app
+    /// shows Buy / Subscribe only there (lib/billing.js canBuyHere).
+    @objc func storefront(_ call: CAPPluginCall) {
+        Task {
+            let country = await Storefront.current?.countryCode
+            call.resolve(["country": country ?? ""])
+        }
+    }
 
     /// Which Apple push servers this build talks to: Xcode builds use the
     /// sandbox, TestFlight and App Store builds use production.

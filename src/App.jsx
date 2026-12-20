@@ -27,7 +27,7 @@ import { getSession, loadProfile, onAuthChange } from './lib/account.js';
 import { readPlace, writePlace } from './lib/place.js';
 import { logEvent, logVisit, startHeartbeat } from './lib/usage.js';
 import { readBillingTestParam } from './lib/plans.js';
-import { saveCheckoutResult, syncPlansSwitch } from './lib/billing.js';
+import { checkStorefront, saveCheckoutResult, syncPlansSwitch } from './lib/billing.js';
 import { readInstructorLink, saveSubscribeResult, syncPaymentsSwitch } from './lib/instructor/payments.js';
 import { watchLiveLeaderboardTokens } from './lib/liveActivity.js';
 import { onPushTap, startPush, watchPushTaps } from './lib/pushNotifications.js';
@@ -157,6 +157,7 @@ function Screens() {
   // Organizer plans follow the database's switch (lib/plans.js serverPlansOn).
   useEffect(() => {
     if (ready && userId) syncPlansSwitch().catch(() => {});
+    if (ready && userId) checkStorefront().catch(() => {});
     if (ready && userId) syncPaymentsSwitch().catch(() => {}); // instructor subscriptions' switch
   }, [ready, userId]);
   // A new member just made their profile (or reloaded before finishing the tour).

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { buy, loadPlan, paysInBrowser, takeAway, takeCheckoutResult } from '../lib/billing.js';
+import { buy, canBuyHere, loadPlan, paysInBrowser, takeAway, takeCheckoutResult } from '../lib/billing.js';
 import { LIMITS, LEAGUE_TIERS, TOURNAMENT_TIERS, billingTestMode, playedRounds, plansLive, tierToBuy, upgradeCents } from '../lib/plans.js';
 
 // What a plan looks like before paying, kept through the trip to Stripe so
@@ -85,7 +85,8 @@ export default function PlanCard({ data, reload }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the league stays the same
   }, [data.league.id]);
 
-  if (!plansLive()) return null;
+  // iPhone outside the US App Store: no Buy (Apple allows the link out only there).
+  if (!plansLive() || !canBuyHere()) return null;
 
   const players = plan?.players ?? data.members.length;
   const club = !!plan?.club;

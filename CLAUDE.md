@@ -635,7 +635,14 @@ docs/billing-setup.md has the setup, test and go-live steps.
 - Phone apps pay on the website (`paysInBrowser`): Stripe opens in the
   phone's browser and returns to https://scribblegolfclub.com/app/
   (Universal Links reopen the app); coming back to the app re-checks the
-  plan (`takeAway`). US App Store rules allow the link out.
+  plan (`takeAway`). Apple allows the link out only in the US App Store:
+  from iPhone 1.1 the app asks StoreKit for the phone's storefront
+  (`storefront()` on the LiveLeaderboard plugin, `checkStorefront` at start)
+  and `canBuyHere()` (lib/billing.js, tested) hides Buy / Subscribe /
+  Manage on iPhones outside the US (and on older builds that can't say).
+- Going live (both organizer plans and instructor subscriptions, after
+  Stripe's approval and iPhone 1.1's): docs/go-live.md, the owner's
+  checklist in order.
 - Test mode on one phone: `/app/?billing=test` (localStorage
   `scribble:billing-test`; `?billing=off` turns it off) makes `plansLive()`
   true there only. Keep `PLANS_LIVE` false until the test flow works and

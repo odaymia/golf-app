@@ -18,7 +18,12 @@ import { readBillingTestParam } from './plans.js';
 
 vi.mock('./supabase.js', () => ({ supabase: {} }));
 const native = { on: false };
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.on } }));
+const plugin = { country: 'USA', fail: false };
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => native.on, getPlatform: () => (native.on ? 'ios' : 'web') },
+  registerPlugin: () => ({ storefront: async () => (plugin.fail ? Promise.reject(new Error('old app')) : { country: plugin.country }) }),
+}));
+const { canBuyHere, checkStorefront, linkOutAllowed } = await import('./billing.js');
 const { appUrl, paymentsLive, readInstructorLink, rememberServerPayments, saveSubscribeResult, takeAway, takeSubscribeResult } = await import(
   './instructor/payments.js'
 );
@@ -234,5 +239,27 @@ describe('deleting an account', () => {
     expect(alreadyGone('No such subscription: sub_1')).toBe(true);
     expect(alreadyGone('This subscription has already been canceled.')).toBe(true);
     expect(alreadyGone('Your card was declined.')).toBe(false);
+  });
+});
+
+describe('buying from the iPhone app', () => {
+  it('links out only on the US App Store; the website always can', async () => {
+    native.on = false;
+    expect(canBuyHere()).toBe(true);
+    native.on = true;
+    expect(canBuyHere()).toBe(false); // not checked yet
+    plugin.country = 'USA';
+    await checkStorefront();
+    expect(canBuyHere()).toBe(true);
+    plugin.country = 'GBR';
+    await checkStorefront();
+    expect(canBuyHere()).toBe(false);
+    plugin.fail = true; // an older app without the check
+    await checkStorefront();
+    expect(canBuyHere()).toBe(false);
+    expect(linkOutAllowed('USA')).toBe(true);
+    expect(linkOutAllowed('')).toBe(false);
+    native.on = false;
+    plugin.fail = false;
   });
 });

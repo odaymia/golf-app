@@ -2,7 +2,7 @@
 // Functions) or reads purchases. Payment happens on Stripe's own checkout
 // page; the app never sees card details and never writes a purchase (only
 // the stripe-webhook function can). See docs/billing-setup.md.
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { rememberServerPlans } from './plans.js';
 import { supabase } from './supabase.js';
 
@@ -12,6 +12,25 @@ import { supabase } from './supabase.js';
 // (Universal Links). App Store: US apps may link out to web purchases.
 export const SITE = 'https://scribblegolfclub.com';
 export const paysInBrowser = () => Capacitor.isNativePlatform?.() === true;
+
+// Apple allows linking out to a web purchase only in the US App Store, so
+// on iPhone Buy / Subscribe / Manage show only for the US storefront
+// (LiveLeaderboard.storefront, StoreKit). Unknown (older app, no answer)
+// counts as no. The website and Android always can.
+const isIOS = () => Capacitor.getPlatform?.() === 'ios';
+let storefrontOk = null;
+export const canBuyHere = () => (isIOS() ? storefrontOk === true : true);
+export const linkOutAllowed = (country) => country === 'USA';
+export async function checkStorefront() {
+  if (!isIOS()) return true;
+  try {
+    const { country } = await registerPlugin('LiveLeaderboard').storefront();
+    storefrontOk = linkOutAllowed(country);
+  } catch {
+    storefrontOk = false;
+  }
+  return storefrontOk;
+}
 
 const fnError = async (error, data) => {
   if (data?.error) return data.error;

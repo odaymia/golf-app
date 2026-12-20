@@ -27,9 +27,9 @@
 // back to the front (takeAway), like organizer plans in billing.js.
 import { supabase } from '../supabase.js';
 import { billingTestMode } from '../plans.js';
-import { SITE, paysInBrowser } from '../billing.js';
+import { SITE, canBuyHere, paysInBrowser } from '../billing.js';
 
-export { paysInBrowser };
+export { canBuyHere, paysInBrowser };
 
 export const PAYMENTS_LIVE = false;
 

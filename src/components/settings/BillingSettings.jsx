@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { buy, clubPlan, myFreeAccess, myPurchases, openBillingPortal, paysInBrowser, takeAway, takeCheckoutResult } from '../../lib/billing.js';
+import { buy, canBuyHere, clubPlan, myFreeAccess, myPurchases, openBillingPortal, paysInBrowser, takeAway, takeCheckoutResult } from '../../lib/billing.js';
 import { PRICES, billingTestMode } from '../../lib/plans.js';
 
 const money = (cents) => `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`;
@@ -84,7 +84,7 @@ export default function BillingSettings() {
           <p>Scribble is on us. Every league and tournament you organize is covered, any size, any number of rounds.</p>
         </section>
       )}
-      {(!free || club) && <section className="card plan-card">
+      {(!free || club) && canBuyHere() && <section className="card plan-card">
         <h3>Club plan</h3>
         {list === null && <p className="muted">Loading…</p>}
         {list && club && (

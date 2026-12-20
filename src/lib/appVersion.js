@@ -4,7 +4,7 @@
 // app_config 'min_app' (supabase/app_version.sql); a lower app shows the
 // Update screen, and with enforce on, the database refuses its scores.
 // Apps from before this file have no level: they count as 1.
-export const APP_VERSION = '1.0.7';
+export const APP_VERSION = '1.1.0';
 export const APP_LEVEL = 2;
 
 // 'iphone' | 'android' | 'homescreen' (web app added to the home screen) | 'browser'
