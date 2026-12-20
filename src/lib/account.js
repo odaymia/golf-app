@@ -128,6 +128,24 @@ export async function loadProfile(user) {
   }
 }
 
+// Just the handicap index (typed by hand on the profile's badge). Keeps the
+// rest of the profile as it is. index: number, or null to remove it.
+export async function saveHandicapIndex(user, index) {
+  const row = await call(
+    supabase
+      .from('profiles')
+      .update({ handicap_index: index, updated_at: new Date().toISOString() })
+      .eq('id', user.id)
+      .select()
+      .single(),
+  );
+  const saved = toProfile(row, user);
+  writeCache({ profile: saved });
+  // App keeps the account in memory (round setup reads its index).
+  window.dispatchEvent(new CustomEvent('scribble:account-changed', { detail: saved }));
+  return saved;
+}
+
 export async function saveProfile(user, profile) {
   const row = await call(
     supabase

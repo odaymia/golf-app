@@ -112,6 +112,12 @@ function Screens() {
       .catch((e) => setProfileError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the account changes
   }, [userId]);
+  // The handicap index typed on the profile badge (lib/account.js saveHandicapIndex).
+  useEffect(() => {
+    const onChange = (e) => e.detail?.id === userId && setProfile(e.detail);
+    window.addEventListener('scribble:account-changed', onChange);
+    return () => window.removeEventListener('scribble:account-changed', onChange);
+  }, [userId]);
 
   // Invite links (/app/?join=CODE; old ?watch=CODE links too): remember the
   // code through sign-in. Joining gives you your reserved spot, or you

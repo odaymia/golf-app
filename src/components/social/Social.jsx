@@ -97,6 +97,7 @@ export default function Social({ start, user, account, onTab, onSettings, onOpen
           back={back}
           onSettings={onSettings}
           onProfileSaved={onProfileSaved}
+          initialTab={top.params.tab}
         />
       );
     case 'course':
@@ -137,11 +138,11 @@ export default function Social({ start, user, account, onTab, onSettings, onOpen
         />
       );
     case 'posts':
-      return <PostList key={top.params.startId} {...top.params} meId={meId} nav={nav} back={back} />;
+      return <PostList key={top.params.posts?.[0]?.id ?? 'posts'} {...top.params} meId={meId} nav={nav} back={back} />;
     case 'post':
       return <PostDetail key={top.params.postId} postId={top.params.postId} meId={meId} nav={nav} back={back} />;
     default:
-      return <Feed meId={meId} nav={nav} />;
+      return <Feed meId={meId} nav={nav} params={top.params} />;
   }
 }
 

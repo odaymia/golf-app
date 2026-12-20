@@ -310,6 +310,7 @@ supabase/league_tiers.sql  Adds league_events.tier (regular/major)
 supabase/groups.sql   Adds league_events.groups + can_score() score policies
 supabase/social.sql   Social tables, policies and the `media` storage bucket
 supabase/home_course.sql  public_profiles.home_course_key / _place
+supabase/profile_cover.sql  public_profiles cover_path / cover_style / cover_crop + location
 supabase/account_safety.sql  blocks, block_user(), delete_my_account(), media list policy
 supabase/saves_messages.sql  saved posts + folders, DMs (conversations, members,
                     messages, start_dm())
@@ -1442,22 +1443,59 @@ search, sort, CSV.
 - Bottom tab bar (`BottomNav`): Golf (rounds/leagues/tournaments), Clubs,
   Feed, Profile; + (new post) is on Feed and Profile. Social screens live in `components/social/` under
   `Social.jsx`, which keeps its own back stack.
-- Layout (Instagram-like, our own icons/brand; styles in the "Social feed
-  layout" block at the end of src/styles.css): the Feed has a slim pinned
-  bar (logo left; search, notifications bell and messages icons right, with
-  badges) and For you / Following tabs under it. Posts are edge to edge (no
-  card): header (avatar, username, course tag, ⋯ which opens a bottom sheet:
-  Delete / Report / Block / Cancel), full-width media (a "1/3" counter and
-  dots in the action row for carousels; double-tap shows a heart burst),
-  action row (like, comment, share left; save right; golf icons in
-  `PostIcons.jsx`: dimpled heart, golf-ball bubble, plane off a tee, flag;
-  liked/saved fill pine with citron dimples), then likes, caption
-  with the bold username (captions over 110 characters fold with "more"),
-  "View all N comments" and `timeAgoLong` ("3 hours ago" for the first
-  24 hours, then "Yesterday", then the date posted). Profiles: avatar
-  + Posts/Followers/Following counts, bio, small grey buttons, text tabs
-  (Posts, Stats, Accolades; your own profile adds Saved), then the
-  3-across square grid.
+- Layout (redesign Dec 2026 from the owner's five mockups; styles in
+  src/social.css, loaded after scorecard.css; pure rules in
+  `lib/feedLayout.js`, tested). **Feed** (`Feed.jsx` + `FullFeed.jsx`):
+  full screen, one post per screen above the bottom menu (`.ff` is fixed,
+  its bottom = the measured `.bottom-nav` height, plus `--vv-shift`),
+  vertical snap swipe. Over the media: white logo; +, search, bell and
+  messages (badges); For you / Following with a lime pen underline and a
+  filter button (Everything / Videos / Photos, `filterPosts`); soft dark
+  gradients top and bottom; near the bottom the author (photo, name,
+  @username · `shortAgo`), ⋯ (Delete / Report / Block sheet), caption (two
+  lines, "more"), course tag, then like / comment / share, expand, sound
+  (videos), save, and a thin lime progress bar you can drag (videos).
+  Sheets are portaled to body (`.ff` has a transform). The feed list and
+  the post you were on come back after Back (module cache + nav keep
+  `{ at }`). **Sizing** (`mediaFit`): vertical videos always fill
+  (object-fit cover, never black bars); landscape videos show whole with
+  bands; photos fill only when that crops 15% or less (`PHOTO_MAX_CROP`),
+  else show whole on a background from the photo's edge color
+  (`stripColor`). **Expand** (`MediaViewer.jsx`) shows the whole uncropped
+  item: videos with controls, photos with pinch / double-tap zoom.
+  Carousels swipe sideways inside the vertical swipe, with a "1/4" counter
+  top right and dots (lime = current); photos and videos can mix. Videos
+  play only on screen and while the app is visible, muted until a tap on
+  the sound button; the sound choice lasts the session (`feedSound.js`,
+  sessionStorage); only the post on screen, one before and two after load
+  (`nearby`). Tap = pause / play, double tap = like. `PostList` (a grid's
+  posts, from the tapped one; Back keeps the profile's tab and scroll) is
+  the same full-screen feed with a back bar. `PostCard` (with
+  `usePostActions`, shared with FullFeed) is still used by `PostDetail`.
+  **Profile** (`ProfilePage.jsx`): a cover (`ProfileCover.jsx`: the flag
+  and contour drawing `src/assets/cover/flag-cover.png` on #102C24 by
+  default) with the white logo and +, bell, ☰ (or Back and ⋯ on someone
+  else's); a round photo overlapping it with the **handicap badge**
+  ("6.9 Handicap Index": the golfer's own self-reported index, owner from
+  `profiles`, others from `handicap_indexes()` so the share_handicap switch
+  and blocks hide it; tapping says self-reported, a check icon is kept for
+  verified once GHIN exists; owner with none sees "+ Add handicap index",
+  with sharing off a grey badge only they see; `handicapBadge`, never a
+  made-up number); Edit profile on the right (own) or Follow / Message
+  (others); name, @username · location, bio, home course (flag icon,
+  opens its course page); Posts | Followers | Following; text tabs (Posts,
+  Stats, Accolades, Saved on your own) with the blue pen underline; the
+  3-across square grid. Instructor tools (studio, edit teaching page,
+  Teach golf?) moved into Edit profile; visitors still see InstructorCard
+  and LifetimeMoney. **Covers** (owner only, camera button bottom left of
+  the cover): Upload from photo library, Take a photo, Choose a Scribble
+  background (`COVER_STYLES` flag / forest / pine), Reposition current
+  photo, Restore default cover; `CoverEditor` previews with drag / pinch /
+  zoom and saves only on Save (shrunk to 1600px, `uploadCover` to
+  `media/<me>/cover-…jpg`, `saveCover` writes `cover_path`, `cover_style`,
+  `cover_crop` {x, y, zoom} and removes the old file). Needs
+  supabase/profile_cover.sql (also `location`); until it's run, saving a
+  cover says so and the rest of the profile still saves.
 - Data (`lib/social.js`, the only code touching these tables and the
   `media` storage bucket): `public_profiles` (username, display name, bio,
   avatar, home course; readable by all signed-in users; handicap/GHIN stay
@@ -1549,14 +1587,9 @@ search, sort, CSV.
   (`privacy_settings.read_receipts`, Settings → Messages; off hides both
   ways, like Instagram). Shared posts
   show as a card that opens the post.
-- Viewing: tapping a grid tile (profile or course page) opens `PostList`,
-  every post of that grid in one scrolling list starting at the tapped one;
-  Back returns to the same scroll spot. Grid tiles are square crops; in the
-  feed and lists each post box takes its first item's shape (saved
-  width/height, else measured on load), between 9:16 and 1.91:1 and never
-  taller than the screen, never cropped. Videos (`FeedVideo`) autoplay muted
-  and loop while 60% on screen, pause off screen; a tap toggles sound for
-  all videos (`feedSound.js`), double-tap likes.
+- Viewing: tapping a grid tile (profile or course page) opens `PostList`
+  (full screen, see Layout) at the tapped post. Grid tiles are square crops
+  with video / carousel marks.
 - Media: photos are shrunk on the phone to 1440px JPEG (`lib/media.js`),
   avatars to 480px. Videos are shrunk on the phone to 720p H.264 MP4 at
   ~3 Mbps (`videoPlan` in `lib/upload.js`, tested: only when bigger than

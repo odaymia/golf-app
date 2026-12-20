@@ -9,6 +9,7 @@ import { installAndroidPhone } from './lib/androidPhone.js';
 import { installViewportFix } from './lib/viewportFix.js';
 import './styles.css';
 import './scorecard.css';
+import './social.css';
 
 // A home-screen app on iPhone is usually resumed, not relaunched, so it would
 // keep running an old version. Check for a new one whenever it comes back to

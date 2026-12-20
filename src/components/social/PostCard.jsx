@@ -1,7 +1,7 @@
 import { Icon } from '../ui.jsx';
 import { CommentIcon, LikeIcon, SaveIcon, SendIcon } from './PostIcons.jsx';
 import { useRef, useState } from 'react';
-import { likePost, unlikePost, deletePost, reportPost, blockUser, savePost, unsavePost } from '../../lib/social.js';
+import { usePostActions } from './usePostActions.js';
 import { countLabel, timeAgoLong } from '../../lib/socialFormat.js';
 import Avatar from './Avatar.jsx';
 import FeedVideo from './FeedVideo.jsx';
@@ -20,15 +20,13 @@ const SHORT_CAPTION = 110;
 // photos/videos (swipe), action row (like, comment, share; save on the
 // right), then likes, caption, comments link and time.
 export default function PostCard({ post, meId, nav, onChanged, onDeleted }) {
-  const [liked, setLiked] = useState(post.likedByMe);
-  const [likes, setLikes] = useState(post.likeCount);
+  const a = usePostActions(post, meId, { onChanged, onDeleted });
+  const { liked, likes, saved, toast, setToast, error, toggleLike, toggleSave, remove, block, report, mine } = a;
+  const menu = a.sheet === 'menu';
+  const setMenu = (on) => a.setSheet(on ? 'menu' : null);
+  const sheet = a.sheet === 'menu' ? null : a.sheet;
+  const setSheet = a.setSheet;
   const [slide, setSlide] = useState(0);
-  const [menu, setMenu] = useState(false);
-  const [saved, setSaved] = useState(!!post.savedByMe);
-  const [toast, setToast] = useState(false);
-  const [sheet, setSheet] = useState(null); // 'share' | 'folders'
-  const toastTimer = useRef(null);
-  const [error, setError] = useState('');
   const [burst, setBurst] = useState(0); // double-tap heart, keyed to replay
   const [open, setOpen] = useState(false); // long caption unfolded
   const track = useRef(null);
@@ -37,23 +35,6 @@ export default function PostCard({ post, meId, nav, onChanged, onDeleted }) {
   const first = post.media[0];
   const [size, setSize] = useState(first?.width && first?.height ? [first.width, first.height] : null);
   const ratio = size ? Math.min(WIDEST, Math.max(TALLEST, size[0] / size[1])) : 4 / 5;
-  const mine = post.userId === meId;
-
-  async function toggleLike(force) {
-    const next = force ?? !liked;
-    if (next === liked) return;
-    setLiked(next);
-    setLikes((n) => n + (next ? 1 : -1));
-    try {
-      if (next) await likePost(post.id);
-      else await unlikePost(meId, post.id);
-      onChanged?.();
-    } catch (e) {
-      setLiked(!next);
-      setLikes((n) => n + (next ? -1 : 1));
-      setError(e.message);
-    }
-  }
 
   // Tap a video for sound (on or off); double-tap anything to like it.
   // Sound flips on the first tap, inside the tap itself, because phones only
@@ -66,59 +47,6 @@ export default function PostCard({ post, meId, nav, onChanged, onDeleted }) {
     if (double) {
       setBurst((n) => n + 1);
       toggleLike(true);
-    }
-  }
-
-  async function toggleSave() {
-    const next = !saved;
-    setSaved(next);
-    clearTimeout(toastTimer.current);
-    setToast(next);
-    if (next) toastTimer.current = setTimeout(() => setToast(false), 4000);
-    try {
-      if (next) await savePost(post.id);
-      else await unsavePost(meId, post.id);
-      onChanged?.();
-    } catch (e) {
-      setSaved(!next);
-      setToast(false);
-      setError(e.message);
-    }
-  }
-
-  async function remove() {
-    setMenu(false);
-    if (!confirm('Delete this post? This can’t be undone.')) return;
-    try {
-      await deletePost(post);
-      onDeleted?.(post.id);
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  async function block() {
-    setMenu(false);
-    const who = post.author.username ? `@${post.author.username}` : 'this golfer';
-    if (!confirm(`Block ${who}? You won’t see each other’s posts or comments, and any follows are removed. You can unblock in Settings.`))
-      return;
-    try {
-      await blockUser(post.userId);
-      onDeleted?.(post.id);
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  async function report() {
-    setMenu(false);
-    const reason = prompt('What’s wrong with this post? (optional)');
-    if (reason === null) return;
-    try {
-      await reportPost(post.id, reason);
-      alert('Thanks. We’ll take a look.');
-    } catch (e) {
-      setError(e.message);
     }
   }
 
@@ -174,7 +102,9 @@ export default function PostCard({ post, meId, nav, onChanged, onDeleted }) {
 
       {post.locked && (
         <button className="post-locked" onClick={() => nav('user', { userId: post.userId })}>
-          <span className="lock-icon" aria-hidden="true"><Icon name="lock" size={30} /></span>
+          <span className="lock-icon" aria-hidden="true">
+            <Icon name="lock" size={30} />
+          </span>
           <strong>For subscribers</strong>
           <span>Subscribe to {post.author.username ? `@${post.author.username}` : 'this instructor'} to see this post</span>
         </button>
@@ -182,11 +112,7 @@ export default function PostCard({ post, meId, nav, onChanged, onDeleted }) {
       {post.audience === 'subscribers' && !post.locked && <p className="subs-only-tag">Subscribers only</p>}
       {post.media.length > 0 && (
         <div className="post-media">
-          <div
-            className="media-track"
-            ref={track}
-            onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
-          >
+          <div className="media-track" ref={track} onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
             {post.media.map((m, i) => (
               <div className="media-slide" key={i} onClick={() => onMediaTap(m)} style={{ aspectRatio: ratio }}>
                 {m.kind === 'video' ? (

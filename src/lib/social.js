@@ -54,6 +54,12 @@ const toProfile = (r) =>
     homeCoursePlace: r.home_course_place ?? '',
     isPrivate: !!r.is_private,
     hideLikeCounts: !!r.hide_like_counts,
+    // Cover + location (supabase/profile_cover.sql; absent before it's run).
+    location: r.location ?? '',
+    coverPath: r.cover_path ?? null,
+    coverUrl: mediaUrl(r.cover_path),
+    coverStyle: r.cover_style ?? null,
+    coverCrop: r.cover_crop ?? null,
   };
 
 export async function getPublicProfile(id) {
@@ -110,24 +116,63 @@ export async function searchPosts(q, meId) {
 }
 
 export async function savePublicProfile(id, p) {
+  const row = {
+    id,
+    username: p.username,
+    display_name: p.displayName?.trim() ?? '',
+    bio: p.bio?.trim() ?? '',
+    avatar_path: p.avatarPath ?? null,
+    home_course: p.homeCourse?.trim() || null,
+    home_course_key: p.homeCourse?.trim() ? p.homeCourseKey ?? null : null,
+    home_course_place: p.homeCourse?.trim() ? p.homeCoursePlace || null : null,
+    updated_at: new Date().toISOString(),
+  };
+  if (p.location !== undefined) row.location = p.location.trim().slice(0, 40) || null;
+  const save = (r) => call(supabase.from('public_profiles').upsert(r).select().single());
+  try {
+    return toProfile(await save(row));
+  } catch (e) {
+    // profile_cover.sql not run yet: save everything else.
+    if (!('location' in row) || !/location/i.test(e.message)) throw e;
+    const { location: _skip, ...rest } = row;
+    return toProfile(await save(rest));
+  }
+}
+
+// --- Profile cover (supabase/profile_cover.sql) -----------------------------
+
+// A cover photo, shrunk on the phone (1600 px wide is sharp on any phone),
+// into the member's own folder of the media bucket.
+export async function uploadCover(userId, file) {
+  const { blob, width, height } = await prepareImage(file, 1600, 0.85);
+  const path = `${userId}/cover-${Date.now()}.jpg`;
+  await call(supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+  return { path, width, height };
+}
+
+// Saves the cover: a photo (path + crop), a Scribble background (style), or
+// neither (the default). The old photo is removed once the new one is saved.
+export async function saveCover(userId, { path = null, style = null, crop = null }, oldPath = null) {
   const row = await call(
     supabase
       .from('public_profiles')
-      .upsert({
-        id,
-        username: p.username,
-        display_name: p.displayName?.trim() ?? '',
-        bio: p.bio?.trim() ?? '',
-        avatar_path: p.avatarPath ?? null,
-        home_course: p.homeCourse?.trim() || null,
-        home_course_key: p.homeCourse?.trim() ? p.homeCourseKey ?? null : null,
-        home_course_place: p.homeCourse?.trim() ? p.homeCoursePlace || null : null,
-        updated_at: new Date().toISOString(),
-      })
+      .update({ cover_path: path, cover_style: path ? null : style, cover_crop: path ? crop : null, updated_at: new Date().toISOString() })
+      .eq('id', userId)
       .select()
       .single(),
-  );
+  ).catch((e) => {
+    if (/cover_/i.test(e.message)) throw new Error('Covers need one more Supabase step (supabase/profile_cover.sql).');
+    throw e;
+  });
+  if (oldPath && oldPath !== path && oldPath.startsWith(`${userId}/`)) {
+    supabase.storage.from(BUCKET).remove([oldPath]).catch(() => {});
+  }
   return toProfile(row);
+}
+
+// Throws away a cover photo that was uploaded but never saved (Cancel / error).
+export function discardCover(userId, path) {
+  if (path?.startsWith(`${userId}/`)) supabase.storage.from(BUCKET).remove([path]).catch(() => {});
 }
 
 // Account settings changed the home course: mirror it onto the public

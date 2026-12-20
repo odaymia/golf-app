@@ -1,35 +1,51 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import PostCard from './PostCard.jsx';
+import { useState } from 'react';
+import FullFeed from './FullFeed.jsx';
+import { FeedIcon } from './FeedIcons.jsx';
+import { useStatusBar } from './useStatusBar.js';
 
-// A profile's (or course's) posts as one scrolling list, opened at the post
-// tapped in the grid: scroll up and down to see the rest without going back.
+// A profile's (or course's, or saved) posts full screen, opened at the post
+// tapped in the grid: swipe up and down for the rest; Back returns to the
+// grid where it was.
 export default function PostList({ posts: initial, startId, title, meId, nav, back }) {
   const [posts, setPosts] = useState(initial);
-  const start = useRef(null);
+  const [at, setAt] = useState(startId);
+  useStatusBar(true);
 
-  // Open at the tapped post, under the top bar.
-  useLayoutEffect(() => {
-    const el = start.current;
-    if (!el) return;
-    const bar = document.querySelector('.post-list-bar')?.offsetHeight ?? 0;
-    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - bar);
-  }, []);
+  // Leaving for comments or a profile and coming back reopens the same post.
+  const go = (name, p) => nav(name, p, { startId: at });
+
+  const top = (
+    <header className="ff-top ff-top-list">
+      <div className="ff-bar">
+        <button className="ff-top-btn hd-back" onClick={back} aria-label="Back">
+          <FeedIcon name="back" size={28} stroke={2.2} />
+        </button>
+        <h1 className="ff-title">{title || 'Posts'}</h1>
+        <span className="ff-top-btn" aria-hidden="true" />
+      </div>
+    </header>
+  );
 
   return (
-    <div className="screen post-list">
-      <div className="topbar post-list-bar">
-        <button className="btn btn-ghost" onClick={back}>
-          ‹ Back
-        </button>
-        <h1>{title || 'Posts'}</h1>
-        <span />
-      </div>
-      {posts.length === 0 && <p className="muted center">No posts.</p>}
-      {posts.map((p) => (
-        <div key={p.id} ref={p.id === startId ? start : undefined}>
-          <PostCard post={p} meId={meId} nav={nav} onDeleted={(id) => setPosts((list) => list.filter((x) => x.id !== id))} />
+    <div className="screen feed-screen ff-screen">
+      {posts.length === 0 ? (
+        <div className="ff ff-empty-wrap">
+          {top}
+          <div className="ff-empty">
+            <p>No posts.</p>
+          </div>
         </div>
-      ))}
+      ) : (
+        <FullFeed
+          posts={posts}
+          startId={at}
+          meId={meId}
+          nav={go}
+          top={top}
+          onActive={(_, p) => p && setAt(p.id)}
+          onDeleted={(id) => setPosts((list) => list.filter((x) => x.id !== id))}
+        />
+      )}
     </div>
   );
 }
