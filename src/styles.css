@@ -3344,10 +3344,12 @@ button.lm-row:active { background: var(--fill); }
 .st-dots { position: absolute; top: 1px; right: 2px; font-style: normal; font-size: 9px; line-height: 1; letter-spacing: -1px; }
 .st-s { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid transparent; font-weight: 600; }
 .st-s { width: 25px; height: 25px; }
-.st-s.birdie { border-color: var(--cobalt); border-radius: 50%; font-weight: 800; }
-.st-s.eagle { border-color: var(--cobalt); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--paper), 0 0 0 3px var(--cobalt); font-weight: 800; }
-.st-s.bogey { border: 1px solid #9aa8a1; border-radius: 3px; }
-.st-s.double { border: 1px solid #9aa8a1; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--paper), 0 0 0 2.5px #9aa8a1; }
+.st-s { position: relative; border: none; }
+.st-s.birdie, .st-s.eagle { font-weight: 800; }
+/* Hand-drawn marks (ScoreMark): circles in pen blue, boxes in pencil grey */
+.st-s svg { position: absolute; left: -16%; top: -16%; width: 132%; height: 132%; overflow: visible; pointer-events: none; }
+.st-s path { fill: none; stroke: var(--cobalt); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.st-s.bogey path, .st-s.double path { stroke: #7f8f88; stroke-width: 1.4; }
 .st-tap { width: 100%; min-height: 40px; padding: 0; border: none; background: none; font: inherit; color: inherit; }
 .st-tap:active { background: var(--cobalt-tint); }
 .st-pts td { color: var(--green-deep); font-weight: 700; }

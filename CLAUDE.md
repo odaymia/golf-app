@@ -1370,7 +1370,9 @@ search, sort, CSV.
   handicap (scramble 35% low + 15% high; foursomes half the total) off the
   low team; the team score is saved on every partner's card and score entry
   shows one row per team.
-- One scorecard look everywhere (`ScoreTable.jsx`, Golf Genius style):
+- One scorecard look everywhere (`ScoreTable.jsx`, Golf Genius style;
+  birdies/eagles circled and bogeys/doubles boxed by hand, `ScoreMark`:
+  one or two pen strokes, a few variants picked by hole):
   Hole / Par header (current hole yellow, problem holes outlined red),
   names pinned left, swipe sideways, Out/In/Tot. Used by league round
   review, leaderboard player cards (+ Stroke index, Stableford pts),

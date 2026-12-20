@@ -10,6 +10,45 @@
 // now: hole index to mark yellow; bad: hole indexes with a problem (red);
 // onHole(h): makes score cells tappable. range: [from, to] hole indexes to
 // show only those holes (a match over part of the round) with one total.
+// Pen marks around a score, drawn by hand: a circle for a birdie, two for an
+// eagle or better, a box for a bogey, two for a double or worse. Each hole
+// gets one of a few strokes so a card doesn't look stamped.
+const RING = [
+  'M33 13C29 6 20 4 13 7C5 11 3 22 8 29C13 36 25 37 32 31C37 26 37 18 32 11',
+  'M31 10C25 4 15 5 9 11C3 18 5 29 12 33C20 37 31 34 34 26C36 19 33 13 27 9',
+  'M34 16C32 8 23 4 15 6C7 9 3 19 6 27C10 35 22 38 30 33C36 29 37 20 33 13',
+];
+const RING2 = [
+  'M38 13C33 2 19 -1 9 4C0 10 -2 25 5 33C12 41 29 42 36 33C41 27 41 17 36 9',
+  'M36 8C28 -1 13 0 5 8C-1 16 0 31 10 37C20 42 35 38 39 28C41 20 38 13 31 6',
+];
+const BOX = [
+  'M7.5 8C15 7 25 7.5 32.5 7C33.5 15 32.5 25 33 32.5C25 33.5 15 32.5 7 33C7.5 25 6.5 15 7.5 6',
+  'M8 7.5C16 8 24 6.5 33 7.5C32 15 33.5 24 32.5 33C24 32 16 33.5 7.5 32.5C8.5 24 7 16 8.5 5.5',
+  'M7 7C15 8 25 6.5 33.5 7.5C33 16 33.5 24 32.5 33.5C24 32.5 16 34 7 32.5C8 24 6.5 15 7.5 5',
+];
+const BOX2 = [
+  'M3 3.5C14 2.5 26 3.5 37 3C37.5 14 36.5 26 37.5 37C26 37.5 14 36.5 3 37.5C3.5 26 2.5 14 3.5 2',
+  'M3.5 3C14 4 26 2.5 37.5 3.5C36.5 14 38 26 37 37.5C26 36.5 14 38 2.5 37C3.5 26 2.5 14 3 1.5',
+];
+export function ScoreMark({ shape, hole = 0, children }) {
+  const pick = (list, k = 0) => list[(hole + k) % list.length];
+  const paths =
+    shape === 'birdie' ? [pick(RING)] : shape === 'eagle' ? [pick(RING), pick(RING2)] : shape === 'bogey' ? [pick(BOX)] : shape === 'double' ? [pick(BOX), pick(BOX2, 1)] : [];
+  return (
+    <span className={`st-s ${shape}`}>
+      {children}
+      {paths.length > 0 && (
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          {paths.map((d) => (
+            <path key={d} d={d} />
+          ))}
+        </svg>
+      )}
+    </span>
+  );
+}
+
 export default function ScoreTable({ holes, rows, now = null, bad = [], onHole, marks = false, info = [], range = null }) {
   const n = holes.length;
   const front = Math.min(9, n);
@@ -39,7 +78,7 @@ export default function ScoreTable({ holes, rows, now = null, bad = [], onHole, 
     const shown = g ?? (onHole && player ? '–' : '');
     const body = (
       <>
-        {marks && player ? <span className={`st-s ${shape(g, par[h])}`}>{shown}</span> : shown}
+        {marks && player ? <ScoreMark shape={shape(g, par[h])} hole={h}>{shown}</ScoreMark> : shown}
         {dots > 0 && <i className="st-dots">{'•'.repeat(dots)}</i>}
       </>
     );
