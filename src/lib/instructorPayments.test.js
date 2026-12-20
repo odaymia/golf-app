@@ -132,6 +132,8 @@ describe('checkout', () => {
     const enc = formEncode(body);
     expect(enc).toContain('subscription_data%5Bapplication_fee_percent%5D=15');
     expect(enc).toContain('subscription_data%5Btransfer_data%5D%5Bdestination%5D=acct_9');
+    // Managed Payments refuses Connect: turned off for these checkouts
+    expect(enc).toContain('managed_payments%5Benabled%5D=false');
     expect(enc).toContain('line_items%5B0%5D%5Bprice%5D=price_1');
   });
   it('refuses yourself, a tier that is off, unfinished payouts and double subscriptions', () => {

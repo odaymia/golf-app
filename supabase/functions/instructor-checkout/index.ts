@@ -111,6 +111,9 @@ export function checkoutBody({ customer, price, me, tier, back, destination }: {
     line_items: [{ price, quantity: 1 }],
     metadata,
     subscription_data: { application_fee_percent: feePercent(), transfer_data: { destination }, metadata },
+    // Stripe's Managed Payments (on by default for new accounts) can't pay
+    // out to instructors (Connect), so it's off for these checkouts only.
+    managed_payments: { enabled: 'false' },
     success_url: withParam(back, 'sub', 'done'),
     cancel_url: withParam(back, 'sub', 'cancel'),
   };
