@@ -308,6 +308,14 @@ const USER_COLS = [
   ['free_since', 'Free for life', 'desc'],
 ];
 
+// Apps too old to say their version, with what each one means (hover).
+const OLD_APP = {
+  'Old version': 'An app from before 1.0.7',
+  'iPhone, old version': 'The iPhone app, 1.0.6 or older: needs updating in the App Store',
+  'Android, old version': 'The Android app, from before 1.0.7',
+  'Web page, not refreshed': 'Scribble in a browser that hasn\u2019t reloaded since the update; it updates itself next time it opens',
+};
+
 export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, setFree = setFreeAccess, loadMinutes = loadUserMinutes, loadDetail = loadUserDetail, loadApps = loadAppVersions }) {
   const [list, setUsers] = useState(null);
   const [free, setFreeMap] = useState(null); // { userId: { note, since } }; null = not loaded
@@ -422,8 +430,8 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
                   <td className="num">{u.leagues ?? 0}</td>
                   <td className="num">{u.minutes_30 == null ? '–' : minutesText(u.minutes_30)}</td>
                   <td className="ad-app">
-                    {u.app === 'Old version' ? (
-                      <span className="ad-warn" title="An iPhone app before 1.0.7, or a web page that hasn't reloaded since the update">Old version</span>
+                    {OLD_APP[u.app] ? (
+                      <span className="ad-warn" title={OLD_APP[u.app]}>{u.app}</span>
                     ) : (
                       u.app || <span className="ad-muted" title="Hasn't opened Scribble since app versions were added (Dec 19)">Not yet</span>
                     )}

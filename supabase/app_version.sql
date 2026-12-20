@@ -4,8 +4,9 @@
 --
 -- 1. The app's heartbeat (once a minute on screen) now says what it is:
 --    "iphone 1.0.7", "browser 1.0.7", "homescreen 1.0.7" (web app on the home
---    screen) or "android 1.0.7". Apps from before that send nothing and show
---    as "old". The owner dashboard's Users table shows it.
+--    screen) or "android 1.0.7". Apps from before that send nothing: by where
+--    the request came from they show as "old iphone", "old android", "old web"
+--    (a page not reloaded since) or "old". The owner dashboard's Users table shows it.
 -- 2. app_config 'min_app' = { level, enforce }. Every app sends its level
 --    (src/lib/appVersion.js APP_LEVEL; older apps count as 1). An app below
 --    `level` shows "Update Scribble" (only apps from 1.0.7 on can show it).
@@ -27,8 +28,24 @@ declare
   today date := (now() at time zone 'America/Los_Angeles')::date;
   prev timestamptz;
   new_session boolean;
-  v_app text := coalesce(left(nullif(trim(p_app), ''), 40), 'old');
+  v_app text := left(nullif(trim(p_app), ''), 40);
+  v_origin text;
 begin
+  -- Apps from before 1.0.7 send nothing; where the request came from still
+  -- says what they are: the iPhone app is capacitor://localhost, the Android
+  -- app https://localhost, anything else a web page not reloaded since.
+  if v_app is null then
+    begin
+      v_origin := nullif(current_setting('request.headers', true), '')::json ->> 'origin';
+    exception when others then
+      v_origin := null;
+    end;
+    v_app := case
+      when v_origin like 'capacitor://%' then 'old iphone'
+      when v_origin = 'https://localhost' then 'old android'
+      when v_origin like 'http%' then 'old web'
+      else 'old' end;
+  end if;
   if me is null then return; end if;
   select seen_at into prev from app_presence where user_id = me;
   new_session := prev is null or prev < now() - interval '5 minutes';

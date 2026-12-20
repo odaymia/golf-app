@@ -184,7 +184,9 @@ Actions). A failing test blocks the deploy.
   scoring format). The Supabase client sends `x-scribble-level` on database
   requests only (Edge Function CORS doesn't allow it). The heartbeat sends
   "iphone 1.0.7" / "browser …" / "homescreen …" / "android …" (`p_app`);
-  apps before 1.0.7 (or a web page not reloaded since) show as "Old version";
+  apps before 1.0.7 send nothing, so log_heartbeat tells them apart by
+  the request's origin ("iPhone, old version" / "Android, old version" /
+  "Web page, not refreshed");
   the dashboard Users table has an App column (`admin_app_versions()`;
   "Not yet" = not opened since Dec 19, 2026). `app_config 'min_app' = { level,
   enforce }`: an app below `level` shows **Update Scribble** (`UpdateApp`,

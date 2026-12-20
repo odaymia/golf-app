@@ -23,6 +23,9 @@ export const appTag = (kind) => `${kind} ${APP_VERSION}`;
 export function appLabel(tag) {
   if (!tag) return '';
   if (tag === 'old') return 'Old version';
+  if (tag === 'old iphone') return 'iPhone, old version';
+  if (tag === 'old android') return 'Android, old version';
+  if (tag === 'old web') return 'Web page, not refreshed';
   const [kind, version = ''] = tag.split(' ');
   const name = { iphone: 'iPhone', android: 'Android', homescreen: 'Home screen', browser: 'Browser' }[kind] ?? kind;
   return kind === 'iphone' || kind === 'android' ? `${name} ${version}`.trim() : name;

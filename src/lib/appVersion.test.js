@@ -13,6 +13,8 @@ describe('app version', () => {
     expect(appLabel(appTag('browser'))).toBe('Browser');
     expect(appLabel(appTag('homescreen'))).toBe('Home screen');
     expect(appLabel('old')).toBe('Old version');
+    expect(appLabel('old iphone')).toBe('iPhone, old version');
+    expect(appLabel('old web')).toBe('Web page, not refreshed');
     expect(appLabel(null)).toBe('');
   });
   it('knows when the app is too old', () => {
