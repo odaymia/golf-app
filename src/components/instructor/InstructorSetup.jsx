@@ -143,7 +143,7 @@ export default function InstructorSetup({ meId, back, onSaved }) {
               <p className="tier-preview">
                 Golfer pays <strong>{formatPrice(cents)}</strong>/mo · you keep <strong>{formatPrice(preview.instructor)}</strong> · Scribble{' '}
                 {formatPrice(preview.platform)}
-                <span className="muted small"> (card processing, about {formatPrice(preview.cardEstimate)}, is separate)</span>
+                <span className="muted small"> (Scribble pays the card fees)</span>
               </p>
             )}
             <button className="btn btn-ghost btn-small danger" onClick={() => setTiers((list) => list.filter((_, j) => j !== i))}>

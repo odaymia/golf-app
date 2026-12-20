@@ -109,9 +109,9 @@ function Overview({ data, tiers, go, nav }) {
       <section className="card">
         <h3>How you get paid</h3>
         <p className="small">
-          Golfers pay monthly. Scribble keeps {PLATFORM_FEE_BPS / 100}% and you keep the rest, paid out to your bank by our payment partner.
-          Card processing (about 2.9% + 30¢ a payment) comes out separately.
-          {e.paying > 0 && ` After card fees, about ${formatPrice(e.netEstimate)} a month.`}
+          Golfers pay monthly. Scribble keeps {PLATFORM_FEE_BPS / 100}% and you keep the other {100 - PLATFORM_FEE_BPS / 100}%, paid to your bank
+          by Stripe, our payment partner. Scribble pays the card fees out of its share, so nothing else comes off yours.
+          {e.paying > 0 && ` That's ${formatPrice(e.instructor)} a month right now.`}
         </p>
       </section>
       <section className="card">

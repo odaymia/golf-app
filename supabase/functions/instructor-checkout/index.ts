@@ -6,11 +6,13 @@
 //     paid subscription I have (as a golfer) or get (as an instructor) now,
 //     and mark them canceled, so nobody is charged for an account that's gone
 //     (instructor_payments.sql refuses to delete live paid rows otherwise)
-// The subscription lives on the instructor's own connected Stripe account
-// (direct charge): the money goes to them, Scribble's PLATFORM_FEE_BPS comes
-// off each payment as the application fee, and card fees come out of the
-// instructor's share. Stripe takes the card; the app never sees it. Only the
-// instructor-webhook function records the subscription.
+// Destination charges: the subscription, its price and the golfer's Stripe
+// customer live on Scribble's own Stripe account. Each payment moves to the
+// instructor's Express account minus Scribble's PLATFORM_FEE_BPS (the
+// application fee), and Stripe's card fee is charged to Scribble, out of
+// that 15% (the owner's call: a $20 tier pays the instructor exactly $17).
+// Stripe takes the card; the app never sees it. Only the instructor-webhook
+// function records the subscription.
 //
 // Deploy: Supabase dashboard -> Edge Functions -> Deploy a new function ->
 // name it "instructor-checkout", paste this file. Secrets: STRIPE_CONNECT_KEY
@@ -43,12 +45,12 @@ export function formEncode(obj: Record<string, unknown>, prefix = ''): string {
   return parts.filter(Boolean).join('&');
 }
 
-async function stripe(path: string, body?: Record<string, unknown>, account?: string, method?: string) {
+// On Scribble's own account (destination charges: no Stripe-Account header).
+async function stripe(path: string, body?: Record<string, unknown>, method?: string) {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${env('STRIPE_CONNECT_KEY')}`,
     'Content-Type': 'application/x-www-form-urlencoded',
   };
-  if (account) headers['Stripe-Account'] = account;
   const res = await fetch(`https://api.stripe.com/v1/${path}`, { method: method ?? (body ? 'POST' : 'GET'), headers, body: body ? formEncode(body) : undefined });
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error?.message ?? `Stripe error ${res.status}`);
@@ -97,9 +99,10 @@ export function checkoutProblem({ me, tier, inst, existing }: { me: string; tier
   return null;
 }
 
-// The Checkout Session (subscription mode, on the connected account). Pure;
-// tested: the fee, the metadata the webhook needs, and the links back.
-export function checkoutBody({ customer, price, me, tier, back }: { customer: string; price: string; me: string; tier: any; back: string }) {
+// The Checkout Session (subscription mode, on Scribble's account, paying out
+// to the instructor's account). Pure; tested: the fee, the destination, the
+// metadata the webhook needs, and the links back.
+export function checkoutBody({ customer, price, me, tier, back, destination }: { customer: string; price: string; me: string; tier: any; back: string; destination: string }) {
   const metadata = { kind: 'instructor', instructor_id: tier.instructor_id, subscriber_id: me, tier_id: tier.id };
   return {
     mode: 'subscription',
@@ -107,36 +110,40 @@ export function checkoutBody({ customer, price, me, tier, back }: { customer: st
     client_reference_id: me,
     line_items: [{ price, quantity: 1 }],
     metadata,
-    subscription_data: { application_fee_percent: feePercent(), metadata },
+    subscription_data: { application_fee_percent: feePercent(), transfer_data: { destination }, metadata },
     success_url: withParam(back, 'sub', 'done'),
     cancel_url: withParam(back, 'sub', 'cancel'),
   };
 }
 
-// This golfer's customer on the instructor's account (one each).
-async function customerFor(user: any, account: string) {
-  const [have] = await db(`instructor_customers?user_id=eq.${user.id}&account_id=eq.${encodeURIComponent(account)}&select=customer_id`);
+// instructor_customers.account_id for customers on Scribble's own account.
+// (Kept apart from billing_customers: that's the organizer plans' key.)
+export const PLATFORM = 'platform';
+
+// This golfer's Stripe customer for instructor subscriptions (one each).
+async function customerFor(user: any) {
+  const [have] = await db(`instructor_customers?user_id=eq.${user.id}&account_id=eq.${PLATFORM}&select=customer_id`);
   if (have) return have.customer_id as string;
-  const c = await stripe('customers', { email: user.email, metadata: { user_id: user.id } }, account);
+  const c = await stripe('customers', { email: user.email, metadata: { user_id: user.id, kind: 'instructor' } });
   await db('instructor_customers', {
     method: 'POST',
-    body: JSON.stringify({ user_id: user.id, account_id: account, customer_id: c.id }),
+    body: JSON.stringify({ user_id: user.id, account_id: PLATFORM, customer_id: c.id }),
     headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
   });
   return c.id as string;
 }
 
-// The tier's current price on the instructor's account, made now if the
+// The tier's current price (on Scribble's account), made now if the
 // instructor-connect "prices" step hasn't run since the price changed.
-async function priceFor(t: any, account: string) {
+async function priceFor(t: any) {
   if (!priceNeedsSync(t)) return t.stripe_price_id as string;
   let product = t.stripe_product_id;
   if (!product) {
-    const p = await stripe('products', { name: t.name, tax_code: TAX_CODE(), metadata: { tier_id: t.id, instructor_id: t.instructor_id } }, account);
+    const p = await stripe('products', { name: t.name, tax_code: TAX_CODE(), metadata: { kind: 'instructor', tier_id: t.id, instructor_id: t.instructor_id } });
     product = p.id;
   }
-  const price = await stripe('prices', { product, currency: 'usd', unit_amount: t.price_cents, recurring: { interval: 'month' }, metadata: { tier_id: t.id } }, account);
-  if (t.stripe_price_id) await stripe(`prices/${t.stripe_price_id}`, { active: 'false' }, account).catch(() => null);
+  const price = await stripe('prices', { product, currency: 'usd', unit_amount: t.price_cents, recurring: { interval: 'month' }, metadata: { kind: 'instructor', tier_id: t.id } });
+  if (t.stripe_price_id) await stripe(`prices/${t.stripe_price_id}`, { active: 'false' }).catch(() => null);
   await db(`instructor_tiers?id=eq.${t.id}`, {
     method: 'PATCH',
     body: JSON.stringify({ stripe_product_id: product, stripe_price_id: price.id, stripe_price_cents: t.price_cents }),
@@ -152,13 +159,16 @@ export const cancelTargets = (rows: any[]) =>
 // Stripe's answer when the subscription is already over: fine to mark it canceled.
 export const alreadyGone = (message: string) => /no such subscription|already been canceled|status of canceled/i.test(message);
 
-// The connected account's customer portal settings (made once).
-async function portalConfig(account: string) {
-  const list = await stripe('billing_portal/configurations?active=true&limit=1', undefined, account);
-  if (list.data?.[0]) return list.data[0].id as string;
+// Our own customer portal settings for instructor subscriptions (made once,
+// marked kind=instructor so the organizer plans' portal settings aren't used).
+async function portalConfig() {
+  const list = await stripe('billing_portal/configurations?active=true&limit=100');
+  const mine = (list.data ?? []).find((c: any) => c.metadata?.kind === 'instructor');
+  if (mine) return mine.id as string;
   const c = await stripe(
     'billing_portal/configurations',
     {
+      metadata: { kind: 'instructor' },
       business_profile: { privacy_policy_url: 'https://scribblegolfclub.com/privacy/', terms_of_service_url: 'https://scribblegolfclub.com/terms/' },
       features: {
         invoice_history: { enabled: 'true' },
@@ -166,7 +176,6 @@ async function portalConfig(account: string) {
         subscription_cancel: { enabled: 'true', mode: 'at_period_end' },
       },
     },
-    account,
   );
   return c.id as string;
 }
@@ -193,20 +202,20 @@ async function handler(req: Request) {
         : [];
       const problem = checkoutProblem({ me: user.id, tier, inst, existing });
       if (problem) return json({ error: problem }, 400);
-      const account = inst.stripe_account_id as string;
-      const [customer, price] = await Promise.all([customerFor(user, account), priceFor(tier, account)]);
-      const session = await stripe('checkout/sessions', checkoutBody({ customer, price, me: user.id, tier, back }), account);
+      const [customer, price] = await Promise.all([customerFor(user), priceFor(tier)]);
+      const session = await stripe('checkout/sessions', checkoutBody({ customer, price, me: user.id, tier, back, destination: inst.stripe_account_id }));
       return json({ url: session.url });
     }
 
     if (action === 'portal') {
       if (!instructorId) return json({ error: 'Which instructor?' }, 400);
-      const [inst] = await db(`instructor_profiles?user_id=eq.${encodeURIComponent(instructorId)}&select=stripe_account_id`);
-      const account = inst?.stripe_account_id;
-      const [row] = account ? await db(`instructor_customers?user_id=eq.${user.id}&account_id=eq.${encodeURIComponent(account)}&select=customer_id`) : [];
+      const [paid] = await db(
+        `instructor_subscriptions?instructor_id=eq.${encodeURIComponent(instructorId)}&subscriber_id=eq.${user.id}&source=eq.stripe&select=id`,
+      );
+      const [row] = paid ? await db(`instructor_customers?user_id=eq.${user.id}&account_id=eq.${PLATFORM}&select=customer_id`) : [];
       if (!row) return json({ error: 'No paid subscription with this instructor.' }, 404);
-      const configuration = await portalConfig(account);
-      const s = await stripe('billing_portal/sessions', { customer: row.customer_id, return_url: back, configuration }, account);
+      const configuration = await portalConfig();
+      const s = await stripe('billing_portal/sessions', { customer: row.customer_id, return_url: back, configuration });
       return json({ url: s.url });
     }
 
@@ -215,19 +224,11 @@ async function handler(req: Request) {
         `instructor_subscriptions?or=(subscriber_id.eq.${user.id},instructor_id.eq.${user.id})&source=eq.stripe&select=id,instructor_id,source,status,stripe_subscription_id`,
       );
       const todo = cancelTargets(rows ?? []);
-      const ids = [...new Set(todo.map((r: any) => r.instructor_id))];
-      const accounts = new Map<string, string>();
-      if (ids.length) {
-        for (const p of await db(`instructor_profiles?user_id=in.(${ids.join(',')})&select=user_id,stripe_account_id`)) accounts.set(p.user_id, p.stripe_account_id);
-      }
       for (const r of todo) {
-        const account = accounts.get(r.instructor_id);
-        if (account) {
-          try {
-            await stripe(`subscriptions/${r.stripe_subscription_id}`, undefined, account, 'DELETE');
-          } catch (e) {
-            if (!alreadyGone((e as Error).message)) throw e;
-          }
+        try {
+          await stripe(`subscriptions/${r.stripe_subscription_id}`, undefined, 'DELETE');
+        } catch (e) {
+          if (!alreadyGone((e as Error).message)) throw e;
         }
         await db(`instructor_subscriptions?id=eq.${r.id}`, {
           method: 'PATCH',

@@ -1661,18 +1661,30 @@ docs/instructors.md.
 - Stripe Connect (built, test mode; supabase/instructor_payments.sql,
   `lib/instructor/payments.js` the only payment code, helpers tested in
   src/lib/instructorPayments.test.js; owner setup in docs/instructors.md).
-  Instructors get an Express account (`instructor-connect`: onboard /
-  status / dashboard / prices; Studio's payouts card, `payouts_ready`).
-  Each tier gets a Product + monthly Price on the instructor's account
-  (after saving tiers; a new price when the amount changes). Subscribe →
-  `instructor-checkout` (direct charge on the connected account,
-  `application_fee_percent` = PLATFORM_FEE_BPS / 100, copy in the function
-  kept equal by a test) → back to `/app/?instructor=ID&sub=done` (App.jsx
-  reopens the profile; the card polls until the row shows). Manage
-  subscription = Stripe's portal on that account. `instructor-webhook`
-  (Connect events, own secret `INSTRUCTOR_WEBHOOK_SECRET`, Verify JWT off)
-  is the only writer of paid rows and `payouts_ready`; the organizer
-  `stripe-webhook` is separate. The three functions use their own secret
+  Destination charges (the owner's call: Scribble pays Stripe's card fees
+  out of its 15%, so a $20 tier pays the instructor exactly $17): golfers
+  pay Scribble's own Stripe account and each invoice transfers the rest to
+  the instructor. Instructors get an Express account with only the
+  `transfers` capability (`instructor-connect`: onboard / status /
+  dashboard / prices; Studio's payouts card, `payouts_ready`). Each tier
+  gets a Product + monthly Price on Scribble's account (after saving
+  tiers; a new price when the amount changes). Subscribe →
+  `instructor-checkout` (`subscription_data.transfer_data.destination` =
+  instructor, `application_fee_percent` = PLATFORM_FEE_BPS / 100, copy in
+  the function kept equal by a test; one customer per golfer in
+  `instructor_customers` account_id 'platform') → back to
+  `/app/?instructor=ID&sub=done` (App.jsx reopens the profile; the card
+  polls until the row shows). Manage subscription = Stripe's portal (our
+  own config, metadata kind=instructor). `instructor-webhook` (Verify JWT
+  off) is the only writer of paid rows and `payouts_ready`: two Stripe
+  destinations to it, "Your account" (checkout / subscription / invoice
+  events, `INSTRUCTOR_WEBHOOK_SECRET`) and "Connected accounts"
+  (`account.updated`, `INSTRUCTOR_CONNECT_WEBHOOK_SECRET`); a subscription
+  counts only if `transfer_data.destination` is that instructor. The
+  organizer `stripe-webhook` is separate. fees.js: the instructor's share is
+  never reduced by card fees (`cardEstimate` / `platformNet` are Scribble's
+  side only); docs/instructors.md lists what Stripe charges Scribble.
+  The three functions use their own secret
   `STRIPE_CONNECT_KEY` (never STRIPE_SECRET_KEY, a restricted live key that
   can't do Connect; test sk_test_ now, full-access live key at launch).
   Paid Subscribe shows only with `paymentsLive()` (PAYMENTS_LIVE, compiled,

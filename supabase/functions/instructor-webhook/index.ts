@@ -1,21 +1,25 @@
-// Stripe Connect webhook for instructor subscriptions: the ONLY writer of
-// paid (source = 'stripe') rows in public.instructor_subscriptions, and of
+// Stripe webhook for instructor subscriptions: the ONLY writer of paid
+// (source = 'stripe') rows in public.instructor_subscriptions, and of
 // instructor_profiles.payouts_ready. Checks Stripe's signature first.
-// Separate from stripe-webhook (organizer plans), with its own secret.
+// Separate from stripe-webhook (organizer plans), with its own secrets.
+//
+// Destination charges: subscriptions live on Scribble's own account, so
+// their events come from "Your account"; only account.updated (an
+// instructor's payout setup) comes from "Connected accounts". Stripe sends
+// those two kinds through two separate destinations, each with its own
+// signing secret, both pointing at this function:
+//   INSTRUCTOR_WEBHOOK_SECRET          "Your account": checkout.session.completed,
+//     customer.subscription.created / updated / deleted, invoice.payment_failed
+//   INSTRUCTOR_CONNECT_WEBHOOK_SECRET  "Connected accounts": account.updated
+// (optional: without it the Studio's status check still keeps payouts_ready)
+// Both: Snapshot payloads, API version 2026-11-18.endive, URL
+//   https://qdnrmeipmggpxynggsnl.supabase.co/functions/v1/instructor-webhook
 //
 // Deploy: Supabase dashboard -> Edge Functions -> Deploy a new function ->
 // name it "instructor-webhook", paste this file, and turn OFF "Verify JWT"
 // (Stripe can't sign in; the signature check below is the lock).
 // Secrets: STRIPE_CONNECT_KEY (instructor payments' own key, not
-// STRIPE_SECRET_KEY), INSTRUCTOR_WEBHOOK_SECRET (whsec_... of THIS
-// endpoint, not the organizer one).
-// Stripe dashboard -> Developers -> Webhooks -> Add endpoint, choose
-// "Connected accounts" events, Snapshot payloads, API version
-// 2026-11-18.endive:
-//   https://qdnrmeipmggpxynggsnl.supabase.co/functions/v1/instructor-webhook
-// Events: checkout.session.completed, customer.subscription.created,
-// customer.subscription.updated, customer.subscription.deleted,
-// invoice.payment_failed, account.updated. See docs/instructors.md.
+// STRIPE_SECRET_KEY) and the two whsec_ above. See docs/instructors.md.
 
 const env = (k: string) => (globalThis as any).Deno?.env.get(k) ?? '';
 const TOLERANCE_S = 300;
@@ -53,6 +57,12 @@ const periodEnd = (sub: any) => {
   return end ? new Date(end * 1000).toISOString() : null;
 };
 
+// Which of our signing secrets this event is signed with (either works).
+export async function verifyAny(body: string, header: string | null, secrets: string[], nowS?: number) {
+  for (const sec of secrets.filter(Boolean)) if (await verifyStripeSignature(body, header, sec, nowS)) return true;
+  return false;
+}
+
 // A Stripe subscription -> our instructor_subscriptions row, or null when it
 // isn't one of ours (no metadata from instructor-checkout). Pure; tested.
 export function subscriptionRow(sub: any, livemode: boolean, deleted = false) {
@@ -72,12 +82,18 @@ export function subscriptionRow(sub: any, livemode: boolean, deleted = false) {
   };
 }
 
-// account.updated -> payouts_ready. Same rule as instructor-connect.
-export const payoutsReady = (a: any) => !!(a?.charges_enabled && a?.payouts_enabled);
+// account.updated -> payouts_ready. Same rule as instructor-connect (the
+// instructor's account only receives transfers).
+export const payoutsReady = (a: any) => !!(a?.capabilities?.transfers === 'active' && a?.payouts_enabled);
 
-async function stripe(path: string, account?: string) {
+// Where the subscription pays out (destination charges).
+export const destinationOf = (sub: any) => {
+  const d = sub?.transfer_data?.destination;
+  return typeof d === 'string' ? d : d?.id ?? null;
+};
+
+async function stripe(path: string) {
   const headers: Record<string, string> = { Authorization: `Bearer ${env('STRIPE_CONNECT_KEY')}` };
-  if (account) headers['Stripe-Account'] = account;
   const res = await fetch(`https://api.stripe.com/v1/${path}`, { headers });
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error?.message ?? `Stripe error ${res.status}`);
@@ -95,13 +111,13 @@ async function db(path: string, init: RequestInit = {}) {
   return text ? JSON.parse(text) : null;
 }
 
-// Write a subscription, but only when it really is on that instructor's
-// account (metadata alone isn't trusted for who gets paid access).
-async function save(sub: any, account: string, livemode: boolean, deleted = false) {
+// Write a subscription, but only when it really pays that instructor
+// (metadata alone isn't trusted for who gets paid access).
+async function save(sub: any, livemode: boolean, deleted = false) {
   const row = subscriptionRow(sub, livemode, deleted);
   if (!row) return;
   const [inst] = await db(`instructor_profiles?user_id=eq.${encodeURIComponent(row.instructor_id)}&select=stripe_account_id`);
-  if (!inst || inst.stripe_account_id !== account) return;
+  if (!inst || !inst.stripe_account_id || inst.stripe_account_id !== destinationOf(sub)) return;
   // The golfer deleted their account (their subscription was canceled first).
   const [golfer] = await db(`public_profiles?id=eq.${encodeURIComponent(row.subscriber_id)}&select=id`);
   if (!golfer) return;
@@ -121,30 +137,29 @@ async function handler(req: Request) {
   if (!env('STRIPE_CONNECT_KEY')) return new Response('STRIPE_CONNECT_KEY secret is missing', { status: 500 });
   if (req.method !== 'POST') return new Response('POST only', { status: 405 });
   const body = await req.text();
-  if (!(await verifyStripeSignature(body, req.headers.get('Stripe-Signature'), env('INSTRUCTOR_WEBHOOK_SECRET')))) {
+  const secrets = [env('INSTRUCTOR_WEBHOOK_SECRET'), env('INSTRUCTOR_CONNECT_WEBHOOK_SECRET')];
+  if (!(await verifyAny(body, req.headers.get('Stripe-Signature'), secrets))) {
     return new Response('Bad signature', { status: 400 });
   }
   const event = JSON.parse(body);
   const o = event.data?.object ?? {};
-  const account: string = event.account ?? '';
   try {
     switch (event.type) {
       case 'checkout.session.completed': {
-        if (o.mode !== 'subscription' || o.metadata?.kind !== 'instructor' || !o.subscription || !account) break;
-        await save(await stripe(`subscriptions/${o.subscription}`, account), account, !!event.livemode);
+        if (o.mode !== 'subscription' || o.metadata?.kind !== 'instructor' || !o.subscription) break;
+        await save(await stripe(`subscriptions/${o.subscription}`), !!event.livemode);
         break;
       }
       case 'customer.subscription.created':
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted': {
-        if (!account) break;
-        await save(o, account, !!event.livemode, event.type === 'customer.subscription.deleted');
+        await save(o, !!event.livemode, event.type === 'customer.subscription.deleted');
         break;
       }
       case 'invoice.payment_failed': {
         const subId = o.subscription ?? o.parent?.subscription_details?.subscription;
-        if (!subId || !account) break;
-        await save(await stripe(`subscriptions/${subId}`, account), account, !!event.livemode);
+        if (!subId) break;
+        await save(await stripe(`subscriptions/${subId}`), !!event.livemode);
         break;
       }
       case 'account.updated': {

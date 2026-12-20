@@ -1,9 +1,10 @@
 // Instructor subscription money math. Pure, integer cents, no network.
 //
 // Platform fee: we keep PLATFORM_FEE_BPS (basis points, 1500 = 15%) of each
-// subscription payment; the instructor gets the rest. Card processing fees
-// (Stripe) come out separately once payments are live; here they are only an
-// estimate, and the dashboard labels them as one.
+// subscription payment; the instructor gets the rest, whole. Scribble pays
+// Stripe's card fees out of its 15% (destination charges on our account; the
+// owner's call, Dec 2026), so instructors never see a card fee. The card fee
+// here is only an estimate of what Scribble nets (`platformNet`).
 
 export const PLATFORM_FEE_BPS = 1500; // 15%
 export const MIN_PRICE_CENTS = 100; // $1
@@ -60,11 +61,13 @@ export function monthlyEarnings(subs, tiers, feeBps = PLATFORM_FEE_BPS) {
     card += cardFeeEstimate(p);
     paying += 1;
   }
-  return { paying, gross, platform, instructor, cardEstimate: card, netEstimate: instructor - card };
+  // instructor: exactly what they're paid. cardEstimate / platformNet:
+  // Scribble's side only (its 15% minus the card fees it pays).
+  return { paying, gross, platform, instructor, cardEstimate: card, platformNet: platform - card };
 }
 
 // What a golfer pays and what the instructor keeps, for the tier editor.
 export function tierPreview(priceCents, feeBps = PLATFORM_FEE_BPS) {
   const { platform, instructor } = splitPayment(priceCents, feeBps);
-  return { platform, instructor, cardEstimate: cardFeeEstimate(priceCents) };
+  return { platform, instructor };
 }

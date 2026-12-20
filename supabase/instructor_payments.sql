@@ -21,7 +21,9 @@ alter table public.instructor_subscriptions add column if not exists updated_at 
 create unique index if not exists instructor_subscriptions_stripe_idx
   on public.instructor_subscriptions (stripe_subscription_id) where stripe_subscription_id is not null;
 
--- A golfer's Stripe customer on each instructor's connected account.
+-- A golfer's Stripe customer for instructor subscriptions. Subscriptions are
+-- destination charges on Scribble's own Stripe account, so account_id is
+-- 'platform' (kept apart from billing_customers, the organizer plans' key).
 create table if not exists public.instructor_customers (
   user_id uuid not null references auth.users (id) on delete cascade,
   account_id text not null,

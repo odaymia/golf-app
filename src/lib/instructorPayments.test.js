@@ -12,7 +12,7 @@ import {
   priceNeedsSync as checkoutPriceNeedsSync,
   safeReturn,
 } from '../../supabase/functions/instructor-checkout/index.ts';
-import { payoutsReady, subStatus, subscriptionRow, verifyStripeSignature } from '../../supabase/functions/instructor-webhook/index.ts';
+import { destinationOf, payoutsReady, subStatus, subscriptionRow, verifyAny, verifyStripeSignature } from '../../supabase/functions/instructor-webhook/index.ts';
 import { PLATFORM_FEE_BPS } from './instructor/fees.js';
 import { readBillingTestParam } from './plans.js';
 
@@ -36,6 +36,13 @@ describe('instructor webhook signature', () => {
     expect(await verifyStripeSignature(body, sign(body, now - 301), SECRET, now)).toBe(false);
     expect(await verifyStripeSignature(body, null, SECRET, now)).toBe(false);
     expect(await verifyStripeSignature(body, sign(body, now), '', now)).toBe(false);
+  });
+  it('takes either destination: Your account or Connected accounts', async () => {
+    const connect = 'whsec_connect_events';
+    expect(await verifyAny(body, sign(body, now), [SECRET, connect], now)).toBe(true);
+    expect(await verifyAny(body, sign(body, now, connect), [SECRET, connect], now)).toBe(true);
+    expect(await verifyAny(body, sign(body, now, connect), [SECRET, ''], now)).toBe(false);
+    expect(await verifyAny(body, sign(body, now, 'whsec_other'), [SECRET, connect], now)).toBe(false);
   });
 });
 
@@ -85,9 +92,13 @@ describe('payouts', () => {
     expect(payoutState({ id: 'acct_1', details_submitted: false })).toBe('incomplete');
     expect(payoutState({ id: 'acct_1', details_submitted: true, requirements: { currently_due: ['external_account'] } })).toBe('incomplete');
     expect(payoutState({ id: 'acct_1', details_submitted: true, requirements: { currently_due: [] } })).toBe('pending');
-    expect(payoutState({ id: 'acct_1', details_submitted: true, charges_enabled: true, payouts_enabled: true })).toBe('ready');
-    expect(payoutsReady({ charges_enabled: true, payouts_enabled: true })).toBe(true);
-    expect(payoutsReady({ charges_enabled: true, payouts_enabled: false })).toBe(false);
+    // payouts only (transfers): Scribble takes the card, so charges aren't needed
+    const ready = { id: 'acct_1', details_submitted: true, capabilities: { transfers: 'active' }, payouts_enabled: true };
+    expect(payoutState(ready)).toBe('ready');
+    expect(payoutState({ ...ready, capabilities: { transfers: 'pending' } })).toBe('pending');
+    expect(payoutsReady(ready)).toBe(true);
+    expect(payoutsReady({ ...ready, payouts_enabled: false })).toBe(false);
+    expect(payoutsReady({ charges_enabled: true, payouts_enabled: true })).toBe(false);
   });
   it('makes a new price only when there is none or the amount changed', () => {
     for (const f of [priceNeedsSync, checkoutPriceNeedsSync]) {
@@ -106,15 +117,21 @@ describe('checkout', () => {
     expect(feePercent()).toBe(15);
   });
   it('builds a monthly subscription with the fee, metadata and links back', () => {
-    const body = checkoutBody({ customer: 'cus_1', price: 'price_1', me: 'g1', tier, back: 'https://scribblegolfclub.com/app/?instructor=i1' });
+    const body = checkoutBody({ customer: 'cus_1', price: 'price_1', me: 'g1', tier, back: 'https://scribblegolfclub.com/app/?instructor=i1', destination: 'acct_9' });
     expect(body.mode).toBe('subscription');
     expect(body.line_items).toEqual([{ price: 'price_1', quantity: 1 }]);
     expect(body.subscription_data.application_fee_percent).toBe(15);
+    // destination charge: Scribble's account takes the card (and pays Stripe's fee), the instructor gets the rest
+    expect(body.subscription_data.transfer_data).toEqual({ destination: 'acct_9' });
+    expect(destinationOf({ transfer_data: { destination: 'acct_9' } })).toBe('acct_9');
+    expect(destinationOf({ transfer_data: { destination: { id: 'acct_9' } } })).toBe('acct_9');
+    expect(destinationOf({})).toBe(null);
     expect(body.subscription_data.metadata).toEqual({ kind: 'instructor', instructor_id: 'i1', subscriber_id: 'g1', tier_id: 't1' });
     expect(body.success_url).toBe('https://scribblegolfclub.com/app/?instructor=i1&sub=done');
     expect(body.cancel_url).toBe('https://scribblegolfclub.com/app/?instructor=i1&sub=cancel');
     const enc = formEncode(body);
     expect(enc).toContain('subscription_data%5Bapplication_fee_percent%5D=15');
+    expect(enc).toContain('subscription_data%5Btransfer_data%5D%5Bdestination%5D=acct_9');
     expect(enc).toContain('line_items%5B0%5D%5Bprice%5D=price_1');
   });
   it('refuses yourself, a tier that is off, unfinished payouts and double subscriptions', () => {

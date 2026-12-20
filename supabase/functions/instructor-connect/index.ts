@@ -6,7 +6,12 @@
 //               return { state: 'none' | 'incomplete' | 'pending' | 'ready' }
 //   dashboard - a one-time link to their Stripe Express dashboard (payouts)
 //   prices    - make / update a Stripe Product + monthly Price for each of
-//               their tiers on their connected account (after saving tiers)
+//               their tiers on Scribble's own account (after saving tiers)
+//
+// Money model (destination charges): golfers pay Scribble's Stripe account;
+// each payment moves 85% to the instructor's Express account and Scribble
+// keeps 15%, out of which Stripe's card fee is paid. So the instructor's
+// account only needs the "transfers" capability.
 //
 // Deploy: Supabase dashboard -> Edge Functions -> Deploy a new function ->
 // name it "instructor-connect", paste this file (Verify JWT can stay on).
@@ -72,7 +77,7 @@ async function db(path: string, init: RequestInit = {}) {
 //   ready      - golfers can pay them and money reaches their bank
 export function payoutState(account: any): 'none' | 'incomplete' | 'pending' | 'ready' {
   if (!account?.id) return 'none';
-  if (account.charges_enabled && account.payouts_enabled) return 'ready';
+  if (account.capabilities?.transfers === 'active' && account.payouts_enabled) return 'ready';
   if (!account.details_submitted || (account.requirements?.currently_due ?? []).length) return 'incomplete';
   return 'pending';
 }
@@ -91,26 +96,25 @@ export function safeReturn(url: unknown, appUrl: string, fallback = '/app/') {
   }
 }
 
-// Make sure one tier has a current monthly price on the connected account.
+// Make sure one tier has a current monthly price on Scribble's account.
 // Updates the product's name each time; a changed amount gets a new price
 // (Stripe prices can't change) and the old one is switched off.
-async function syncTier(t: any, account: string, instructorName: string) {
+async function syncTier(t: any, instructorName: string) {
   const name = `${instructorName}: ${t.name}`.slice(0, 120);
   let product = t.stripe_product_id;
   if (product) {
-    await stripe(`products/${product}`, { name, active: 'true' }, account);
+    await stripe(`products/${product}`, { name, active: 'true' });
   } else {
-    const p = await stripe('products', { name, tax_code: TAX_CODE(), metadata: { tier_id: t.id, instructor_id: t.instructor_id } }, account);
+    const p = await stripe('products', { name, tax_code: TAX_CODE(), metadata: { kind: 'instructor', tier_id: t.id, instructor_id: t.instructor_id } });
     product = p.id;
   }
   const patch: Record<string, unknown> = { stripe_product_id: product };
   if (priceNeedsSync(t)) {
     const price = await stripe(
       'prices',
-      { product, currency: 'usd', unit_amount: t.price_cents, recurring: { interval: 'month' }, metadata: { tier_id: t.id } },
-      account,
+      { product, currency: 'usd', unit_amount: t.price_cents, recurring: { interval: 'month' }, metadata: { kind: 'instructor', tier_id: t.id } },
     );
-    if (t.stripe_price_id) await stripe(`prices/${t.stripe_price_id}`, { active: 'false' }, account).catch(() => null);
+    if (t.stripe_price_id) await stripe(`prices/${t.stripe_price_id}`, { active: 'false' }).catch(() => null);
     patch.stripe_price_id = price.id;
     patch.stripe_price_cents = t.price_cents;
   }
@@ -150,7 +154,8 @@ async function handler(req: Request) {
           country: 'US',
           email: user.email,
           business_type: 'individual',
-          capabilities: { card_payments: { requested: 'true' }, transfers: { requested: 'true' } },
+          // Payouts only: golfers pay Scribble, Stripe moves the instructor's share here.
+          capabilities: { transfers: { requested: 'true' } },
           business_profile: { product_description: 'Golf instruction: subscriber-only tips, drills and swing reviews on Scribble Golf Club.' },
           metadata: { user_id: user.id },
         });
@@ -171,11 +176,10 @@ async function handler(req: Request) {
     }
 
     if (action === 'prices') {
-      if (!account) return json({ synced: 0, waiting: 'payouts' });
       const [pub] = await db(`public_profiles?id=eq.${user.id}&select=display_name,username`);
       const who = pub?.display_name || pub?.username || 'Instructor';
       const tiers = await db(`instructor_tiers?instructor_id=eq.${user.id}&select=*`);
-      for (const t of tiers) await syncTier(t, account, who);
+      for (const t of tiers) await syncTier(t, who);
       return json({ synced: tiers.length });
     }
 

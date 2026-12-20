@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { splitPayment, parsePrice, priceProblem, formatPrice, monthlyEarnings, cardFeeEstimate, PLATFORM_FEE_BPS } from './fees.js';
+import { splitPayment, parsePrice, priceProblem, formatPrice, monthlyEarnings, cardFeeEstimate, tierPreview, PLATFORM_FEE_BPS } from './fees.js';
 
 describe('splitPayment', () => {
   it('takes 15% and always sums to the price', () => {
@@ -57,6 +57,12 @@ describe('monthlyEarnings', () => {
     expect(e.platform + e.instructor).toBe(3998);
     expect(e.platform).toBe(149 + 449);
     expect(e.cardEstimate).toBe(cardFeeEstimate(999) + cardFeeEstimate(2999));
-    expect(e.netEstimate).toBe(e.instructor - e.cardEstimate);
+    // Scribble pays the card fees out of its share; the instructor keeps theirs whole.
+    expect(e.instructor).toBe(999 - 149 + (2999 - 449));
+    expect(e.platformNet).toBe(e.platform - e.cardEstimate);
+    expect(e.netEstimate).toBeUndefined();
+  });
+  it('a $20 tier pays the instructor exactly $17', () => {
+    expect(tierPreview(2000)).toEqual({ platform: 300, instructor: 1700 });
   });
 });
