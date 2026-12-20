@@ -18,12 +18,13 @@ export function appKind({ platform = 'web', standalone = false } = {}) {
 export const appTag = (kind) => `${kind} ${APP_VERSION}`;
 
 // Dashboard wording for a saved tag ('old' = an app from before versions
-// were sent: an iPhone app older than 1.0.7, or a web page left open).
+// were sent: an iPhone app older than 1.0.7, or a web page that hasn't
+// reloaded since the update).
 export function appLabel(tag) {
   if (!tag) return '';
-  if (tag === 'old') return 'Older app (before 1.0.7)';
+  if (tag === 'old') return 'Old version';
   const [kind, version = ''] = tag.split(' ');
-  const name = { iphone: 'iPhone app', android: 'Android app', homescreen: 'Home screen web app', browser: 'Browser' }[kind] ?? kind;
+  const name = { iphone: 'iPhone', android: 'Android', homescreen: 'Home screen', browser: 'Browser' }[kind] ?? kind;
   return kind === 'iphone' || kind === 'android' ? `${name} ${version}`.trim() : name;
 }
 

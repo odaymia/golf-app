@@ -9,10 +9,10 @@ describe('app version', () => {
     expect(appKind()).toBe('browser');
   });
   it('labels it for the dashboard', () => {
-    expect(appLabel(appTag('iphone'))).toBe(`iPhone app ${APP_VERSION}`);
+    expect(appLabel(appTag('iphone'))).toBe(`iPhone ${APP_VERSION}`);
     expect(appLabel(appTag('browser'))).toBe('Browser');
-    expect(appLabel(appTag('homescreen'))).toBe('Home screen web app');
-    expect(appLabel('old')).toBe('Older app (before 1.0.7)');
+    expect(appLabel(appTag('homescreen'))).toBe('Home screen');
+    expect(appLabel('old')).toBe('Old version');
     expect(appLabel(null)).toBe('');
   });
   it('knows when the app is too old', () => {

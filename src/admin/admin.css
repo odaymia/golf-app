@@ -83,3 +83,4 @@ section.ad-card { margin-bottom: 16px; }
 .ad-note-line { margin: 4px 0 8px; padding: 8px 12px; border-radius: 10px; background: #f4f1e8; font-size: 13.5px; }
 .ad-drawer .ad-table td:first-child { white-space: nowrap; }
 .ad-warn { color: #9a3b00; font-weight: 600; }
+.ad-app { white-space: nowrap; }

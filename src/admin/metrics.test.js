@@ -75,7 +75,7 @@ describe('users table', () => {
     expect(csv[0]).toBe('Name,Username,Email,Joined,Last opened,Active days (30),Leagues/tournaments,Minutes in app (30),App,Free for life');
     expect(csv[1]).toBe('Omar Daymia,omar,o@x.com,2026-10-01,2026-11-22,20,3,,,');
     expect(usersCsv([{ ...users[0], minutes_30: 95 }]).split('\n')[1]).toMatch(/,3,95,,$/);
-    expect(usersCsv([{ ...users[0], app: 'iPhone app 1.0.7' }]).split('\n')[1]).toMatch(/,3,,iPhone app 1.0.7,$/);
+    expect(usersCsv([{ ...users[0], app: 'iPhone 1.0.7' }]).split('\n')[1]).toMatch(/,3,,iPhone 1.0.7,$/);
     expect(usersCsv([{ ...users[1], free_since: '2026-12-04', free_note: 'Club pro' }]).split('\n')[1]).toMatch(/,1,,,Club pro$/);
   });
 });

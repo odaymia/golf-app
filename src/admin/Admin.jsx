@@ -421,7 +421,13 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
                   <td className="num">{u.active_days_30 ?? 0}</td>
                   <td className="num">{u.leagues ?? 0}</td>
                   <td className="num">{u.minutes_30 == null ? '–' : minutesText(u.minutes_30)}</td>
-                  <td className={u.app.startsWith('Older') ? 'ad-warn' : ''}>{u.app || <span className="ad-muted">–</span>}</td>
+                  <td className="ad-app">
+                    {u.app === 'Old version' ? (
+                      <span className="ad-warn" title="An iPhone app before 1.0.7, or a web page that hasn't reloaded since the update">Old version</span>
+                    ) : (
+                      u.app || <span className="ad-muted" title="Hasn't opened Scribble since app versions were added (Dec 19)">Not yet</span>
+                    )}
+                  </td>
                   <td className="num" onClick={(e) => e.stopPropagation()}>
                     {u.free_since && <span title={u.free_note || undefined}>Since {shortDate(u.free_since.slice(0, 10))}{u.free_note ? ` · ${u.free_note}` : ''} </span>}
                     {free && (
