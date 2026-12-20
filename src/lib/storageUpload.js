@@ -20,10 +20,14 @@ async function authHeaders() {
   return { Authorization: `Bearer ${token}`, apikey: sb.SUPABASE_KEY };
 }
 
-// One XHR. Resolves { status, headers(name), text }; status 0 = no signal.
-function send(method, url, headers, body, onUpload) {
+// One XHR. Resolves { status, headers(name), text }; status 0 = no signal,
+// -1 = cancelled (signal aborted).
+function send(method, url, headers, body, onUpload, signal) {
   return new Promise((resolve) => {
+    if (signal?.aborted) return resolve({ status: -1, header: () => null, text: '' });
     const xhr = new XMLHttpRequest();
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true });
+    xhr.onabort = () => resolve({ status: -1, header: () => null, text: '' });
     xhr.open(method, url);
     for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
     if (onUpload && xhr.upload) xhr.upload.onprogress = (e) => e.lengthComputable && onUpload(e.loaded);
@@ -38,7 +42,15 @@ function send(method, url, headers, body, onUpload) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+export class UploadCancelled extends Error {
+  constructor() {
+    super('Cancelled.');
+    this.name = 'AbortError';
+  }
+}
+
 function failure(res) {
+  if (res.status === -1) return new UploadCancelled();
   if (res.status === 0) return new Error('No signal. Check your connection and try again.');
   if (res.status === 413) return new Error('That file is too big to upload.');
   let msg = '';
@@ -60,7 +72,7 @@ async function withRetries(run) {
   }
 }
 
-async function uploadSimple(bucket, path, blob, contentType, onProgress) {
+async function uploadSimple(bucket, path, blob, contentType, onProgress, signal) {
   const url = `${storageUrl()}/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`;
   await withRetries(async () =>
     send(
@@ -69,12 +81,13 @@ async function uploadSimple(bucket, path, blob, contentType, onProgress) {
       { ...(await authHeaders()), 'Content-Type': contentType, 'cache-control': 'max-age=31536000', 'x-upsert': 'false' },
       blob,
       (sent) => onProgress?.(sent / blob.size),
+      signal,
     ),
   );
   onProgress?.(1);
 }
 
-async function uploadResumable(bucket, path, blob, contentType, onProgress) {
+async function uploadResumable(bucket, path, blob, contentType, onProgress, signal) {
   const base = `${storageUrl()}/upload/resumable`;
   const created = await withRetries(async () =>
     send('POST', base, {
@@ -83,7 +96,7 @@ async function uploadResumable(bucket, path, blob, contentType, onProgress) {
       'Upload-Length': String(blob.size),
       'Upload-Metadata': tusMetadata({ bucketName: bucket, objectName: path, contentType, cacheControl: '31536000' }),
       'x-upsert': 'false',
-    }),
+    }, null, null, signal),
   );
   let location = created.header('Location');
   if (!location) throw new Error('Upload failed (no upload address).');
@@ -98,6 +111,7 @@ async function uploadResumable(bucket, path, blob, contentType, onProgress) {
       { ...(await authHeaders()), 'Tus-Resumable': '1.0.0', 'Upload-Offset': String(start), 'Content-Type': 'application/offset+octet-stream' },
       blob.slice(start, end),
       (sent) => onProgress?.((start + sent) / blob.size),
+      signal,
     );
     if (res.status === 204 || res.status === 200) {
       offset = Number(res.header('Upload-Offset')) || end;
@@ -108,18 +122,19 @@ async function uploadResumable(bucket, path, blob, contentType, onProgress) {
     // 409 = the server has a different offset (a piece got through after all).
     if (!(res.status === 409 || retryable(res.status)) || attempt >= MAX_TRIES) throw failure(res);
     await wait(retryDelay(attempt++));
+    if (signal?.aborted) throw new UploadCancelled();
     // Ask where to carry on from.
-    const head = await send('HEAD', location, { ...(await authHeaders()), 'Tus-Resumable': '1.0.0' });
+    const head = await send('HEAD', location, { ...(await authHeaders()), 'Tus-Resumable': '1.0.0' }, null, null, signal);
     if (head.status >= 200 && head.status < 300) offset = Number(head.header('Upload-Offset')) || offset;
     else if (!retryable(head.status)) throw failure(head);
   }
   onProgress?.(1);
 }
 
-// onProgress(fraction 0-1).
-export function uploadFile(bucket, path, blob, { contentType, onProgress } = {}) {
+// onProgress(fraction 0-1). signal (AbortSignal) cancels: throws UploadCancelled.
+export function uploadFile(bucket, path, blob, { contentType, onProgress, signal } = {}) {
   const type = contentType || blob.type || 'application/octet-stream';
   return blob.size >= RESUMABLE_FROM
-    ? uploadResumable(bucket, path, blob, type, onProgress)
-    : uploadSimple(bucket, path, blob, type, onProgress);
+    ? uploadResumable(bucket, path, blob, type, onProgress, signal)
+    : uploadSimple(bucket, path, blob, type, onProgress, signal);
 }

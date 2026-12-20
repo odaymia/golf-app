@@ -15,6 +15,12 @@ describe('push notification text', () => {
     expect(pushText(n('message', { body: 'Tee time is 8:10' }), 'Mike')).toBe('Mike: Tee time is 8:10');
     expect(pushText(n('league_invite', { body: 'Thanksgiving Cup' }), 'Mike')).toBe('Mike added you to Thanksgiving Cup. Accept it on your Golf home screen.');
     expect(pushText(n('follow'), '')).toBe('Someone started following you.');
+    // Videos and photos in a chat.
+    expect(pushText(n('message', { body: 'Video' }), 'Sean')).toBe('Sean sent a video');
+    expect(pushText(n('message', { body: 'Ajji’s · Video' }), 'Sean')).toBe('Sean sent a video in Ajji’s');
+    expect(pushText(n('message', { body: 'Ajji’s · Video: Pured it' }), 'Sean')).toBe('Sean sent a video in Ajji’s: Pured it');
+    expect(pushText(n('message', { body: 'Ajji’s · Photo' }), 'Sean')).toBe('Sean sent a photo in Ajji’s');
+    expect(pushText(n('message', { body: 'Ajji’s · Videos tonight?' }), 'Sean')).toBe('Sean: Ajji’s · Videos tonight?');
     expect(pushText(n('mystery'), 'Mike')).toBe('');
   });
   it('pushes new notifications, and updated ones only when they came back unread', () => {

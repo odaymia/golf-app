@@ -90,19 +90,21 @@ describe('club chat', () => {
   describe('reactions', () => {
     const r = (userId, reaction, at) => ({ userId, reaction, at });
     it('counts each kind in a fixed order and knows mine', () => {
-      const t = reactionTally([r('a', 'haha', '2'), r('me', 'like', '3'), r('b', 'like', '1')], 'me');
+      // Old app versions' 'like' / 'haha' show as the emoji, mixed with new ones.
+      const t = reactionTally([r('a', 'haha', '2'), r('me', 'like', '3'), r('b', '❤️', '1'), r('c', '🔥', '4')], 'me');
       expect(t.list.map((x) => [x.key, x.count, x.mine])).toEqual([
-        ['like', 2, true],
-        ['haha', 1, false],
+        ['❤️', 2, true],
+        ['😂', 1, false],
+        ['🔥', 1, false],
       ]);
       expect(t.list[0].users).toEqual(['b', 'me']);
-      expect(t.mine).toBe('like');
+      expect(t.mine).toBe('❤️');
       expect(reactionTally([], 'me')).toEqual({ list: [], mine: null });
     });
     it('the same one again takes it back', () => {
-      expect(nextReaction('like', 'like')).toBe(null);
-      expect(nextReaction('like', 'haha')).toBe('haha');
-      expect(nextReaction(null, 'wow')).toBe('wow');
+      expect(nextReaction('❤️', '❤️')).toBe(null);
+      expect(nextReaction('❤️', '😂')).toBe('😂');
+      expect(nextReaction(null, '🔥')).toBe('🔥');
     });
   });
 

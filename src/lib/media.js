@@ -1,5 +1,5 @@
 // Prepare photos and videos on the phone before upload. Browser-only.
-import { videoPlan } from './upload.js';
+import { VIDEO_BITRATE, videoPlan } from './upload.js';
 
 function canvasToBlob(canvas, quality) {
   return new Promise((resolve, reject) =>
@@ -95,14 +95,20 @@ export function canShrinkVideo() {
 // Re-encode to 720p H.264 MP4 (see videoPlan in upload.js) with Mediabunny,
 // loaded only when a video is posted. Returns null when it isn't worth it or
 // can't be done here (the original is uploaded then). onProgress(0-1).
-export async function shrinkVideo(file, onProgress) {
+// convert: also re-encode a video that isn't H.264 (an iPhone's HEVC .mov),
+// so every phone can play it (club chats).
+export async function shrinkVideo(file, onProgress, { convert = false, signal } = {}) {
   const mb = await import('mediabunny');
   const input = new mb.Input({ source: new mb.BlobSource(file), formats: [mb.MP4, mb.QTFF, mb.WEBM, mb.MATROSKA] });
   try {
     const track = await input.getPrimaryVideoTrack();
     if (!track) return null;
     const duration = await input.computeDuration();
-    const plan = videoPlan({ width: track.displayWidth, height: track.displayHeight, duration, size: file.size });
+    let plan = videoPlan({ width: track.displayWidth, height: track.displayHeight, duration, size: file.size });
+    if (!plan.shrink && convert && track.codec !== 'avc') {
+      const even = (n) => Math.max(2, 2 * Math.round(n / 2));
+      plan = { shrink: true, width: even(track.displayWidth), height: even(track.displayHeight), bitrate: VIDEO_BITRATE };
+    }
     if (!plan.shrink) return null;
     const ok = await mb.canEncodeVideo('avc', { width: plan.width, height: plan.height, bitrate: plan.bitrate });
     if (!ok) return null;
@@ -117,9 +123,16 @@ export async function shrinkVideo(file, onProgress) {
     // Never drop the picture or the sound to save space.
     if (!conversion.isValid || conversion.discardedTracks.some((d) => d.track.isVideoTrack() || d.track.isAudioTrack())) return null;
     conversion.onProgress = (p) => onProgress?.(p);
-    await conversion.execute();
+    if (signal?.aborted) throw abortError();
+    signal?.addEventListener('abort', () => conversion.cancel(), { once: true });
+    try {
+      await conversion.execute();
+    } catch (e) {
+      if (signal?.aborted) throw abortError();
+      throw e;
+    }
     const blob = new Blob([output.target.buffer], { type: 'video/mp4' });
-    return { blob, width: plan.width, height: plan.height };
+    return { blob, width: plan.width, height: plan.height, converted: track.codec !== 'avc' };
   } finally {
     input.dispose?.();
   }
@@ -129,7 +142,10 @@ export async function shrinkVideo(file, onProgress) {
 // the file as is; grab a frame as the cover for the grid. onShrink(0-1) while
 // shrinking (only called when it does). shrink: false keeps the original
 // (swing reviews: the instructor wants every detail).
-export async function prepareVideo(file, { onShrink, shrink = true } = {}) {
+const abortError = () => Object.assign(new Error('Cancelled.'), { name: 'AbortError' });
+
+// convert / signal: see shrinkVideo (club chats).
+export async function prepareVideo(file, { onShrink, shrink = true, convert = false, signal } = {}) {
   let info = null;
   let readError = null;
   try {
@@ -140,9 +156,11 @@ export async function prepareVideo(file, { onShrink, shrink = true } = {}) {
   let shrunk = null;
   if (shrink && canShrinkVideo()) {
     try {
-      shrunk = await shrinkVideo(file, onShrink);
-      if (shrunk && shrunk.blob.size >= file.size) shrunk = null;
+      shrunk = await shrinkVideo(file, onShrink, { convert, signal });
+      // A converted (HEVC -> H.264) copy is kept even when a little bigger.
+      if (shrunk && shrunk.blob.size >= file.size && !(convert && shrunk.converted)) shrunk = null;
     } catch (e) {
+      if (e?.name === 'AbortError') throw e;
       console.warn('Could not shrink video; uploading the original.', e);
       shrunk = null;
     }

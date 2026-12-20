@@ -673,18 +673,68 @@ with Course accounts below (the old "clubs" table).
   picture, removes people and deletes it; anyone can leave. When the owner
   leaves, the longest-serving member takes over; the last one out deletes
   it (`crew_member_gone`). Delete your own messages (tap them).
-- Tapping a message (supabase/chat_extras.sql; helpers in lib/crewChat.js,
-  tested): **reactions** (heart, !!, HA; drawn, no emoji; one per person
-  per message, `message_reactions` via `react_message()`; tap the same one
-  to take it back, a chip under the message to switch to it; double tap
-  likes), who reacted, **Pin / Unpin** (club chats only, anyone in the
-  club, 3 at most; `messages.pinned_at/pinned_by` via `pin_message()`; a
-  bar under the top shows them, tap to jump and cycle), and on my own
-  messages **Seen by** (`chat_seen_times()`: when each member last opened
-  the chat; people with read receipts off never show and turning mine off
-  hides everyone's; also under my latest message). The chat still opens
-  before chat_extras.sql is run (select *, errors ignored). No
-  notifications for reactions or pins.
+- Chat screen (redesign Dec 2026, `CrewChat.jsx`; styles in the "Club chat"
+  block at the end of src/scorecard.css; colors header #102C24, mine
+  #16392D, theirs #E8EDE7, background #F7F8F4, lime #DDF49B): `.cc` is
+  fixed to the visual viewport (`--cc-top` / `--cc-h`), so the dark header
+  (club photo, name ›, "N members" → club info; `BannerArt`; lime **Invite**
+  = `InviteSheet`: add Scribble members or share the app invite) and the
+  composer stay put with the keyboard up; the composer sits above the bottom
+  menu when the keyboard is down (`cc-kb` drops that room; Android's
+  `html.typing` counts). The status bar goes light while it's open
+  (`SystemBars` DARK on the phone, theme-color on the web). Date lines
+  (Today / Yesterday / date), groups (`groupMessages`: same person, same
+  day, under 10 min: photo, name in their `memberColor` and time on the
+  first only; none for my own), bubbles up to 76% wide. Composer: lime-ish
+  +, a growing textarea, gallery icon, round send; the unsent draft is kept
+  per chat in localStorage (`draftKey`). Older messages load 40 at a time
+  when scrolled near the top (`listCrewMessages({ before })`,
+  `mergeMessages` keeps them while the latest page refreshes); new ones
+  follow you at the bottom, else a "N new messages" pill.
+- Live: `subscribeCrewChat` (Supabase Realtime on messages + reactions,
+  RLS decides who gets what) reloads on any change; the 4 s check stays as a
+  fallback (15 s once Realtime is connected).
+- Message gestures: long press (or right click) opens `MessageMenu`: six
+  emoji (`QUICK_REACTIONS`, more under +), Reply, Copy, Edit (my text
+  messages, `edit_message()`, "Edited"), Pin / Unpin (3 at most), Save video,
+  Delete (mine), Report / Block (others'), Seen by on mine. Double tap = ❤️.
+  Swipe right = reply (`isReplySwipe`): `messages.reply_to`, the quote shows
+  inside the reply (tap to jump; older quoted messages come with the page,
+  `quoted`). Reactions: emoji (any one per person per message), white pills
+  under the bubble with a count; tapping one opens `ReactorsSheet` (who,
+  Remove mine). Older app versions' 'like' / 'wow' / 'haha' show as ❤️ 😮
+  😂 (`reactionEmoji`). Pins and Seen by work as before
+  (supabase/chat_extras.sql; `chat_seen_times()`, read receipts rules).
+  "Seen by everyone" shows under my latest message.
+- The + sheet (`AddSheet`): Camera, Photo library, Share a casual round
+  (the round plan), Share a tournament / Share a league (`EventSheet kind`),
+  Create a poll. Round plans and tournaments/leagues show as golf invitation
+  cards (`InviteCard`: course drawing `CourseArt`, name, day and tee time,
+  status from `planStatus` / `eventStatus`: spots left, Full, Sign-up
+  closed, Under way, Finished, No longer available). Tapping the card opens
+  a sheet with the existing PlanCard / EventCard (Details, I'm in / I'm out);
+  the card itself never signs anyone up.
+- Photos and videos (supabase/chat_redesign.sql): new ones go to the
+  private `chat` storage bucket, `<conversation>/<sender>/<file>`, readable
+  only by the chat's members (signed links, cached an hour); older photos
+  stay in `media`, and before the SQL is run photos still go there. Picked
+  from the gallery icon, the camera or the + sheet, shown first in
+  `MediaSheet` (caption; a video over `CHAT_VIDEO_MAX_SECONDS` 180 s is
+  refused before shrinking), then sent with progress, Cancel and Try again
+  (`UploadRow`): `prepareVideo(file, { convert: true, signal })` shrinks to
+  720p H.264 and converts HEVC/MOV even when small; the shrunk copy is kept
+  for Try again; `CHAT_VIDEO_MAX_MB` 100 after shrinking (the bucket is
+  100 MB; Supabase's project-wide upload limit must allow it). In the chat
+  (`ChatVideo`): the cover with a play button and the length; only tapping
+  loads and plays it; one plays at a time; pauses when scrolled away; the
+  player's controls go full screen; Save video in the menu. A video's body
+  is "Video" / "Video: caption", so push reads "Sean sent a video in Club"
+  (`mediaMessage` / `pushText` in send-push, tested in sendPush.test.js).
+- Run supabase/chat_redesign.sql (replies, edits, emoji, video kind, the
+  `chat` bucket and its policies, Realtime); the chat opens and sends text
+  before it's run, and says what's missing for the rest. If chat_extras.sql
+  is run again, run chat_redesign.sql again after it. Helpers tested in
+  src/lib/crewChat.test.js and crewChatRedesign.test.js.
 - Rules tested in PGlite during development (scratch script, not in the repo).
 
 ## Club accounts

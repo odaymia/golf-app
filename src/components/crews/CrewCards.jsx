@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { voteMessage } from '../../lib/crews.js';
-import { namesText, planTally, planWhen, pollChoose, pollTally } from '../../lib/crewChat.js';
+import { eventStatus, namesText, planStatus, planTally, planWhen, pollChoose, pollTally, timeText } from '../../lib/crewChat.js';
 import { eventInfo, signUp, withdrawSignup } from '../../lib/leagueApi.js';
 import { eventDetails } from '../../lib/eventDetails.js';
 import { SIGNUP_CLOSED, signupCount, signupState } from '../../lib/signup.js';
 import { shortDate } from '../../lib/display.js';
+import { ChatIcon, CourseArt } from './chatIcons.jsx';
 
 // The special messages in a club chat: a poll, a round plan, a tournament
 // or league to sign up for. onChanged reloads the chat after a vote.
@@ -257,5 +258,111 @@ function EventDetailsSheet({ info, onClose }) {
       </div>
     </div>,
     document.body,
+  );
+}
+
+// A bottom sheet, drawn on the page (over the bottom menu). Used by the club
+// chat's sheets too (CrewSheets.jsx).
+export function Sheet({ title, onClose, children, closeLabel = 'Cancel', className = '' }) {
+  return createPortal(
+    <div className="sheet-backdrop" onClick={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <div className={`sheet crew-sheet ${className}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="crew-sheet-head">
+          <h2>{title}</h2>
+          <button className="btn btn-ghost" onClick={onClose}>
+            {closeLabel}
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// Tournament / league details, shared by the card and its sheet (one load
+// each time the chat opens a card).
+const infoCache = new Map(); // code -> { at, promise }
+function cachedInfo(code, fetchInfo) {
+  const hit = infoCache.get(code);
+  if (hit && Date.now() - hit.at < 30_000) return hit.promise;
+  const promise = fetchInfo(code).catch((e) => {
+    infoCache.delete(code);
+    throw e;
+  });
+  infoCache.set(code, { at: Date.now(), promise });
+  return promise;
+}
+
+// A golf invitation in the chat (a round plan, a tournament or a league): a
+// white card with a drawing of the course, the name, day and tee time, spots
+// left, and a lime arrow. Tapping opens the details with I'm in / I'm out;
+// tapping the card itself never signs anyone up.
+export function InviteCard({ m, meId, nameOf, onChanged, onOpenCourse, profile, onOpenLeague, fetchInfo = eventInfo, initial }) {
+  const d = m.data ?? {};
+  const isEvent = m.kind === 'event';
+  const [info, setInfo] = useState(initial);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!isEvent || !d.code) return;
+    cachedInfo(d.code, fetchInfo).then(setInfo, () => setInfo(null));
+  }, [isEvent, d.code, fetchInfo, open]);
+  const today = new Date().toLocaleDateString('en-CA');
+
+  let kind, title, when, course, status;
+  if (isEvent) {
+    const first = info?.rounds?.[0];
+    const date = first?.date ?? info?.firstRound?.date ?? d.date;
+    const tee = timeText(first?.teeSheet?.start ?? '');
+    kind = d.kind === 'tournament' ? 'Tournament' : 'League';
+    title = info?.name ?? d.name;
+    course = first?.course?.name ?? info?.firstRound?.course?.name ?? d.course ?? '';
+    when = [date ? shortDate(date) : '', tee].filter(Boolean).join(' · ');
+    status = eventStatus(info, info ? signupState(info.settings?.signup, info.players) : null, today);
+  } else {
+    const t = planTally(d, m.votes ?? [], meId);
+    kind = 'Round';
+    title = d.course || 'Round';
+    course = d.place ?? '';
+    when = planWhen(d);
+    status = planStatus(d, t, today);
+    if (t.mine === 'in') status = { ...status, label: `You’re in${status.label ? ` · ${status.label}` : ''}` };
+  }
+  const gone = status.state === 'gone';
+  const quiet = ['past', 'done', 'gone', 'started'].includes(status.state);
+  return (
+    <>
+      <button className={`cc-invite-card ${quiet ? 'quiet' : ''}`} onClick={() => !gone && setOpen(true)} aria-disabled={gone} aria-label={`${kind}: ${title}. ${when}. ${status.label}. Open details`}>
+        <span className="cc-ic-art">
+          <CourseArt seed={course || title} />
+        </span>
+        <span className="cc-ic-body">
+          <span className="cc-ic-text">
+            <strong>{title}</strong>
+            {when && <span className="cc-ic-when">{when}</span>}
+            <span className="cc-ic-status">{[isEvent && course ? course : kind === 'Round' ? '' : kind, status.label].filter(Boolean).join(' · ')}</span>
+          </span>
+          {!gone && (
+            <span className="cc-ic-go" aria-hidden="true">
+              <ChatIcon name="diag" size={20} strokeWidth={2.2} />
+            </span>
+          )}
+        </span>
+      </button>
+      {open && (
+        <Sheet
+          title={kind}
+          onClose={() => {
+            if (d.code) infoCache.delete(d.code);
+            setOpen(false);
+          }} closeLabel="Close" className="cc-invite-sheet">
+          {isEvent ? (
+            <EventCard m={m} meId={meId} nameOf={nameOf} onChanged={onChanged} profile={profile} onOpenLeague={onOpenLeague} fetchInfo={fetchInfo} initial={info} />
+          ) : (
+            <PlanCard m={m} meId={meId} nameOf={nameOf} onChanged={onChanged} onOpenCourse={onOpenCourse} />
+          )}
+        </Sheet>
+      )}
+    </>
   );
 }

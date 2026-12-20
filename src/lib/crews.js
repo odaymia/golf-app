@@ -106,8 +106,9 @@ export async function updateCrew(crew, { name, photoFile = null, meId }) {
 
 // --- The chat ---------------------------------------------------------------------
 
-// The latest messages, oldest first, each with its votes and reactions.
-// select('*') so the chat still opens before chat_extras.sql (pins) is run.
+// Messages, oldest first, each with its votes and reactions.
+// select('*') so the chat still opens before chat_extras.sql (pins) and
+// chat_redesign.sql (replies, edits) are run.
 const toMessage = (r, votes = [], reactions = []) => ({
   id: r.id,
   senderId: r.sender_id,
@@ -115,15 +116,48 @@ const toMessage = (r, votes = [], reactions = []) => ({
   body: r.body,
   data: r.data ?? null,
   createdAt: r.created_at,
-  photoUrl: r.kind === 'photo' ? mediaUrl(r.data?.path) : null,
+  editedAt: r.edited_at ?? null,
+  replyTo: r.reply_to ?? null,
+  photoUrl: r.kind === 'photo' && r.data?.bucket !== CHAT_BUCKET ? mediaUrl(r.data?.path) : null,
+  videoUrl: null,
+  posterUrl: null,
   pinnedAt: r.pinned_at ?? null,
   pinnedBy: r.pinned_by ?? null,
   votes: votes.filter((v) => v.message_id === r.id).map((v) => ({ userId: v.user_id, choice: v.choice, at: v.created_at })),
   reactions: reactions.filter((v) => v.message_id === r.id).map((v) => ({ userId: v.user_id, reaction: v.reaction, at: v.created_at })),
 });
 
-export async function listCrewMessages(conversationId, limit = 150) {
-  const rows = await call(supabase.from('messages').select('*').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(limit));
+// --- Files in the private chat bucket (chat_redesign.sql) ---
+// <conversation id>/<sender id>/<file>; readable only by the chat's members,
+// through signed links (kept for an hour, re-used while fresh).
+export const CHAT_BUCKET = 'chat';
+const SIGN_SECONDS = 3600;
+const signed = new Map(); // path -> { url, until }
+
+async function signChatPaths(paths) {
+  const now = Date.now();
+  const need = [...new Set(paths.filter(Boolean))].filter((p) => !(signed.get(p)?.until > now + 60_000));
+  if (need.length) {
+    const { data, error } = await supabase.storage.from(CHAT_BUCKET).createSignedUrls(need, SIGN_SECONDS);
+    if (!error)
+      for (const row of data ?? []) if (row.signedUrl && !row.error) signed.set(row.path, { url: row.signedUrl, until: now + SIGN_SECONDS * 1000 });
+  }
+  return (p) => signed.get(p)?.url ?? null;
+}
+
+async function withFiles(list) {
+  const chat = list.filter((m) => m.data?.bucket === CHAT_BUCKET);
+  if (!chat.length) return list;
+  const url = await signChatPaths(chat.flatMap((m) => [m.data.path, m.data.poster]));
+  return list.map((m) => {
+    if (m.data?.bucket !== CHAT_BUCKET) return m;
+    if (m.kind === 'photo') return { ...m, photoUrl: url(m.data.path) };
+    if (m.kind === 'video') return { ...m, videoUrl: url(m.data.path), posterUrl: url(m.data.poster) };
+    return m;
+  });
+}
+
+async function withVotesAndReactions(rows) {
   const ids = rows.map((r) => r.id);
   const voteIds = rows.filter((r) => ['poll', 'plan', 'event'].includes(r.kind)).map((r) => r.id);
   const [votes, reactions] = await Promise.all([
@@ -131,7 +165,26 @@ export async function listCrewMessages(conversationId, limit = 150) {
     // Missing before chat_extras.sql is run: no reactions yet.
     ids.length ? call(supabase.from('message_reactions').select('message_id, user_id, reaction, created_at').in('message_id', ids)).catch(() => []) : [],
   ]);
-  return rows.reverse().map((r) => toMessage(r, votes, reactions));
+  return withFiles(rows.map((r) => toMessage(r, votes, reactions)));
+}
+
+// A page of messages, oldest first: the latest `limit`, or the `limit`
+// before `before` (a created_at) when scrolling up. { messages, more, quoted }
+// quoted: messages that replies on this page answer but that aren't on it
+// ({ id: message }).
+export const PAGE_SIZE = 40;
+export async function listCrewMessages(conversationId, { limit = PAGE_SIZE, before = null } = {}) {
+  let q = supabase.from('messages').select('*').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(limit);
+  if (before) q = q.lt('created_at', before);
+  const rows = (await call(q)).reverse();
+  const have = new Set(rows.map((r) => r.id));
+  const missing = [...new Set(rows.map((r) => r.reply_to).filter((id) => id && !have.has(id)))];
+  const [messages, quotedRows] = await Promise.all([
+    withVotesAndReactions(rows),
+    missing.length ? call(supabase.from('messages').select('*').in('id', missing)).catch(() => []) : [],
+  ]);
+  const quoted = Object.fromEntries((await withFiles(quotedRows.map((r) => toMessage(r)))).map((m) => [m.id, m]));
+  return { messages, more: rows.length === limit, quoted };
 }
 
 // Pinned messages (club chats), newest pin first; they may be older than the
@@ -145,7 +198,7 @@ export async function listPinned(conversationId) {
   }
 }
 
-// 'like' | 'wow' | 'haha', or null to take mine back.
+// An emoji, or null to take mine back (old app versions send 'like' / 'wow' / 'haha').
 export function reactMessage(messageId, reaction) {
   return call(supabase.rpc('react_message', { p_message: messageId, p_reaction: reaction }));
 }
@@ -164,23 +217,121 @@ export async function chatSeenTimes(conversationId) {
   }
 }
 
-export function sendCrewMessage(conversationId, kind, data = null, text = '') {
-  return call(supabase.from('messages').insert({ conversation_id: conversationId, kind, data, body: messageBody(kind, data, text) }));
+const needsRedesignSql = (e) => /reply_to|edited_at|edit_message|kind_check|Bucket not found|bucket/i.test(e?.message ?? '');
+const redesignError = () => new Error('Replies and videos need the latest club chat update. Ask the owner to run supabase/chat_redesign.sql.');
+
+// replyTo: the id of the message this answers.
+export async function sendCrewMessage(conversationId, kind, data = null, text = '', replyTo = null) {
+  const row = { conversation_id: conversationId, kind, data, body: messageBody(kind, data, text) };
+  if (replyTo) row.reply_to = replyTo;
+  try {
+    return await call(supabase.from('messages').insert(row));
+  } catch (e) {
+    if (needsRedesignSql(e)) throw redesignError();
+    throw e;
+  }
 }
 
-export async function sendCrewPhoto(conversationId, meId, file, caption = '') {
+export async function editCrewMessage(id, body) {
+  try {
+    return await call(supabase.rpc('edit_message', { p_message: id, p_body: body }));
+  } catch (e) {
+    if (/edit_message/.test(e.message)) throw redesignError();
+    throw e;
+  }
+}
+
+const chatPath = (conversationId, meId, name) => `${conversationId}/${meId}/${name}`;
+
+// Photos go to the private chat bucket; before chat_redesign.sql is run, to
+// the shared media bucket as before.
+export async function sendCrewPhoto(conversationId, meId, file, caption = '', replyTo = null) {
   const { blob, width, height } = await prepareImage(file);
-  const path = `${meId}/clubs/${conversationId}/${Date.now()}.jpg`;
-  await call(supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
-  return sendCrewMessage(conversationId, 'photo', { path, width, height }, caption);
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  let data;
+  try {
+    const path = chatPath(conversationId, meId, `${stamp}.jpg`);
+    await call(supabase.storage.from(CHAT_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+    data = { path, width, height, bucket: CHAT_BUCKET };
+  } catch (e) {
+    if (!needsRedesignSql(e) && !/row-level security|not found/i.test(e.message)) throw e;
+    const path = `${meId}/clubs/${conversationId}/${stamp}.jpg`;
+    await call(supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+    data = { path, width, height };
+  }
+  return sendCrewMessage(conversationId, 'photo', data, caption, replyTo);
+}
+
+// A video: shrink to 720p H.264 (and convert an iPhone's HEVC) with
+// Mediabunny, check the limits, upload it and its cover frame to the private
+// chat bucket, then send the message. onProgress({ stage: 'shrinking' |
+// 'uploading', fraction }). signal cancels (throws an AbortError).
+export async function sendCrewVideo(conversationId, meId, file, { caption = '', replyTo = null, prepared = null, onProgress, signal } = {}) {
+  const [{ prepareVideo }, { uploadFile }, { videoProblem }] = await Promise.all([import('./media.js'), import('./storageUpload.js'), import('./crewChat.js')]);
+  const v =
+    prepared ??
+    (await prepareVideo(file, { convert: true, signal, onShrink: (f) => onProgress?.({ stage: 'shrinking', fraction: f }) }));
+  const problem = videoProblem({ size: v.blob.size, duration: v.duration });
+  if (problem) throw new Error(problem);
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const ext = v.type === 'video/quicktime' ? 'mov' : v.type === 'video/webm' ? 'webm' : 'mp4';
+  const path = chatPath(conversationId, meId, `${stamp}.${ext}`);
+  const poster = chatPath(conversationId, meId, `${stamp}.jpg`);
+  const total = v.blob.size + (v.poster?.size ?? 0);
+  try {
+    if (v.poster) await uploadFile(CHAT_BUCKET, poster, v.poster, { contentType: 'image/jpeg', signal });
+    await uploadFile(CHAT_BUCKET, path, v.blob, {
+      contentType: v.type,
+      signal,
+      onProgress: (f) => onProgress?.({ stage: 'uploading', fraction: ((v.poster?.size ?? 0) + f * v.blob.size) / total }),
+    });
+  } catch (e) {
+    if (e?.name !== 'AbortError' && /bucket|not found|row-level/i.test(e.message)) throw redesignError();
+    supabase.storage.from(CHAT_BUCKET).remove([poster, path]).catch(() => {});
+    throw e;
+  }
+  const data = {
+    path,
+    poster: v.poster ? poster : null,
+    width: v.width,
+    height: v.height,
+    duration: Math.round((v.duration || 0) * 10) / 10,
+    size: v.blob.size,
+    caption: String(caption ?? '').trim().slice(0, 300),
+    bucket: CHAT_BUCKET,
+  };
+  try {
+    return await sendCrewMessage(conversationId, 'video', data, caption, replyTo);
+  } catch (e) {
+    supabase.storage.from(CHAT_BUCKET).remove([poster, path]).catch(() => {});
+    throw e;
+  }
+}
+
+// Live updates (chat_redesign.sql adds the tables to Supabase Realtime): any
+// new, changed or deleted message in this chat, or any reaction I may see.
+// Returns a function that stops listening. onLive(true) once connected.
+export function subscribeCrewChat(conversationId, onChange, onLive) {
+  if (!supabase.channel) return () => {};
+  const ch = supabase
+    .channel(`club-chat:${conversationId}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, onChange)
+    .subscribe((status) => onLive?.(status === 'SUBSCRIBED'));
+  return () => {
+    supabase.removeChannel(ch);
+  };
 }
 
 export function voteMessage(messageId, choices) {
   return call(supabase.rpc('vote_message', { p_message: messageId, p_choices: choices }));
 }
 
-export function deleteCrewMessage(id) {
-  return call(supabase.from('messages').delete().eq('id', id));
+// Delete my message for everyone, and its files in the chat bucket.
+export async function deleteCrewMessage(m) {
+  const id = typeof m === 'string' ? m : m.id;
+  await call(supabase.from('messages').delete().eq('id', id));
+  if (m?.data?.bucket === CHAT_BUCKET) supabase.storage.from(CHAT_BUCKET).remove([m.data.path, m.data.poster].filter(Boolean)).catch(() => {});
 }
 
 export function markCrewRead(conversationId, meId) {

@@ -1,6 +1,8 @@
 -- Club chat extras: reactions, pinned messages and "Seen by".
 -- Paste into Supabase: SQL Editor -> New query -> Run. Safe to run again.
 -- Needs saves_messages.sql, read_receipts.sql and crews.sql first.
+-- chat_redesign.sql replaces react_message() (emoji reactions): if you run
+-- this file again, run chat_redesign.sql again after it.
 --
 -- Reactions: one per person per message, 'like' (a heart), 'wow' (!!) or
 --   'haha'. Reacting again with the same one takes it back; a different one

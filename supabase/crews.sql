@@ -35,7 +35,7 @@ create index if not exists crew_members_user_idx on public.crew_members (user_id
 
 alter table public.messages add column if not exists kind text not null default 'text';
 alter table public.messages drop constraint if exists messages_kind_check;
-alter table public.messages add constraint messages_kind_check check (kind in ('text', 'photo', 'poll', 'plan', 'event'));
+alter table public.messages add constraint messages_kind_check check (kind in ('text', 'photo', 'poll', 'plan', 'event', 'video')); -- video: chat_redesign.sql
 alter table public.messages add column if not exists data jsonb;
 
 -- Poll votes and round-plan answers ('in' / 'out'), one row per choice.

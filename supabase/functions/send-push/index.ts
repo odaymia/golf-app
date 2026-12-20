@@ -34,6 +34,14 @@ type Note = {
 
 // --- Pure helpers (tested in src/lib/sendPush.test.js) ---------------------
 
+// A message notification's body for a video or photo ("Video", "Video: caption",
+// "Photo", each maybe after "Club name · "), or null for anything else.
+export function mediaMessage(body: string) {
+  const m = /^(?:(.*?) · )?(Video|Photo)(?:: ([\s\S]*))?$/.exec(body);
+  if (!m) return null;
+  return { club: m[1] ?? '', kind: m[2].toLowerCase(), caption: (m[3] ?? '').trim() };
+}
+
 // Same wording as the app's Notifications screen (lib/notifications.js).
 export function pushText(n: Note, actor: string) {
   const body = (n.body ?? '').trim();
@@ -53,8 +61,12 @@ export function pushText(n: Note, actor: string) {
       return `${who} asked to follow you.`;
     case 'follow_accept':
       return `${who} accepted your follow request.`;
-    case 'message':
+    case 'message': {
+      // A video or photo (club chats start with "Club name · "): "Sean sent a video".
+      const media = mediaMessage(body);
+      if (media) return `${who} sent a ${media.kind}${media.club ? ` in ${media.club}` : ''}${media.caption ? `: ${media.caption}` : ''}`;
       return `${who}: ${body}`;
+    }
     case 'review_request':
       return body ? `${who} sent you a swing to review: “${body}”` : `${who} sent you a swing to review.`;
     case 'review_answer':
