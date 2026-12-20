@@ -4,6 +4,7 @@ import { holeStableford, isScramble } from '../lib/league/event.js';
 import { cardTotals, pointsText, toParText } from '../lib/display.js';
 import { formatIndex } from '../lib/roundSetup.js';
 import { PickerRow } from './controls.jsx';
+import ScoreTable from './ScoreTable.jsx';
 import { ActionButton, AppHeader, Disclosure, Icon, PageTitle, PenCircle, StateNote, StatRow, TextTabs, YouChip } from './ui.jsx';
 
 const words = (n) => (n === 0 ? 'even par' : `${toParText(n)}`);
@@ -67,7 +68,7 @@ export default function PlayerScorecard({ ids, teamName, rounds, members, settin
           </p>
         )}
         {picker}
-        {card}
+        {p ? <WideCard key={`${round.id}:${cardId}`} p={p} round={round} settings={settings} /> : <StateNote title="No card for this round" />}
         <button className="pc-fold" onClick={onClose}>
           Hide scorecard
         </button>
@@ -97,6 +98,50 @@ export default function PlayerScorecard({ ids, teamName, rounds, members, settin
       </div>
     </div>,
     document.body,
+  );
+}
+
+// The drop-down card: holes across, swipe sideways (the one scorecard look,
+// ScoreTable), with the totals on top and what the dots mean underneath.
+function WideCard({ p, round, settings }) {
+  const { holes, course } = round;
+  const n = holes.length;
+  const stableford = settings.scoring === 'stableford';
+  const strokes = settings.net ? p.strokes : holes.map(() => 0);
+  const all = cardTotals(holes, p.gross, strokes);
+  const pts = holes.map((h, i) => (p.gross[i] == null ? null : holeStableford(settings, p.gross[i], strokes[i], h.par)));
+  const ptsTotal = pts.reduce((a, x) => a + (x ?? 0), 0);
+  const rows = [
+    { key: 'score', name: 'Score', values: p.gross, strokes: settings.net ? strokes : null },
+    ...(settings.net ? [{ key: 'net', name: 'Net', kind: 'info', values: p.gross.map((g, i) => (g == null ? null : g - strokes[i])) }] : []),
+    ...(stableford ? [{ key: 'pts', name: 'Points', kind: 'info', values: pts }] : []),
+  ];
+  const gives = settings.net && strokes.some((x) => x < 0);
+  return (
+    <>
+      <StatRow
+        labels="bottom"
+        items={[
+          stableford
+            ? { label: 'Points', value: all.played ? pointsText(ptsTotal) : '–' }
+            : { label: `${settings.net ? 'Net' : 'Gross'} to par`, value: all.played ? toParText(settings.net ? all.netToPar : all.grossToPar) : '–' },
+          { label: all.complete ? 'Holes' : `Of ${n} holes`, value: String(all.played) },
+          { label: 'Gross', value: all.played ? String(all.gross) : '–' },
+        ]}
+      />
+      <ScoreTable holes={holes} rows={rows} marks />
+      <p className="pc-key">
+        {[course.tee?.name && `${course.tee.name} tees`, settings.net ? `plays off ${p.playing}` : 'gross scoring'].filter(Boolean).join(' · ')}
+        {settings.net && strokes.some((x) => x > 0) && (
+          <>
+            {' · '}
+            <b aria-hidden="true">•</b> a handicap stroke on that hole
+          </>
+        )}
+        {gives && ' · gives strokes back'}
+      </p>
+      <p className="pc-swipe" aria-hidden="true">Swipe the card sideways for every hole</p>
+    </>
   );
 }
 

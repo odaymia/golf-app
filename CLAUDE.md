@@ -1751,9 +1751,10 @@ emojis; handwriting only in the logo (`public/logo.png`).
 - Money order: status, your result, everyone's net, who pays whom, breakdown.
   "Final settlement" only on a finished round; "Done" only closes the view.
 - Leaderboards are rows (`Leaderboard.jsx`); tapping one drops its
-  `PlayerScorecard` down under the row (`inline`: front/back nine, gross,
-  net, subtotals of holes played, handicap details); tap the row again to
-  fold it. Its
+  `PlayerScorecard` down under the row (`inline`: totals on top, then the
+  card sideways in `ScoreTable`: Hole / Par / Score with birdies circled,
+  bogeys boxed and handicap dots / Net / Points, Out / In / Tot, swipe for
+  every hole); tap the row again to fold it. Its
   hole table: par quiet, Score (gross) bold with a blue dot per handicap
   stroke, Net in a shaded column with one line saying what it is.
 - Website (index.html + src/site/, also /support/, /privacy/, /terms/): same

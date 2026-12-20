@@ -1423,3 +1423,6 @@ html.touring, html.touring body { overflow: hidden; }
 .pc-inline-sub { margin: 4px 0 10px; font-size: 14px; color: var(--secondary); }
 .pc-fold { display: block; width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--divider-strong); border-radius: 13px; background: none; color: var(--pine); font-size: 16px; font-weight: 700; }
 @keyframes pc-drop { from { transform: translateY(-6px); opacity: 0; } }
+.pc-inline .st-scroll { margin-top: 14px; }
+.pc-inline .pc-key { margin-top: 10px; }
+.pc-swipe { margin: 4px 0 0; font-size: 13px; color: var(--secondary); }
