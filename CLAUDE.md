@@ -614,7 +614,9 @@ docs/billing-setup.md has the setup, test and go-live steps.
   - `lib/billing.js` is the only billing code: loadPlan, buy, the
     portal, myPurchases, clubPlan.
   - `PlanCard.jsx` shows to organizers on LeagueHome and the desktop
-    Overview.
+    Overview, with "What you get" (rounds, time and its end date, players,
+    add-ons, renewals) from `planTerms` in plans.js, tested: keep it saying
+    exactly what the limits there and in billing.sql enforce.
   - Settings → Plan & billing (`BillingSettings.jsx`).
   - Adding players is checked by `checkField` in leagueApi; `data.plan`
     comes with `loadLeague`.

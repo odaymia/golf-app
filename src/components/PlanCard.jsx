@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { buy, canBuyHere, loadPlan, paysInBrowser, takeAway, takeCheckoutResult } from '../lib/billing.js';
-import { LIMITS, LEAGUE_TIERS, TOURNAMENT_TIERS, billingTestMode, playedRounds, plansLive, tierToBuy, upgradeCents } from '../lib/plans.js';
+import { LIMITS, LEAGUE_TIERS, TOURNAMENT_TIERS, billingTestMode, planTerms, playedRounds, plansLive, tierToBuy, upgradeCents } from '../lib/plans.js';
 
 // What a plan looks like before paying, kept through the trip to Stripe so
 // the card can tell when the webhook's purchase has arrived.
@@ -147,7 +147,10 @@ export default function PlanCard({ data, reload }) {
       {kind === 'tournament' && (plan?.edition ?? 1) > 1 && data.season && !club && (
         <p className="muted small">Annual: each year is its own plan. This plan is for {data.season.name}.</p>
       )}
-      {need && <p className="plan-over">{players} players is more than this plan covers. New players can’t be added until it’s upgraded.</p>}
+      {need && !paid && kind === 'league' && <p className="plan-note">Pick a plan to start adding players.</p>}
+      {need && (paid || kind === 'tournament') && (
+        <p className="plan-over">{players} players is more than this plan covers. New players can’t be added until it’s upgraded.</p>
+      )}
       {note && <p className="plan-note">{note}</p>}
       {plan && !club && !(kind === 'tournament' && plan.firstFree) && (
         <div className="plan-buy">
@@ -171,8 +174,17 @@ export default function PlanCard({ data, reload }) {
               </button>
             </div>
           )}
+          <h4 className="plan-terms-head">What you get</h4>
+          <dl className="plan-terms">
+            {planTerms(kind, { start: plan.seasonStart ?? data.season?.startedAt ?? data.league.createdAt }).map(([what, text]) => (
+              <div key={what}>
+                <dt>{what}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
           <p className="hint">
-            Paid once{kind === 'league' ? ' per season (15 rounds or 12 months)' : ''} on Stripe’s secure checkout
+            Paid on Stripe’s secure checkout
             {paysInBrowser() ? ' at scribblegolfclub.com (opens your browser)' : ''}, plus sales tax where it applies. Players never pay. Running a club? The
             club plan in Settings covers every league and tournament you organize.
           </p>

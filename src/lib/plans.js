@@ -150,6 +150,39 @@ export function leagueRoundProblem({ events, scores, createdAt, extraRounds = 0,
   return null;
 }
 
+// The day a league season's 12 months run out ("2027-12-22"), or null.
+export function seasonEnds(start) {
+  if (!start) return null;
+  const end = new Date(start);
+  if (Number.isNaN(end.getTime())) return null;
+  end.setMonth(end.getMonth() + LIMITS.leagueMonths);
+  return end;
+}
+
+// What an organizer gets for the money, shown on the Plan card before they
+// pay. Must say exactly what the checks here and in billing.sql enforce.
+export function planTerms(kind, { start = null } = {}) {
+  if (kind === 'tournament') {
+    return [
+      ['Rounds', `As many as you like, all within ${LIMITS.tournamentDays} days of the first one`],
+      ['Players', `Free up to ${TOURNAMENT_TIERS[0].maxPlayers}; a plan covers more. People watching don’t count`],
+      ['Payment', 'One time, for this tournament. It never renews by itself. An annual tournament is paid each year'],
+      ['Bigger field later', 'Upgrade any time and pay only the difference'],
+    ];
+  }
+  const end = seasonEnds(start);
+  const day = end?.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return [
+    ['Rounds', `${LIMITS.leagueRounds} rounds a season. A round counts once it has a score, so rainouts don’t`],
+    ['Time', `${LIMITS.leagueMonths} months from the start of the season${day ? ` (until ${day})` : ''}, or when the rounds are used, whichever is first`],
+    ['Players', 'Up to the size you pick. People watching don’t count'],
+    ['More rounds', `$${PRICES.leagueAddOnRound / 100} each, or $${PRICES.leagueAddOnTen / 100} for 10, for the same season`],
+    ['Bigger field later', 'Upgrade any time and pay only the difference'],
+    ['Payment', 'One time per season. It never renews by itself; a new season needs a new plan'],
+    ['After it ends', 'Scores, standings and records stay. You just can’t add rounds until a new season'],
+  ];
+}
+
 // One check for any "add a round" screen.
 // data.plan: what the league has paid for (league_plan(); see billing.js).
 export function addRoundProblem(data, date, live = plansLive()) {

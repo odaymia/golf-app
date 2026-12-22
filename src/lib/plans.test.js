@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LIMITS, addRoundProblem, casualMaxPlayers, fieldSizeProblem, leagueRoundProblem, playedRounds, tierFor, tournamentDateProblem, tournamentPlan } from './plans.js';
+import { LIMITS, addRoundProblem, casualMaxPlayers, fieldSizeProblem, leagueRoundProblem, planTerms, playedRounds, seasonEnds, tierFor, tournamentDateProblem, tournamentPlan } from './plans.js';
 
 describe('plan limits', () => {
   it('are off until payments go live', () => {
@@ -85,5 +85,30 @@ describe('new tournament: free or paid', () => {
     expect(tournamentPlan(9, true)).toEqual({ free: false, maxPlayers: 40, cents: 1999 });
     expect(tournamentPlan(41, true)).toEqual({ free: false, maxPlayers: 144, cents: 4900 });
     expect(tournamentPlan(145, true)).toEqual({ free: false, maxPlayers: null, cents: null });
+  });
+});
+
+describe('what a plan includes', () => {
+  const text = (kind, o) => planTerms(kind, o).flat().join(' ');
+  it('says the league limits the checks enforce', () => {
+    const t = text('league', { start: '2026-12-22T18:00:00Z' });
+    expect(t).toContain(`${LIMITS.leagueRounds} rounds a season`);
+    expect(t).toContain(`${LIMITS.leagueMonths} months`);
+    expect(t).toContain('until December 22, 2027');
+    expect(t).toContain('$10 each, or $49 for 10');
+  });
+  it('ends the season on the day new rounds stop', () => {
+    const start = '2026-12-22T18:00:00Z';
+    const end = seasonEnds(start).getTime();
+    const check = (now) => leagueRoundProblem({ events: [], createdAt: start, now }, true);
+    expect(check(end)).toBeNull();
+    expect(check(end + 1)).toMatch(/season is over/);
+  });
+  it('leaves the date out when the start is unknown', () => {
+    expect(text('league')).not.toContain('(until');
+    expect(seasonEnds('nope')).toBeNull();
+  });
+  it('says the tournament window', () => {
+    expect(text('tournament')).toContain(`within ${LIMITS.tournamentDays} days`);
   });
 });
