@@ -8,8 +8,8 @@ field size, so big events pay more and small groups can try everything free.
 |---|---|---|
 | Casual round | Free | Up to **8 players** (two foursomes). |
 | Crew | **$49 / year** | A regular group's recurring game: unlimited players, a running money tally across the season, group standings. **Not built yet.** (Free **Clubs**, the group chat with round plans, polls and tournament sign-ups, shipped Dec 2026 and stay free.) |
-| Tournament | **Free** up to 8 players · **$19.99** up to 40 · **$49** up to 144 | Each organizer's **first tournament is free** at any size up to 144. Every round must fall within **7 days** of the first round. Over 144: club plan. |
-| Annual tournament | Same as a tournament, **per year** | A tournament played every year (e.g. a group's Ryder Cup) is marked Annual. Each year ("Run it again") is a new paid tournament plan at the same prices: free up to 8, **$19.99** up to 40, **$49** up to 144. The first-tournament-free deal covers only its first year. Past years, champions and lifetime player records stay free forever. |
+| Tournament | **Free** up to 16 players · **$19.99** up to 40 · **$49** up to 144 | Each organizer's **first tournament is free** at any size up to 144. Every round must fall within **7 days** of the first round. Over 144: club plan. |
+| Annual tournament | Same as a tournament, **per year** | A tournament played every year (e.g. a group's Ryder Cup) is marked Annual. Each year ("Run it again") is a new paid tournament plan at the same prices: free up to 16, **$19.99** up to 40, **$49** up to 144. The first-tournament-free deal covers only its first year. Past years, champions and lifetime player records stay free forever. |
 | League | **$99** up to 16 players · **$199** up to 60 · **$349** for 61+ | Per season: **15 played rounds or 12 months**, whichever comes first. Extra rounds sold as add-ons ($10 each or $49 for 10). |
 | Club | **$999 / year** (**$499** founding price for the first 50 clubs) | Every league and tournament at the venue, any size, plus branding and staff accounts. Must stay above the price of the leagues it replaces. |
 
@@ -32,7 +32,7 @@ to add to dues. The club plan is still about a quarter of Golf Genius
   started (`league_season_start()`, the current row in league_seasons);
   `plan_for_league` reports `edition` (1, 2, …) and `firstFree` only for
   edition 1. Running it again is never blocked by plans: the new year
-  starts free (up to 8) and the organizer pays on the tournament page.
+  starts free (up to 16) and the organizer pays on the tournament page.
 - Existing leagues/tournaments created before limits go live are grandfathered.
 
 ## How it's built

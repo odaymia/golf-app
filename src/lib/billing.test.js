@@ -67,9 +67,9 @@ describe('checkout helpers', () => {
 });
 
 describe('what to buy', () => {
-  it('tournaments: free up to 8, first one free, then the tier that fits', () => {
-    expect(tierToBuy({ kind: 'tournament', players: 8 })).toBe(null);
-    expect(tierToBuy({ kind: 'tournament', players: 9 }).key).toBe('up40');
+  it('tournaments: free up to 16, first one free, then the tier that fits', () => {
+    expect(tierToBuy({ kind: 'tournament', players: 16 })).toBe(null);
+    expect(tierToBuy({ kind: 'tournament', players: 17 }).key).toBe('up40');
     expect(tierToBuy({ kind: 'tournament', players: 41, paidTier: 'up40' }).key).toBe('up144');
     expect(tierToBuy({ kind: 'tournament', players: 30, paidTier: 'up40' })).toBe(null);
     expect(tierToBuy({ kind: 'tournament', players: 100, firstFree: true })).toBe(null);

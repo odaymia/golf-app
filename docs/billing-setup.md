@@ -29,7 +29,7 @@ Prices and rules: docs/pricing.md.
   - Adding players is checked against the plan (`checkField` in
     leagueApi.js).
 - Products:
-  - Tournament: up to 40 players $19.99, up to 144 $49. Free up to 8, and
+  - Tournament: up to 40 players $19.99, up to 144 $49. Free up to 16, and
     each organizer's first tournament is free.
   - League season: up to 16 players $99, up to 60 $199, any size $349.
   - Extra league rounds: 1 for $10, 10 for $49.
@@ -100,7 +100,7 @@ where key = 'plans';
    turns on test mode on this phone: limits show and Buy buttons appear.
    Everyone else is unaffected. `?billing=off` turns it off.
 2. **Tournament size.** Create a tournament (your second one: your first
-   is free). Add a 9th player and the app says free is up to 8. On the
+   is free). Add a 17th player and the app says free is up to 16. On the
    Plan card, tap **Get up to 40 players · $19.99**.
 3. **Pay with the test card.** On Stripe's page, pay with card
    `4242 4242 4242 4242`, any future date, any CVC and any ZIP. You come

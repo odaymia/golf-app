@@ -800,7 +800,7 @@ club plan's payment is still off.
 
 Plan in docs/pricing.md (organizers pay, players never do; priced by field
 size): casual free up to 8 players; Crew $49/yr (recurring group, not
-built); tournament free up to 8 / $19.99 up to 40 / $49 up to 144, first
+built); tournament free up to 16 / $19.99 up to 40 / $49 up to 144, first
 one free, rounds within 7 days, an annual tournament pays again each year; league $99 up to 16 / $199 up to 60 / $349
 for 61+ per season (15 played rounds or 12 months, add-on rounds); club
 $999/yr ($499 founding). Limits and prices (cents) in `lib/plans.js`

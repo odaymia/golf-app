@@ -14,8 +14,8 @@ describe('plan limits', () => {
   });
 
   it('field-size tiers', () => {
-    expect(tierFor('tournament', 8).cents).toBe(0);
-    expect(tierFor('tournament', 9).cents).toBe(1999);
+    expect(tierFor('tournament', 16).cents).toBe(0);
+    expect(tierFor('tournament', 17).cents).toBe(1999);
     expect(tierFor('tournament', 40).key).toBe('up40');
     expect(tierFor('tournament', 144).cents).toBe(4900);
     expect(tierFor('tournament', 145)).toBe(null);
@@ -26,8 +26,8 @@ describe('plan limits', () => {
 
   it('field size: off until live; free, first free, paid, upgrade, club', () => {
     expect(fieldSizeProblem({ kind: 'tournament', players: 500 })).toBe(null);
-    expect(fieldSizeProblem({ kind: 'tournament', players: 8 }, true)).toBe(null);
-    expect(fieldSizeProblem({ kind: 'tournament', players: 20 }, true)).toMatch(/Free tournaments are up to 8.*\$19\.99/);
+    expect(fieldSizeProblem({ kind: 'tournament', players: 16 }, true)).toBe(null);
+    expect(fieldSizeProblem({ kind: 'tournament', players: 20 }, true)).toMatch(/Free tournaments are up to 16.*\$19\.99/);
     expect(fieldSizeProblem({ kind: 'tournament', players: 100, firstFree: true }, true)).toBe(null);
     expect(fieldSizeProblem({ kind: 'tournament', players: 200, firstFree: true }, true)).toMatch(/club plan/);
     expect(fieldSizeProblem({ kind: 'tournament', players: 40, paidTier: 'up40' }, true)).toBe(null);
@@ -71,7 +71,7 @@ describe('plan limits', () => {
     expect(addRoundProblem(unpaid, '2027-09-01', true)).toMatch(/\$19\.99/);
     expect(addRoundProblem(unpaid, '2027-09-01', false)).toBe(null); // plans off
     expect(addRoundProblem({ ...base, plan: { players: 20, paidTier: 'up40' } }, '2027-09-01', true)).toBe(null);
-    expect(addRoundProblem({ ...base, plan: { players: 6, paidTier: null } }, '2027-09-01', true)).toBe(null); // free up to 8
+    expect(addRoundProblem({ ...base, plan: { players: 6, paidTier: null } }, '2027-09-01', true)).toBe(null); // free up to 16
     expect(addRoundProblem({ ...base, plan: { players: 20, club: true } }, '2027-09-01', true)).toBe(null);
   });
 });
@@ -81,8 +81,8 @@ describe('new tournament: free or paid', () => {
     expect(tournamentPlan(60)).toBe(null);
   });
   it('works out the tier from the number of players', () => {
-    expect(tournamentPlan(8, true)).toEqual({ free: true, maxPlayers: 8, cents: 0 });
-    expect(tournamentPlan(9, true)).toEqual({ free: false, maxPlayers: 40, cents: 1999 });
+    expect(tournamentPlan(16, true)).toEqual({ free: true, maxPlayers: 16, cents: 0 });
+    expect(tournamentPlan(17, true)).toEqual({ free: false, maxPlayers: 40, cents: 1999 });
     expect(tournamentPlan(41, true)).toEqual({ free: false, maxPlayers: 144, cents: 4900 });
     expect(tournamentPlan(145, true)).toEqual({ free: false, maxPlayers: null, cents: null });
   });

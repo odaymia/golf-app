@@ -26,7 +26,7 @@ create table if not exists public.plan_tiers (
   primary key (kind, key)
 );
 insert into public.plan_tiers (kind, key, max_players, cents) values
-  ('tournament', 'free', 8, 0),
+  ('tournament', 'free', 16, 0),
   ('tournament', 'up40', 40, 1999),
   ('tournament', 'up144', 144, 4900),
   ('league', 'up16', 16, 9900),
@@ -301,7 +301,7 @@ begin
     if pl ->> 'paidMax' is null then return null; end if;
     cap := (pl ->> 'paidMax')::int;
   elsif v_kind = 'tournament' then
-    cap := 8;  -- free tournaments
+    select max_players into cap from plan_tiers where plan_tiers.kind = 'tournament' and key = 'free';
   else
     cap := 1;  -- leagues have no free tier: just the organizer until a plan is bought
   end if;
@@ -310,7 +310,7 @@ begin
     return 'A league needs a plan before players can be added. Pick one on the league page.';
   end if;
   if pl ->> 'paidTier' is null then
-    return 'Free tournaments are up to 8 players. Upgrade on the tournament page to add more.';
+    return format('Free tournaments are up to %s players. Upgrade on the tournament page to add more.', cap);
   end if;
   select key, cents into need from plan_tiers
   where plan_tiers.kind = v_kind and (max_players is null or max_players >= p_players)

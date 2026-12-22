@@ -57,9 +57,9 @@ export const LIMITS = {
 };
 
 // Prices in integer cents. Field-size tiers: the cheapest tier whose
-// maxPlayers covers the field (null = no cap). Tournaments free up to 8.
+// maxPlayers covers the field (null = no cap). Tournaments free up to 16.
 export const TOURNAMENT_TIERS = [
-  { key: 'free', maxPlayers: 8, cents: 0 },
+  { key: 'free', maxPlayers: 16, cents: 0 },
   { key: 'up40', maxPlayers: 40, cents: 1999 },
   { key: 'up144', maxPlayers: 144, cents: 4900 },
 ];
