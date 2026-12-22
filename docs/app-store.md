@@ -130,7 +130,7 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
-**1.1.1 (build 202612221246, uploaded Dec 22, 2026), What’s New:**
+**1.1.1 (build 202612221547, uploaded Dec 22, 2026; submit this, not 202612221246, which still has the 8-player free tournament limit), What’s New:**
 
 • The clock and battery show again at the top of the feed and profiles
 • Small layout fixes on profiles
