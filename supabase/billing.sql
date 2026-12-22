@@ -253,6 +253,10 @@ begin
       and (cfg ->> 'since' is null or lg.created_at >= (cfg ->> 'since')::timestamptz))
     or coalesce(cfg -> 'testers' ? lg.created_by::text, false);
 
+  -- Made before plans were switched on: free for good. Said as 'free' (and
+  -- 'club', below) because the apps check those, not 'enforced'.
+  if coalesce((cfg ->> 'on')::boolean, false) and not enforced then free := true; end if;
+
   return jsonb_build_object(
     'kind', v_kind,
     'paidTier', paid.key,

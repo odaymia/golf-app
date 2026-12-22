@@ -594,7 +594,9 @@ docs/billing-setup.md has the setup, test and go-live steps.
     free, player count, enforced.
   - Triggers on `league_members` and `league_events` refuse players or
     rounds past the plan. They act only when `app_config.plans.on`, and
-    leagues created before `since` are grandfathered. Off by default.
+    leagues created before `since` are grandfathered (once on,
+    `plan_for_league` says `free` for them, since the apps check that, not
+    `enforced`). Off by default.
     While off, `app_config.plans.testers` (user ids) enforces them on
     those users' own leagues only (testing).
   - Tested in PGlite during development (scratch script, not in the repo).

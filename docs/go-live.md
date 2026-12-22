@@ -85,6 +85,11 @@ offered in this version.") in docs/app-store.md's review notes with:
 > • Organizers and instructors can now take payments on the website
 
 ## 4. Switch-on day (after both approvals)
+**First** run the latest `plan_for_league` from supabase/billing.sql (Dec 22,
+2026): it makes leagues and tournaments from before the switch report `free`,
+which is what the apps check. Without it their organizers were asked to pay
+and couldn't add players. Tested in PGlite.
+
 Supabase → SQL Editor, run both:
 ```sql
 update public.app_config set value = jsonb_build_object('on', true, 'since', now()) where key = 'plans';
@@ -95,12 +100,16 @@ update public.app_config set value = '{"on": true}' where key = 'instructor_paym
 - Instructors: Subscribe appears for instructors whose payouts are ready;
   their waiting lists get one "subscriptions are open" notification.
 
-Then test with a **real card** and refund both in Stripe:
-1. Buy a $19.99 tournament plan → the Plan card says paid → refund.
-2. Instructor (your own account): Set up payouts with real details, Edit →
-   Save. A second account subscribes to the cheapest tier → "Subscribed" →
-   Payments in Stripe shows the transfer and the 15% fee → refund and
-   cancel the subscription.
+**Don't test with your own card** (Stripe's rules forbid testing live mode
+with real cards): open each live checkout, check the price, close it, and
+watch the first genuine customer's payment. What to check on it:
+1. Organizer plan: the Plan card says paid, and the webhook shows 200.
+2. Instructor: the golfer sees "Subscribed", both webhooks show 200, and
+   Payments in Stripe shows the transfer and the 15% fee.
+
+Status Dec 22, 2026: Stripe verified, live Connect / key / webhooks / test-id
+cleanup done, live instructor checkout opens. Left: organizer checkout look,
+App Privacy, then the switch.
 
 Turn either off again by running the same line with `false`.
 
