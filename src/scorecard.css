@@ -21,6 +21,8 @@ body::before {
   content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 29; height: env(safe-area-inset-top);
   background: var(--paper); pointer-events: none;
 }
+/* Dark screens (feed, profile cover) run up behind it (useStatusBar). */
+html.dark-top body::before { display: none; }
 
 .card { border: 1px solid var(--divider); border-radius: 14px; box-shadow: none; background: var(--surface); }
 .card.error-box { background: #fbefed; border-color: #ecd0cc; color: var(--negative); }

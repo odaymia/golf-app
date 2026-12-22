@@ -368,10 +368,8 @@
   border-radius: 50%;
   border: 2px solid #fff;
 }
-.ff-avatar .avatar-img,
-.ff-avatar .avatar {
+.ff-avatar .avatar-img {
   display: block;
-  border-radius: 50%;
 }
 .ff-names {
   display: flex;
@@ -908,7 +906,7 @@
   background: #eef1ec;
 }
 /* Narrower phones: keep the button clear of the photo and the badge. */
-@media (max-width: 435px) {
+@media (max-width: 445px) {
   .pf-edit {
     top: 72px;
     right: 16px;
