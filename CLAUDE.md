@@ -389,6 +389,9 @@ supabase/crews.sql    Clubs (friends' groups): crews, crew_members, messages.kin
                     message_votes, create_crew(), add/remove members, vote_message()
 supabase/event_details.sql  event_details(code) for the club chat tournament card's
                     Details; vote_message() also takes In / Out on that card
+supabase/notification_settings.sql  Tags in club chats + a mute check for every notification kind
+                    (newest wants_notification, notify_message, notify_comment: run it
+                    again after privacy.sql, comment_replies.sql or crews.sql)
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
                     search_courses(); loaded but NOT used by the app
 ```
@@ -762,6 +765,13 @@ with Course accounts below (the old "clubs" table).
   before it's run, and says what's missing for the rest. If chat_extras.sql
   is run again, run chat_redesign.sql again after it. Helpers tested in
   src/lib/crewChat.test.js and crewChatRedesign.test.js.
+- Tags (`lib/chatTags.js`, tested; supabase/notification_settings.sql): "@"
+  in the composer suggests members (names, since not everyone has a
+  username); who's tagged is saved on the message, `data.tags` = `[{ id,
+  name }]`. `notify_message()` gives tagged members a 'mention' notification
+  with the chat ("Mike tagged you in Club · …") instead of the ordinary one,
+  even with club chats muted. Text messages only (not captions), and editing
+  a message doesn't change its tags. No "@everyone".
 - Rules tested in PGlite during development (scratch script, not in the repo).
 
 ## Club accounts
@@ -1580,9 +1590,11 @@ search, sort, CSV.
   (private to the owner): allow_messages everyone/following/none (checked in
   `start_dm` for new chats and the messages insert policy),
   allow_comments everyone/followers/none (`can_comment()` in the comments
-  insert policy; the app hides the box), notify {like, comment, follow,
-  message, review} muting (checked by the notification triggers; follow
-  requests always notify). `hide_like_counts` hides counts from others.
+  insert policy; the app hides the box), notify {mention, club, message,
+  league, review, like, comment, follow} muting (Settings → Notifications,
+  `lib/notifySettings.js` tested; missing = on, but club follows message and
+  mention follows comment until picked; checked by the notification triggers;
+  follow requests always notify). `hide_like_counts` hides counts from others.
 - League/tournament Players list: each golfer with an account has a
   Follow / Follow back (they follow you) / Requested / Following button
   (`FollowButton.jsx`, `followStates` in social.js; blocked people get none).

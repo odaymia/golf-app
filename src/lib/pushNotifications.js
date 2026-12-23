@@ -39,6 +39,12 @@ export async function startPush() {
   }
 }
 
+// Has the member turned alerts off for Scribble in the iPhone's Settings?
+export async function pushDenied() {
+  if (!pushSupported()) return false;
+  return PushNotifications.checkPermissions().then((p) => p.receive === 'denied', () => false);
+}
+
 // Signing out: this phone stops getting that member's notifications.
 export async function stopPush() {
   if (!pushSupported()) return;
@@ -62,7 +68,7 @@ export async function setAppBadge(count) {
 //   { screen: 'social', start: { name, params } }  or  { screen: 'league', leagueId }  or  { screen: 'home' }
 export function pushTarget(data = {}) {
   const { kind, postId, conversationId, actorId, leagueId } = data;
-  if (kind === 'message' && conversationId) return { screen: 'social', start: { name: 'thread', params: { conversationId } } };
+  if ((kind === 'message' || kind === 'mention') && conversationId) return { screen: 'social', start: { name: 'thread', params: { conversationId } } };
   if ((kind === 'league_invite' || kind === 'round_added') && leagueId) return { screen: 'home' };
   if (['review_request', 'review_followup', 'review_rated'].includes(kind)) return { screen: 'social', start: { name: 'studio', params: {} } };
   if (['follow', 'follow_request', 'follow_accept', 'review_answer', 'review_message', 'review_returned'].includes(kind) && actorId)

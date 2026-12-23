@@ -114,6 +114,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Does this person want this kind of notification? (on unless muted)
+-- Newer version in notification_settings.sql: run that again after this file.
 create or replace function public.wants_notification(p_user uuid, p_kind text) returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((select (notify ->> p_kind)::boolean from privacy_settings where user_id = p_user), true);

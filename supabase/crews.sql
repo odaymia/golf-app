@@ -90,6 +90,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Messages: a club message's notification names the club ("Saturday Crew · ...").
+-- Newer version (tags) in notification_settings.sql: run that again after this file.
 create or replace function public.notify_message() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare

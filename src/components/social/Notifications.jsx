@@ -35,7 +35,8 @@ export default function Notifications({ meId, nav, back }) {
   }, [load]);
 
   function open(n) {
-    if (n.type === 'message') return nav('thread', { conversationId: n.conversationId, peer: n.actor });
+    // Opened by id, so a club's message opens the club (not a chat with its sender).
+    if (n.conversationId) return nav('thread', { conversationId: n.conversationId });
     if (n.type === 'follow') return nav('user', { userId: n.actor.id });
     if (['review_request', 'review_followup', 'review_rated'].includes(n.type)) return nav('studio');
     if (['review_answer', 'review_message', 'review_returned'].includes(n.type)) return nav('user', { userId: meId, tab: 'swings' });

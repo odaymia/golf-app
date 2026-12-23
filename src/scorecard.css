@@ -1541,6 +1541,17 @@ html.touring, html.touring body { overflow: hidden; }
 .cc-ic-go { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--cc-lime); color: var(--cc-header); }
 .cc-invite-sheet .crew-card { width: 100%; }
 
+/* Tagged people, and the suggestions after typing @ */
+.cc-tag { display: inline; padding: 0; border: 0; background: none; font: inherit; font-weight: 800; color: var(--cc-blue); text-align: left; }
+.mine .cc-tag { color: var(--cc-lime); }
+.cc-tag.me { padding: 1px 6px; border-radius: 7px; background: var(--cc-out); color: var(--cc-lime); }
+.cc-tags { position: absolute; left: 14px; right: 14px; bottom: calc(100% + 8px); z-index: 2; max-width: 640px; max-height: 250px; margin: 0 auto; padding: 6px; overflow-y: auto; list-style: none; border: 1px solid var(--cc-line); border-radius: 16px; background: #fff; box-shadow: 0 4px 18px rgb(16 44 36 / 14%); }
+.cc-tags button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 10px; border: 0; border-radius: 11px; background: none; font: inherit; color: var(--cc-text); text-align: left; }
+.cc-tags button[aria-selected='true'] { background: var(--cc-in); }
+.cc-tags button > span:not(.cc-avatar) { min-width: 0; display: flex; flex-direction: column; }
+.cc-tags strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-tags em { font-style: normal; font-size: 13px; color: var(--cc-muted); }
+
 /* Composer */
 .cc-bottom { position: relative; flex: none; padding: 10px 14px calc(59px + max(8px, env(safe-area-inset-bottom)) + 10px); border-top: 1px solid var(--cc-line); background: var(--cc-bg); }
 .cc-kb .cc-bottom { padding-bottom: 10px; }

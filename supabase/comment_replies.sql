@@ -48,6 +48,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.user_can_see_post(uuid, uuid) from public, anon, authenticated;
 
+-- Newer version in notification_settings.sql: run that again after this file.
 create or replace function public.notify_comment() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare

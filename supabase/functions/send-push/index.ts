@@ -54,7 +54,8 @@ export function pushText(n: Note, actor: string) {
     case 'reply':
       return `${who} replied to your comment: ${body}`;
     case 'mention':
-      return `${who} mentioned you in a comment: ${body}`;
+      // In a club chat the body is "Club name · message".
+      return n.conversation_id ? `${who} tagged you in ${body}` : `${who} mentioned you in a comment: ${body}`;
     case 'follow':
       return `${who} started following you.`;
     case 'follow_request':
@@ -200,7 +201,7 @@ async function handler(req: Request) {
           'apns-topic': topic,
           'apns-push-type': 'alert',
           'apns-priority': '10',
-          ...(n.type === 'message' && n.conversation_id ? { 'apns-thread-id': n.conversation_id } : {}),
+          ...(n.conversation_id ? { 'apns-thread-id': n.conversation_id } : {}),
           'content-type': 'application/json',
         },
         body: payload,

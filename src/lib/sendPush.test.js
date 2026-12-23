@@ -13,6 +13,8 @@ describe('push notification text', () => {
     expect(pushText(n('like'), 'Mike Torres')).toBe('Mike Torres liked your post.');
     expect(pushText(n('comment', { body: 'Nice drive!' }), 'Mike')).toBe('Mike commented: Nice drive!');
     expect(pushText(n('message', { body: 'Tee time is 8:10' }), 'Mike')).toBe('Mike: Tee time is 8:10');
+    expect(pushText(n('mention', { conversation_id: 'c1', body: 'CGA · @Omar you in?' }), 'Mike')).toBe('Mike tagged you in CGA · @Omar you in?');
+    expect(pushText(n('mention', { body: 'nice' }), 'Mike')).toBe('Mike mentioned you in a comment: nice');
     expect(pushText(n('subs_open', { body: 'from $4.99 a month' }), 'Coach Kim')).toBe('Coach Kim opened subscriptions, from $4.99 a month. You asked to hear first.');
     expect(pushText(n('review_message', { body: 'Try this drill' }), 'Coach Kim')).toBe('Coach Kim wrote about your swing: Try this drill');
     expect(pushText(n('review_followup', { body: 'Got it' }), 'Mike')).toBe('Mike replied about their swing: Got it');

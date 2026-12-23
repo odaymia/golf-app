@@ -37,6 +37,7 @@ import {
   seenText,
 } from '../../lib/crewChat.js';
 import { blockUser } from '../../lib/social.js';
+import { activeTag, findTags, insertTag, splitTags, tagMatches, tagName } from '../../lib/chatTags.js';
 import { appLinkQuery, splitLinks } from '../../lib/linkify.js';
 import { BannerArt } from '../golf/art.jsx';
 import { StateNote } from '../ui.jsx';
@@ -140,6 +141,10 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
   const [media, setMedia] = useState(null); // { file, kind } picked, waiting for Send
   const [uploads, setUploads] = useState([]); // photos/videos on their way
   const [replyTo, setReplyTo] = useState(null);
+  const [caret, setCaret] = useState(0);
+  const [picked, setPicked] = useState([]); // people chosen after typing @
+  const [tagAt, setTagAt] = useState(0); // highlighted suggestion (computer keyboard)
+  const [tagShut, setTagShut] = useState(false); // Escape closed the suggestions
   const [editing, setEditing] = useState(null);
   const [pinned, setPinned] = useState([]);
   const [pinAt, setPinAt] = useState(0);
@@ -310,18 +315,24 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
       votes: [],
     };
     const answering = replyTo;
+    const chosen = picked;
+    const tags = findTags(body, crew.members.filter((p) => p.id !== meId && !p.hidden), picked);
+    const data = tags.length ? { tags } : null;
+    temp.data = data;
     setText('');
+    setPicked([]);
     setReplyTo(null);
     setMessages((list) => [...(list ?? []), temp]);
     atBottom.current = true;
     setBusy(true);
     try {
-      await sendCrewMessage(conversationId, 'text', null, body, answering?.id ?? null);
+      await sendCrewMessage(conversationId, 'text', data, body, answering?.id ?? null);
       await load([temp.id]);
     } catch (err) {
       setError(err.message);
       setMessages((list) => list.filter((m) => m.id !== temp.id));
       setText(body);
+      setPicked(chosen);
       setReplyTo(answering);
     } finally {
       setBusy(false);
@@ -535,12 +546,39 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
   const shown = (messages ?? []).filter((m) => !hidden.has(m.senderId));
   const byId = new Map([...Object.values(quoted), ...shown].map((m) => [m.id, m]));
   const openCourse = (course) => nav('course', { course });
+  const openPerson = (userId) => people.has(userId) && nav('user', { userId });
   const shared = { meId, nameOf, onChanged: load, onOpenCourse: openCourse };
   const others = crew.members.filter((p) => p.id !== meId && !p.hidden).length;
   const lastMine = [...shown].reverse().find((m) => m.senderId === meId && !m.pending)?.id;
   const pinShown = pinned.length ? pinned[pinAt % pinned.length] : null;
   const count = crew.members.length;
   const canSend = !!text.trim() && !busy;
+
+  // Typing "@": suggest people in the club (not while editing: a tag tells
+  // people when the message is sent).
+  const typingTag = editing || tagShut ? null : activeTag(text, Math.min(caret, text.length));
+  const suggestions = typingTag ? tagMatches(crew.members.filter((p) => p.id !== meId && !p.hidden), typingTag.query) : [];
+  const tagSel = suggestions.length ? Math.min(tagAt, suggestions.length - 1) : 0;
+  function pickTag(p) {
+    const next = insertTag(text, Math.min(caret, text.length), p);
+    setText(next.text);
+    setCaret(next.caret);
+    setPicked((list) => [...list.filter((x) => x.id !== p.id), p]);
+    setTagAt(0);
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(next.caret, next.caret);
+    });
+  }
+  function onTagKey(e) {
+    if (!suggestions.length) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') setTagAt((tagSel + (e.key === 'ArrowDown' ? 1 : suggestions.length - 1)) % suggestions.length);
+    else if (e.key === 'Enter' || e.key === 'Tab') pickTag(suggestions[tagSel]);
+    else if (e.key === 'Escape') setTagShut(true);
+    else return false;
+    e.preventDefault();
+    return true;
+  }
 
   return (
     <div className={`cc ${keyboard ? 'cc-kb' : ''}`} ref={root}>
@@ -609,6 +647,7 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
               shared={shared}
               profile={profile}
               onOpenLeague={onOpenLeague}
+              onOpenPerson={openPerson}
               onMenu={() => setMenuFor(m)}
               onHeart={() => heart(m)}
               onReply={() => startReply(m)}
@@ -651,6 +690,21 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
             </button>
           </div>
         )}
+        {suggestions.length > 0 && (
+          <ul className="cc-tags" role="listbox" aria-label="Tag someone" onMouseDown={(e) => e.preventDefault()}>
+            {suggestions.map((p, i) => (
+              <li key={p.id}>
+                <button type="button" role="option" aria-selected={i === tagSel} onClick={() => pickTag(p)}>
+                  <MemberAvatar person={p} id={p.id} />
+                  <span>
+                    <strong>{tagName(p)}</strong>
+                    {p.username && p.displayName && <em>@{p.username}</em>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <form className="cc-compose" onSubmit={sendText}>
           <button type="button" className="cc-plus" onClick={() => setSheet('add')} aria-label="Share a photo, video, round, tournament, league or poll">
             <ChatIcon name="plus" size={24} strokeWidth={2} />
@@ -659,9 +713,15 @@ export default function CrewChat({ crewId, meId, profile, nav, back, onOpenLeagu
             <AutoGrow
               ref={input}
               value={text}
-              onChange={setText}
+              onChange={(v) => {
+                setText(v);
+                setTagShut(false);
+                setTagAt(0);
+              }}
+              onCaret={setCaret}
+              onKey={onTagKey}
               onEnter={sendText}
-              placeholder={editing ? 'Edit your message…' : 'Message the club…'}
+              placeholder={editing ? 'Edit your message…' : 'Message… @ to tag'}
             />
             {!editing && (
               <button type="button" className="cc-gallery" onClick={() => gallery.current?.click()} aria-label="Send a photo or video">
@@ -739,7 +799,7 @@ const portal = (node) => (typeof document === 'undefined' ? node : createPortal(
 
 // The message box: grows with the text (up to about 6 lines). On a computer
 // Enter sends and Shift+Enter starts a new line; on a phone Return is a new line.
-const AutoGrow = forwardRef(function AutoGrow({ value, onChange, onEnter, placeholder }, ref) {
+const AutoGrow = forwardRef(function AutoGrow({ value, onChange, onEnter, onCaret, onKey, placeholder }, ref) {
   const own = useRef(null);
   const el = ref ?? own;
   useLayoutEffect(() => {
@@ -758,8 +818,13 @@ const AutoGrow = forwardRef(function AutoGrow({ value, onChange, onEnter, placeh
       maxLength={2000}
       placeholder={placeholder}
       aria-label="Message"
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => {
+        onChange(e.target.value);
+        onCaret?.(e.target.selectionStart ?? e.target.value.length);
+      }}
+      onSelect={(e) => onCaret?.(e.target.selectionStart ?? e.target.value.length)}
       onKeyDown={(e) => {
+        if (!e.nativeEvent.isComposing && onKey?.(e)) return;
         if (fine && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
           e.preventDefault();
           onEnter();
@@ -775,7 +840,7 @@ const AutoGrow = forwardRef(function AutoGrow({ value, onChange, onEnter, placeh
 // swipe right = reply.
 function MessageRow(props) {
   const { m, newDay, first, last, mine, person, name, quote, quoteName, flash, meId, hidden, shared, profile, onOpenLeague, seenLine } = props;
-  const { onMenu, onHeart, onReply, onReactors, onJump } = props;
+  const { onMenu, onHeart, onReply, onReactors, onJump, onOpenPerson } = props;
   const row = useRef(null);
   const g = useRef(null);
   const lastTap = useRef(0);
@@ -877,7 +942,15 @@ function MessageRow(props) {
             <div className="cc-bubble">
               {quote && <Quote quote={quote} name={quoteName} onJump={onJump} mine={mine} />}
               <p>
-                <LinkedText text={m.body} />
+                {splitTags(m.body, m.data?.tags).map((p, i) =>
+                  p.id ? (
+                    <button key={i} className={`cc-tag ${p.id === meId ? 'me' : ''}`} onClick={() => onOpenPerson(p.id)}>
+                      {p.text}
+                    </button>
+                  ) : (
+                    <LinkedText key={i} text={p.text} />
+                  ),
+                )}
                 {m.editedAt && <span className="cc-edited"> · Edited</span>}
               </p>
             </div>

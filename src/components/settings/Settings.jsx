@@ -9,6 +9,8 @@ import { Switch } from '../controls.jsx';
 import { aiRecapAllowed, setAiRecapAllowed } from '../../lib/aiConsent.js';
 import BillingSettings from './BillingSettings.jsx';
 import { plansLive } from '../../lib/plans.js';
+import { NOTIFY_GROUPS, notifySummary } from '../../lib/notifySettings.js';
+import { pushDenied } from '../../lib/pushNotifications.js';
 import { openTour } from '../../lib/tour.js';
 
 // The settings menu (on your profile): sections of rows like other social
@@ -165,11 +167,6 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial,
       <p className="muted small center settings-version">Scribble Golf Club</p>
     </div>
   );
-}
-
-function notifySummary(n) {
-  const on = Object.values(n).filter(Boolean).length;
-  return on === Object.keys(n).length ? 'All on' : on === 0 ? 'All off' : `${on} of ${Object.keys(n).length} on`;
 }
 
 function Group({ title, children }) {
@@ -339,22 +336,8 @@ function SettingsPage({ page, privacy, change, user }) {
           </p>
         </section>
       );
-    case 'notifications': {
-      const set = (k) => (v) => change({ notify: { ...privacy.notify, [k]: v } });
-      return (
-        <section className="settings-group">
-          <h3>Tell me when someone…</h3>
-          <div className="settings-list">
-            <Toggle label="Likes my post" checked={privacy.notify.like} disabled={off} onChange={set('like')} />
-            <Toggle label="Comments on my post" checked={privacy.notify.comment} disabled={off} onChange={set('comment')} />
-            <Toggle label="Follows me or accepts my request" checked={privacy.notify.follow} disabled={off} onChange={set('follow')} />
-            <Toggle label="Sends me a message" checked={privacy.notify.message} disabled={off} onChange={set('message')} />
-            <Toggle label="Swing reviews" help="Instructors and their subscribers" checked={privacy.notify.review} disabled={off} onChange={set('review')} />
-          </div>
-          <p className="settings-help">Follow requests always show up, so you can answer them. Unread messages also show on the Messages button.</p>
-        </section>
-      );
-    }
+    case 'notifications':
+      return <NotificationSettings privacy={privacy} change={change} off={off} />;
     case 'blocked':
       return <BlockedAccounts meId={user.id} />;
     case 'players':
@@ -364,4 +347,47 @@ function SettingsPage({ page, privacy, change, user }) {
     default:
       return null;
   }
+}
+
+// A switch for each kind of notification. They count for the app and for
+// phone alerts alike.
+function NotificationSettings({ privacy, change, off }) {
+  const [phoneOff, setPhoneOff] = useState(false);
+  useEffect(() => {
+    pushDenied().then(setPhoneOff);
+  }, []);
+  return (
+    <>
+      {phoneOff && (
+        <div className="card warn-box">
+          Alerts are turned off for Scribble on this iPhone. To get them, open your iPhone’s Settings → Apps → Scribble → Notifications and turn on Allow
+          Notifications.
+        </div>
+      )}
+      {NOTIFY_GROUPS.map((g) => (
+        <section key={g.title} className="settings-group">
+          <h3>{g.title}</h3>
+          <div className="settings-list">
+            {g.rows.map((r) => (
+              <Toggle
+                key={r.key}
+                label={r.label}
+                help={r.help}
+                checked={privacy.notify[r.key]}
+                disabled={off}
+                onChange={(v) => change({ notify: { ...privacy.notify, [r.key]: v } })}
+              />
+            ))}
+          </div>
+          {g.title === 'Messages' && (
+            <p className="settings-help">To hear from a club only when someone tags you, turn Club chats off and leave tags on.</p>
+          )}
+        </section>
+      ))}
+      <p className="settings-help">
+        Off means no phone alert and nothing in your Notifications list. Follow requests always show there so you can answer them, and league invites still wait on
+        your Golf home screen.
+      </p>
+    </>
+  );
 }

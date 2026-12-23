@@ -2,6 +2,7 @@
 // comments, follows, reports, saved posts and save folders. The only module
 // that touches those tables and the "media" storage bucket (direct messages
 // live in messages.js).
+import { notifyChoices } from './notifySettings.js';
 import { supabase } from './supabase.js';
 import { prepareImage, prepareVideo, extFor, canShrinkVideo } from './media.js';
 import { uploadFile } from './storageUpload.js';
@@ -361,7 +362,7 @@ export const DEFAULT_PRIVACY = {
   hideLikeCounts: false,
   allowMessages: 'everyone', // everyone | following | none
   allowComments: 'everyone', // everyone | followers | none
-  notify: { like: true, comment: true, follow: true, message: true, review: true },
+  notify: notifyChoices(null),
   shareHandicap: true,
   shareStats: true,
   readReceipts: true,
@@ -377,7 +378,7 @@ export async function getPrivacy(meId) {
     hideLikeCounts: !!profile?.hide_like_counts,
     allowMessages: row?.allow_messages ?? DEFAULT_PRIVACY.allowMessages,
     allowComments: row?.allow_comments ?? DEFAULT_PRIVACY.allowComments,
-    notify: { ...DEFAULT_PRIVACY.notify, ...(row?.notify ?? {}) },
+    notify: notifyChoices(row?.notify),
     shareHandicap: row?.share_handicap ?? true,
     shareStats: row?.share_stats ?? true,
     readReceipts: row?.read_receipts ?? true,

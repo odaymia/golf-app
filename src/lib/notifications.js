@@ -97,7 +97,7 @@ export function notificationText(n) {
     case 'reply':
       return `replied to your comment: ${n.body}`;
     case 'mention':
-      return `mentioned you in a comment: ${n.body}`;
+      return n.conversationId ? `tagged you in ${n.body}` : `mentioned you in a comment: ${n.body}`;
     case 'follow':
       return 'started following you.';
     case 'follow_request':
