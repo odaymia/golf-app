@@ -13,6 +13,7 @@ import { ClubInvites, ClubLogo } from './ClubPage.jsx';
 import { myClubs } from '../lib/clubs.js';
 import { respondRound } from '../lib/leagueApi.js';
 import { Icon, SectionHead, StatRow } from './ui.jsx';
+import { GuideLink } from './Guides.jsx';
 import { GolfTop } from './golf/parts.jsx';
 import { BannerArt, LeagueArt, Pic, ScorecardArt, TrophyArt } from './golf/art.jsx';
 
@@ -133,6 +134,7 @@ export default function Home({ profile, userId, onNew, onOpen, onOpenLeague, onO
         ))}
       </section>
       <RunningTabs me={userId} myName={profile.name} />
+      <GuideLink>How-to guides</GuideLink>
     </div>
   );
 }

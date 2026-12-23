@@ -2,6 +2,20 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { resolve } from 'node:path';
+import { GUIDES } from './src/lib/guides.js';
+import { guidePage, guideSlugFromPath } from './src/lib/guidePages.js';
+
+// The how-to guides at /guides/: every page's HTML comes from src/lib/guides.js.
+const guidePages = {
+  name: 'guide-pages',
+  transformIndexHtml: {
+    order: 'pre',
+    handler(html, ctx) {
+      const slug = guideSlugFromPath(ctx.path);
+      return slug === undefined ? html : guidePage(slug);
+    },
+  },
+};
 
 // Web: served at the root of https://scribblegolfclub.com (GitHub Pages
 // custom domain): the website at / (index.html), the app at /app/
@@ -22,6 +36,8 @@ export default defineConfig(({ mode }) => {
             privacy: resolve(__dirname, 'privacy/index.html'),
             terms: resolve(__dirname, 'terms/index.html'),
             support: resolve(__dirname, 'support/index.html'),
+            guides: resolve(__dirname, 'guides/index.html'),
+            ...Object.fromEntries(GUIDES.map((g) => [`guide-${g.slug}`, resolve(__dirname, `guides/${g.slug}/index.html`)])),
             admin: resolve(__dirname, 'admin/index.html'),
             live: resolve(__dirname, 'live/index.html'),
           },
@@ -31,6 +47,7 @@ export default defineConfig(({ mode }) => {
         },
       },
   plugins: [
+    guidePages,
     react(),
     VitePWA({
       // The store apps bundle everything; no service worker needed there.

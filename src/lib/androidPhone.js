@@ -10,7 +10,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 const Phone = registerPlugin('AndroidPhone');
 
-const OVERLAYS = '.sheet-backdrop, .confirm-backdrop, .chat-sheet, .card-over, .tour, .mv, .cv-edit';
+const OVERLAYS = '.sheet-backdrop, .confirm-backdrop, .chat-sheet, .card-over, .tour, .guides, .mv, .cv-edit';
 // .tour-back: the tour's Back, or its Skip on the first card (closes it).
 const BACK = '.hd-back, .fl-back, .tour-back, .topbar > button:first-child, button[aria-label="Back"]';
 

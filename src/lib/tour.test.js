@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOUR_STEPS, markTourDue, setTourSeen, swipeDirection, tourDue, tourStep } from './tour.js';
+import { guideBySlug } from './guides.js';
 
 const memory = () => {
   const data = {};
@@ -60,6 +61,9 @@ describe('first-time tour', () => {
     expect(TOUR_STEPS.map((s) => s.key)).toEqual(['welcome', 'round', 'money', 'leagues', 'clubs', 'feed', 'profile', 'done']);
     const words = JSON.stringify(TOUR_STEPS);
     expect(words).not.toMatch(/\bbet|wager|gambl/i);
-    for (const s of TOUR_STEPS) expect(s.title && s.body && s.kicker && s.art).toBeTruthy();
+    for (const s of TOUR_STEPS) {
+      expect(s.title && s.body && s.kicker && (s.art || s.choices)).toBeTruthy();
+      for (const slug of [s.guide, ...(s.choices ?? []).map(([g]) => g)].filter(Boolean)) expect(guideBySlug(slug)).toBeTruthy();
+    }
   });
 });

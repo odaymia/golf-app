@@ -134,6 +134,7 @@ pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
 • Tag someone in a club chat: type @ and pick their name
 • Tag friends in your posts, in the caption or right on the photo
+• New how-to guides for rounds, side games, tournaments, leagues and clubs
 • Choose which notifications you get, in Settings → Notifications
 • The clock and battery show again at the top of the feed and profiles
 • Small layout fixes on profiles

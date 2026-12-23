@@ -7,6 +7,7 @@
 // steps back (the `.tour-back` button) and closes it from the first card.
 import { useEffect, useRef, useState } from 'react';
 import { TOUR_EVENT, TOUR_STEPS, setTourSeen, swipeDirection, tourStep } from '../lib/tour.js';
+import { openGuide } from '../lib/guides.js';
 import { Icon, Logo, PenCircle, TransferRow, YouChip, LivePill } from './ui.jsx';
 
 // Mounted once beside the app; opens on openTour().
@@ -94,9 +95,11 @@ export function Tour({ onClose, steps = TOUR_STEPS }) {
           )}
         </div>
 
-        <div className="tour-art" aria-hidden="true">
-          <Art kind={step.art} />
-        </div>
+        {step.art && (
+          <div className="tour-art" aria-hidden="true">
+            <Art kind={step.art} />
+          </div>
+        )}
 
         <div className="tour-words" key={step.key}>
           <p className="tour-kicker">{step.kicker}</p>
@@ -110,6 +113,29 @@ export function Tour({ onClose, steps = TOUR_STEPS }) {
                 <li key={p}>
                   <Icon name="check" size={18} />
                   <span>{p}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {step.guide && (
+            <button className="tour-guide" onClick={() => openGuide(step.guide)}>
+              See how it works
+              <Icon name="next" size={18} />
+            </button>
+          )}
+          {step.choices && (
+            <ul className="tour-choices">
+              {step.choices.map(([slug, words]) => (
+                <li key={slug}>
+                  <button
+                    onClick={() => {
+                      onClose();
+                      openGuide(slug);
+                    }}
+                  >
+                    <span>{words}</span>
+                    <Icon name="next" size={20} />
+                  </button>
                 </li>
               ))}
             </ul>
@@ -235,7 +261,9 @@ function Art({ kind }) {
   if (kind === 'chat')
     return (
       <div className="ta ta-chat">
-        <div className="ta-bubble">Anyone out Saturday?</div>
+        <div className="ta-bubble">
+          <b>@Mike</b> you in Saturday?
+        </div>
         <div className="ta-plan">
           <strong>Round plan</strong>
           <span>Sat · 8:10 tee time · 4 spots</span>
@@ -304,11 +332,5 @@ function Art({ kind }) {
         </dl>
       </div>
     );
-  return (
-    <div className="ta ta-done">
-      <span className="ta-check">
-        <Icon name="check" size={44} />
-      </span>
-    </div>
-  );
+  return null;
 }

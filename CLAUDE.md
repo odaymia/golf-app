@@ -1871,8 +1871,9 @@ emojis; handwriting only in the logo (`public/logo.png`).
   from the + on Feed and Profile; rounds from Golf; clubs from Clubs.
 - First-time tour (`components/Tour.jsx`, cards and rules in `lib/tour.js`,
   tested): a deck of 8 cards (welcome, new round, side games + settle-up,
-  leagues/tournaments + Join with code, Clubs tab, Feed, Profile, done),
-  each with a small drawing of that screen on a pine panel; full screen on a
+  leagues/tournaments + Join with code, Clubs tab, Feed, Profile, and "What do
+  you want to do first?", whose buttons finish the tour and open that how-to
+  guide; others have "See how it works"), each with a small drawing of that screen on a pine panel; full screen on a
   phone, a centered card on a computer. A deck, not callouts on the real
   screens, because a new member's screens are empty. Opens once on this
   phone after a new member saves their first-time profile (`markTourDue`,
@@ -1882,6 +1883,18 @@ emojis; handwriting only in the logo (`public/logo.png`).
   Next / Back / Skip, swipe, arrow keys, Escape; Android Back presses
   `.tour-back` (Back, or Skip on the first card). Update the cards when a
   main feature or tab changes.
+- How-to guides (`lib/guides.js`: all the words, for the app and the website;
+  tested): getting started, casual rounds, side games, settling up, playing in
+  an event, tournaments, Ryder Cup, leagues, clubs, posts and stats. In the
+  app `components/Guides.jsx` (`openGuide(slug)` from anywhere opens it over the
+  screen, no slug = the list; `GuideLink` is the quiet link at the bottom of
+  Golf, Tournaments, Leagues, Casual rounds and Clubs; also Settings). On the
+  website `/guides/` and `/guides/<slug>/`: `lib/guidePages.js` writes the
+  HTML at build time (plugin in vite.config.js); the files in `guides/` are
+  placeholders, so a new guide needs its folder too. **Bold** words are the
+  app's own button names: `guides.test.js` fails when one no longer exists in
+  the code, so renaming a button means updating the guide. When a main feature
+  changes, update its guide. No prices in guides.
 - Golf home (redesign Dec 2026, `Home.jsx`, rules in `lib/myGolf.js`,
   tested): logo and **Join with code** (ticket icon; a sheet, `JoinSheet` in
   golf/parts.jsx, also on every My golf screen and Clubs), "Good morning,

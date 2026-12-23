@@ -12,6 +12,7 @@ import { plansLive } from '../../lib/plans.js';
 import { NOTIFY_GROUPS, notifySummary } from '../../lib/notifySettings.js';
 import { pushDenied } from '../../lib/pushNotifications.js';
 import { openTour } from '../../lib/tour.js';
+import { openGuide } from '../../lib/guides.js';
 
 // The settings menu (on your profile): sections of rows like other social
 // apps; each row opens its own page.
@@ -152,6 +153,7 @@ export default function Settings({ user, profile, onSaved, onBack, onOpenSocial,
       </Group>
 
       <Group title="Support and about">
+        <Row label="How-to guides" value="Rounds, tournaments, leagues" onClick={() => openGuide()} />
         <Row label="Take the tour" value="A quick look at what's here" onClick={openTour} />
         <Row label="Report a problem" href="mailto:support@scribblegolfclub.com?subject=Problem%20in%20Scribble%20Golf%20Club" />
         <Row label="Terms of use" href="https://scribblegolfclub.com/terms/" />

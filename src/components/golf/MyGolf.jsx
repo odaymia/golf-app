@@ -13,6 +13,7 @@ import { GAME_INFO } from '../../lib/roundSetup.js';
 import { useMyLeagues } from '../LeaguesSection.jsx';
 import { useHomeStatus } from '../HomeLeagueCards.jsx';
 import { Icon, TextTabs } from '../ui.jsx';
+import { GuideLink } from '../Guides.jsx';
 import { Empty, FixedAction, GolfTitle, GolfTop } from './parts.jsx';
 import { LeagueArt, LineIcon, Pic, ScorecardArt, TrophyArt } from './art.jsx';
 
@@ -110,6 +111,7 @@ export function Tournaments({ profile, userId, onBack, onOpenLeague, onOpenEvent
           );
         })}
       </ul>
+      <GuideLink slug="tournaments">How to run a tournament</GuideLink>
       <FixedAction onClick={onCreate}>Create a tournament</FixedAction>
     </div>
   );
@@ -204,6 +206,7 @@ export function Leagues({ profile, userId, onBack, onOpenLeague, onOpenPart, onO
           ))}
         </ul>
       )}
+      <GuideLink slug="leagues">How to run a league</GuideLink>
       <FixedAction onClick={onCreate}>Create a league</FixedAction>
     </div>
   );
@@ -321,6 +324,7 @@ export function CasualRounds({ profile, userId, onBack, onOpen, onNew, onOpenLea
             </li>
           ))}
       </ul>
+      <GuideLink slug="casual-rounds">How casual rounds work</GuideLink>
       <FixedAction onClick={onNew}>Start a round</FixedAction>
     </div>
   );

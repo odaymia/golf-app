@@ -34,6 +34,7 @@ import { onPushTap, startPush, watchPushTaps } from './lib/pushNotifications.js'
 import { useCasualLiveLeaderboard } from './components/useLiveLeaderboard.js';
 // First-time tour: once on this phone after a new member's first profile.
 import TourHost from './components/Tour.jsx';
+import GuideHost from './components/Guides.jsx';
 import { markTourDue, openTour, tourDue } from './lib/tour.js';
 
 // Billing (docs/billing-setup.md): ?billing=test|off turns test mode on or
@@ -76,6 +77,7 @@ export default function App() {
     <>
       <Screens />
       <TourHost />
+      <GuideHost />
       <UpdateApp />
     </>
   );

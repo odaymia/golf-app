@@ -1,3 +1,4 @@
+import { GuideLink } from '../Guides.jsx';
 import { useEffect, useState } from 'react';
 import { listMyCrews } from '../../lib/crews.js';
 import { initials } from '../../lib/crewChat.js';
@@ -64,6 +65,7 @@ export default function CrewsSection({ meId, profile, onOpen, onNew, onOpenLeagu
           </li>
         ))}
       </ul>
+      <GuideLink slug="clubs">How clubs work</GuideLink>
       <FixedAction onClick={onNew}>Create a club</FixedAction>
     </div>
   );
