@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { splitMentions, activeMention, insertMention } from './mentions.js';
+import { captionStart, splitMentions, activeMention, insertMention } from './mentions.js';
 
 describe('splitMentions', () => {
   it('finds mentions and keeps the rest', () => {
@@ -33,5 +33,16 @@ describe('insertMention', () => {
     expect(insertMention('great shot @mi', 14, 'mikej')).toEqual({ text: 'great shot @mikej ', caret: 18 });
     expect(insertMention('@da was here', 3, 'dave_lee')).toEqual({ text: '@dave_lee was here', caret: 10 });
     expect(insertMention('no mention', 10, 'x')).toEqual({ text: 'no mention', caret: 10 });
+  });
+});
+
+describe('mentions in captions', () => {
+  it('a full stop after a name is not part of it', () => {
+    expect(splitMentions('thanks @mikej.')).toEqual([{ text: 'thanks ' }, { mention: 'mikej', text: '@mikej' }, { text: '.' }]);
+  });
+  it('a folded caption never cuts a name in half', () => {
+    expect(captionStart('great round @mikejones today', 17)).toBe('great round');
+    expect(captionStart('great round @mike today', 17)).toBe('great round @mike');
+    expect(captionStart('short', 17)).toBe('short');
   });
 });

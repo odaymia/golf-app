@@ -433,6 +433,7 @@ export const toPost = (r) => ({
     .sort((a, b) => a.position - b.position)
     .map((m) => ({
       kind: m.kind,
+      position: m.position,
       bucket: m.bucket ?? BUCKET,
       path: m.path,
       // Private (subscriber-only) media gets signed links in withMyLikes.
@@ -502,13 +503,14 @@ export async function visible(posts, meId) {
 export async function withMyLikes(posts, meId) {
   if (!posts.length || !meId) return posts.map((p) => ({ ...p, likedByMe: false, savedByMe: false }));
   const ids = posts.map((p) => p.id);
-  const [rows, saves] = await Promise.all([
+  const [rows, saves, tagged] = await Promise.all([
     call(supabase.from('post_likes').select('post_id').eq('user_id', meId).in('post_id', ids)),
     call(supabase.from('saved_posts').select('post_id').eq('user_id', meId).in('post_id', ids)).catch(() => []),
+    withPhotoTags(posts, meId),
   ]);
   const liked = new Set(rows.map((r) => r.post_id));
   const saved = new Set(saves.map((r) => r.post_id));
-  const withAccess = await withPremium(posts, meId);
+  const withAccess = await withPremium(tagged, meId);
   return withAccess.map((p) => ({ ...p, likedByMe: liked.has(p.id), savedByMe: saved.has(p.id) }));
 }
 
@@ -594,7 +596,7 @@ export function videoPickLimit() {
   return canShrinkVideo() ? MAX_VIDEO_PICK_BYTES : MAX_VIDEO_BYTES;
 }
 
-export async function createPost({ userId, caption, course, files, onProgress, audience = 'public' }) {
+export async function createPost({ userId, caption, course, files, tags = [], onProgress, audience = 'public' }) {
   const bucketName = audience === 'subscribers' ? PREMIUM : BUCKET;
   for (const f of files) {
     if (f.type.startsWith('video/') && f.size > videoPickLimit()) {
@@ -683,12 +685,39 @@ export async function createPost({ userId, caption, course, files, onProgress, a
       await supabase.from('posts').delete().eq('id', postId);
       throw e;
     }
-    return postId;
+    // Who's in the photos (post_tags, supabase/notification_settings.sql). The post stands without them.
+    const people = tags.flatMap((list, i) => list.map((t) => ({ post_id: postId, position: i, user_id: t.userId, x: t.x, y: t.y })));
+    let tagsSaved = true;
+    if (people.length) await call(supabase.from('post_tags').insert(people)).catch(() => (tagsSaved = false));
+    return { postId, tagsSaved };
   } catch (e) {
     // Don't leave half-uploaded files behind.
     if (uploaded.length) await supabase.storage.from(bucketName).remove(uploaded);
     throw e;
   }
+}
+
+export const MAX_PHOTO_TAGS = 20; // per post, the same as photo_tag_check()
+
+export function removeMyPhotoTag(postId, position, meId) {
+  return call(supabase.from('post_tags').delete().eq('post_id', postId).eq('position', position).eq('user_id', meId));
+}
+
+// Puts who's tagged on each photo: media[].tags = [{ userId, name, x, y }].
+// Fails soft (before notification_settings.sql is run); blocked people are left out.
+async function withPhotoTags(posts, meId) {
+  const ids = posts.filter((p) => p.media.some((m) => m.kind === 'image')).map((p) => p.id);
+  if (!ids.length) return posts;
+  const [rows, hidden] = await Promise.all([
+    call(supabase.from('post_tags').select('post_id, position, x, y, user_id, person:public_profiles(id, username, display_name)').in('post_id', ids)).catch(() => []),
+    hiddenUserIds(meId).catch(() => new Set()),
+  ]);
+  if (!rows.length) return posts;
+  const on = (p, i) =>
+    rows
+      .filter((r) => r.post_id === p.id && r.position === i && r.person && !hidden.has(r.user_id))
+      .map((r) => ({ userId: r.user_id, name: r.person.display_name || r.person.username || 'Golfer', x: r.x, y: r.y }));
+  return posts.map((p) => ({ ...p, media: p.media.map((m) => ({ ...m, tags: on(p, m.position) })) }));
 }
 
 export async function deletePost(post) {
@@ -738,14 +767,16 @@ export function addComment(postId, body, parentId = null) {
 
 // People to suggest after typing "@": people I follow first, then anyone
 // whose username or name matches. [{ id, username, displayName, avatarUrl }]
-export async function mentionCandidates(meId, q) {
+// anyone: also people without a username (photo tags don't need one).
+export async function mentionCandidates(meId, q, { anyone = false } = {}) {
   const t = q.trim().toLowerCase();
   const [friends, found] = await Promise.all([
     listFollows(meId, 'following', meId).catch(() => []),
     t.length >= 2 ? searchProfiles(t, meId, { limit: 10 }).catch(() => []) : Promise.resolve([]),
   ]);
-  const match = (p) => p.username && (!t || `${p.username} ${p.displayName}`.toLowerCase().includes(t));
-  const list = [...friends.map((f) => f.profile).filter(match), ...found.filter((p) => p.username && !friends.some((f) => f.id === p.id))];
+  const ok = (p) => p.username || (anyone && p.displayName);
+  const match = (p) => ok(p) && (!t || `${p.username} ${p.displayName}`.toLowerCase().includes(t));
+  const list = [...friends.map((f) => f.profile).filter(match), ...found.filter((p) => ok(p) && !friends.some((f) => f.id === p.id))];
   return list.slice(0, 8);
 }
 

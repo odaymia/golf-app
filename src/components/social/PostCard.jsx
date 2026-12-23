@@ -3,8 +3,12 @@ import { CommentIcon, LikeIcon, SaveIcon, SendIcon } from './PostIcons.jsx';
 import { useRef, useState } from 'react';
 import { usePostActions } from './usePostActions.js';
 import { countLabel, timeAgoLong } from '../../lib/socialFormat.js';
+import { captionStart } from '../../lib/mentions.js';
 import Avatar from './Avatar.jsx';
+import { MentionText } from './Mentions.jsx';
+import PhotoTags from './PhotoTags.jsx';
 import FeedVideo from './FeedVideo.jsx';
+import { FeedIcon } from './FeedIcons.jsx';
 import ShareSheet from './ShareSheet.jsx';
 import FolderSheet from './FolderSheet.jsx';
 import { toggleSound } from './feedSound.js';
@@ -29,6 +33,7 @@ export default function PostCard({ post, meId, nav, onChanged, onDeleted }) {
   const [slide, setSlide] = useState(0);
   const [burst, setBurst] = useState(0); // double-tap heart, keyed to replay
   const [open, setOpen] = useState(false); // long caption unfolded
+  const [showTags, setShowTags] = useState(false);
   const track = useRef(null);
   const lastTap = useRef(0);
   // The box takes the first item's shape: from upload, or measured on load.
@@ -125,9 +130,15 @@ export default function PostCard({ post, meId, nav, onChanged, onDeleted }) {
                     onLoad={i === 0 && !size ? (e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight]) : undefined}
                   />
                 )}
+                {showTags && m.tags?.length > 0 && <PhotoTags post={post} index={i} meId={meId} nav={nav} />}
               </div>
             ))}
           </div>
+          {post.media[slide]?.tags?.length > 0 && (
+            <button className="pt-toggle" onClick={() => setShowTags((s) => !s)} aria-pressed={showTags} aria-label={showTags ? 'Hide who’s in this photo' : 'See who’s in this photo'}>
+              <FeedIcon name="people" size={17} stroke={2.1} />
+            </button>
+          )}
           {post.media.length > 1 && (
             <span className="media-count" aria-hidden="true">
               {slide + 1}/{post.media.length}
@@ -187,10 +198,10 @@ export default function PostCard({ post, meId, nav, onChanged, onDeleted }) {
               {post.author.username || post.author.displayName}
             </button>{' '}
             {open || post.caption.length <= SHORT_CAPTION ? (
-              post.caption
+              <MentionText text={post.caption} nav={nav} />
             ) : (
               <>
-                {post.caption.slice(0, SHORT_CAPTION - 10).trimEnd()}…{' '}
+                <MentionText text={captionStart(post.caption, SHORT_CAPTION - 10)} nav={nav} />…{' '}
                 <button className="caption-more" onClick={() => setOpen(true)}>
                   more
                 </button>

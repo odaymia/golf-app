@@ -5,7 +5,7 @@ export const NOTIFY_GROUPS = [
   {
     title: 'Messages',
     rows: [
-      { key: 'mention', label: 'Someone tags me', help: 'With @ in a club chat or a comment' },
+      { key: 'mention', label: 'Someone tags me', help: 'In a club chat, a post, a photo or a comment' },
       { key: 'club', label: 'Club chats', help: 'Every new message in your clubs' },
       { key: 'message', label: 'Direct messages' },
     ],

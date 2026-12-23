@@ -6,10 +6,14 @@ import { courseTag, MAX_MEDIA } from '../../lib/socialFormat.js';
 import { progressLabel } from '../../lib/upload.js';
 import { listCourses } from '../../lib/storage.js';
 import CourseSearch from '../CourseSearch.jsx';
+import { FeedIcon } from './FeedIcons.jsx';
+import { MentionInput } from './Mentions.jsx';
+import TagPeople from './TagPeople.jsx';
 
 // Share photos/videos with a caption and an optional course tag.
 export default function NewPost({ meId, onPosted, onCancel }) {
-  const [files, setFiles] = useState([]); // { file, url, kind }
+  const [files, setFiles] = useState([]); // { file, url, kind, tags: [{ person, x, y }] }
+  const [tagging, setTagging] = useState(false);
   const [caption, setCaption] = useState('');
   const [course, setCourse] = useState(null);
   const [saved, setSaved] = useState([]);
@@ -63,14 +67,16 @@ export default function NewPost({ meId, onPosted, onCancel }) {
     setError('');
     setProgress({ fraction: 0, stage: files.length ? 'uploading' : 'saving', files: [] });
     try {
-      await createPost({
+      const { tagsSaved } = await createPost({
         userId: meId,
         caption,
         course: courseTag(course),
         files: files.map((f) => f.file),
+        tags: files.map((f) => (f.tags ?? []).map((t) => ({ userId: t.person.id, x: t.x, y: t.y }))),
         audience: teaches ? audience : 'public',
         onProgress: setProgress,
       });
+      if (!tagsSaved) alert('Your post is up, but the people tagged in the photos couldn’t be saved.');
       onPosted();
     } catch (e) {
       setError(e.message);
@@ -79,6 +85,8 @@ export default function NewPost({ meId, onPosted, onCancel }) {
   }
 
   const busy = progress != null;
+  const photos = files.filter((f) => f.kind === 'image').map((f) => ({ key: f.url, url: f.url, tags: f.tags }));
+  const tagged = photos.flatMap((p) => p.tags ?? []).length;
   return (
     <div className="screen">
       <div className="topbar">
@@ -132,18 +140,36 @@ export default function NewPost({ meId, onPosted, onCancel }) {
             )}
           </div>
         )}
-        <label className="field">
-          <span>Caption</span>
-          <textarea
+        {photos.length > 0 && (
+          <button className="tag-people" onClick={() => setTagging(true)} disabled={busy}>
+            <FeedIcon name="people" size={21} />
+            <span>Tag people</span>
+            <em>{tagged ? `${tagged} tagged` : ''} ›</em>
+          </button>
+        )}
+        {tagging && photos.length > 0 && (
+          <TagPeople
+            photos={photos}
+            meId={meId}
+            onChange={(key, tags) => setFiles((prev) => prev.map((f) => (f.url === key ? { ...f, tags } : f)))}
+            onClose={() => setTagging(false)}
+          />
+        )}
+        <div className="field">
+          <label htmlFor="post-caption">Caption</label>
+          <MentionInput
+            multiline
+            id="post-caption"
+            meId={meId}
             className="caption-input"
             value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            placeholder="How was the round?"
+            onChange={setCaption}
+            placeholder="How was the round? @ to tag someone"
             maxLength={2200}
             rows={3}
             disabled={busy}
           />
-        </label>
+        </div>
       </section>
 
       <section className="card">

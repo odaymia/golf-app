@@ -55,7 +55,10 @@ export function pushText(n: Note, actor: string) {
       return `${who} replied to your comment: ${body}`;
     case 'mention':
       // In a club chat the body is "Club name · message".
-      return n.conversation_id ? `${who} tagged you in ${body}` : `${who} mentioned you in a comment: ${body}`;
+      if (n.conversation_id) return `${who} tagged you in ${body}`;
+      // No comment: tagged in the post itself (its caption or a photo).
+      if (n.post_id && !n.comment_id) return body ? `${who} tagged you in a post: ${body}` : `${who} tagged you in a post.`;
+      return `${who} mentioned you in a comment: ${body}`;
     case 'follow':
       return `${who} started following you.`;
     case 'follow_request':

@@ -389,7 +389,7 @@ supabase/crews.sql    Clubs (friends' groups): crews, crew_members, messages.kin
                     message_votes, create_crew(), add/remove members, vote_message()
 supabase/event_details.sql  event_details(code) for the club chat tournament card's
                     Details; vote_message() also takes In / Out on that card
-supabase/notification_settings.sql  Tags in club chats + a mute check for every notification kind
+supabase/notification_settings.sql  Tags in club chats, captions and photos (post_tags) + a mute check for every notification kind
                     (newest wants_notification, notify_message, notify_comment: run it
                     again after privacy.sql, comment_replies.sql or crews.sql)
 supabase/courses.sql  Our copy of the open OpenGolfAPI course data (ODbL) +
@@ -1570,6 +1570,16 @@ search, sort, CSV.
   the profile. The comment trigger notifies: post owner ('comment'), the
   replied-to author ('reply'), tagged people who can see the post
   ('mention'); one notification per person per comment.
+- Tagging people in posts (supabase/notification_settings.sql): @username in
+  the caption (`MentionInput` / `MentionText` in Mentions.jsx, shared with
+  comments; `captionStart` never cuts a name when folding), and in photos:
+  New post → **Tag people** (`TagPeople.jsx`: tap a spot, pick anyone on
+  Scribble, 20 a post, photos only) → `post_tags` (post, photo position,
+  person, x/y 0-1). Tapping a photo or the person icon shows the names
+  (`PhotoTags.jsx`, `tagSpot` in feedLayout.js); tapping your own takes your
+  tag off. Both kinds send one 'mention' per person per post with no comment
+  id ("tagged you in a post"). Tags load apart from the post
+  (`withPhotoTags`), so the feed works before the SQL is run.
 - Adding players to a round (`PlayerSearch` in Setup): the name box
   suggests My players, then friends you follow, then Scribble golfers (2+
   letters; `findGolfers` in social.js); picking one fills the name and the

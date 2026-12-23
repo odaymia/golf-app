@@ -1,3 +1,4 @@
+import { tagSpot } from './feedLayout.js';
 import { describe, expect, it } from 'vitest';
 import {
   cleanCrop,
@@ -172,5 +173,20 @@ describe('handicap badge', () => {
     expect(parseIndex('')).toHaveProperty('error');
     expect(parseIndex('60')).toHaveProperty('error');
     expect(parseIndex('abc')).toHaveProperty('error');
+  });
+});
+
+describe('tagSpot', () => {
+  const spot = tagSpot;
+  it('lands on the person whether the photo fills the screen or shows whole', () => {
+    expect(spot({ x: 0.5, y: 0.5 }, { width: 1000, height: 500 }, 400, 800)).toEqual({ left: 200, top: 400 });
+    // Whole: 400x200 in the middle, so a quarter down the photo is at 350.
+    expect(spot({ x: 0.25, y: 0.25 }, { width: 1000, height: 500 }, 400, 800)).toEqual({ left: 100, top: 350 });
+    // Filling: 800 tall means 500 wide, 50 cut off each side.
+    expect(spot({ x: 0.5, y: 0.25 }, { width: 500, height: 800 }, 400, 800, 'cover')).toEqual({ left: 200, top: 200 });
+    expect(spot({ x: 0.4, y: 0.25 }, { width: 500, height: 800 }, 400, 800, 'cover')).toEqual({ left: 150, top: 200 });
+  });
+  it('keeps names on screen', () => {
+    expect(spot({ x: 0, y: 1 }, { width: 400, height: 800 }, 400, 800, 'cover', { top: 100, bottom: 250 })).toEqual({ left: 70, top: 550 });
   });
 });

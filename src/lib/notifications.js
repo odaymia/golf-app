@@ -39,6 +39,7 @@ export async function listNotifications(meId, limit = 100) {
     type: r.type,
     actor: profileOf(actors.find((a) => a.id === r.actor_id), r.actor_id),
     postId: r.post_id,
+    commentId: r.comment_id ?? null,
     thumb: r.post_id ? thumbOf(r.post_id) : null,
     conversationId: r.conversation_id,
     reviewId: r.review_id,
@@ -97,7 +98,10 @@ export function notificationText(n) {
     case 'reply':
       return `replied to your comment: ${n.body}`;
     case 'mention':
-      return n.conversationId ? `tagged you in ${n.body}` : `mentioned you in a comment: ${n.body}`;
+      if (n.conversationId) return `tagged you in ${n.body}`;
+      // No comment: tagged in the post itself (its caption or a photo).
+      if (n.postId && !n.commentId) return n.body ? `tagged you in a post: ${n.body}` : 'tagged you in a post.';
+      return `mentioned you in a comment: ${n.body}`;
     case 'follow':
       return 'started following you.';
     case 'follow_request':

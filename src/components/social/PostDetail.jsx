@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { addComment, canComment, deleteComment, findProfileByUsername, getPost, listComments, mentionCandidates } from '../../lib/social.js';
+import { addComment, canComment, deleteComment, getPost, listComments } from '../../lib/social.js';
 import { timeAgo } from '../../lib/socialFormat.js';
-import { activeMention, insertMention, splitMentions } from '../../lib/mentions.js';
 import Avatar from './Avatar.jsx';
+import { MentionInput, MentionText } from './Mentions.jsx';
 import PostCard from './PostCard.jsx';
 
 // How many replies show under a comment before "View more replies".
@@ -84,15 +84,6 @@ export default function PostDetail({ postId, meId, nav, back }) {
     }
   }
 
-  async function openMention(username) {
-    try {
-      const p = await findProfileByUsername(username);
-      if (p) nav('user', { userId: p.id });
-    } catch {
-      // unknown name: nothing to open
-    }
-  }
-
   const row = (c, isReply) => (
     <li key={c.id} className={isReply ? 'reply' : ''}>
       <button className="comment-avatar" onClick={() => nav('user', { userId: c.userId })} aria-label={c.author?.username}>
@@ -103,7 +94,7 @@ export default function PostDetail({ postId, meId, nav, back }) {
           <button className="comment-name" onClick={() => nav('user', { userId: c.userId })}>
             {c.author?.username}
           </button>{' '}
-          <CommentText text={c.body} onMention={openMention} />
+          <MentionText text={c.body} nav={nav} />
         </p>
         <span className="comment-meta">
           {timeAgo(c.createdAt)}
@@ -200,91 +191,6 @@ export default function PostDetail({ postId, meId, nav, back }) {
           {error && <p className="search-error">{error}</p>}
         </section>
       )}
-    </div>
-  );
-}
-
-// Comment text with @mentions as links.
-function CommentText({ text, onMention }) {
-  return splitMentions(text).map((part, i) =>
-    part.mention ? (
-      <button key={i} className="mention" onClick={() => onMention(part.mention)}>
-        {part.text}
-      </button>
-    ) : (
-      <span key={i}>{part.text}</span>
-    ),
-  );
-}
-
-// A text box that suggests people after "@" (friends first) and inserts
-// the chosen @username.
-function MentionInput({ inputRef, meId, value, onChange, placeholder }) {
-  const [caret, setCaret] = useState(0);
-  const [people, setPeople] = useState([]);
-  const [focused, setFocused] = useState(false);
-  const active = focused ? activeMention(value, caret) : null;
-  const query = active?.query ?? null;
-
-  useEffect(() => {
-    if (query === null) return setPeople([]);
-    let live = true;
-    const t = setTimeout(() => mentionCandidates(meId, query).then((list) => live && setPeople(list)).catch(() => {}), query ? 200 : 0);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [query, meId]);
-
-  function pick(p) {
-    const next = insertMention(value, caret, p.username);
-    onChange(next.text);
-    setCaret(next.caret);
-    requestAnimationFrame(() => {
-      const el = inputRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(next.caret, next.caret);
-    });
-  }
-
-  const track = (e) => setCaret(e.target.selectionStart ?? e.target.value.length);
-
-  return (
-    <div className="mention-box">
-      {active && people.length > 0 && (
-        <ul className="mention-menu" role="listbox" onMouseDown={(e) => e.preventDefault()}>
-          {people.map((p) => (
-            <li key={p.id}>
-              <button type="button" role="option" onClick={() => pick(p)}>
-                <Avatar profile={p} size={28} />
-                <span>
-                  <strong>{p.username}</strong>
-                  {p.displayName && <em>{p.displayName}</em>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <input
-        ref={inputRef}
-        value={value}
-        placeholder={placeholder}
-        maxLength={1000}
-        autoComplete="off"
-        onChange={(e) => {
-          onChange(e.target.value);
-          track(e);
-        }}
-        onKeyUp={track}
-        onClick={track}
-        onFocus={(e) => {
-          setFocused(true);
-          track(e);
-        }}
-        onBlur={() => setTimeout(() => setFocused(false), 150)}
-      />
     </div>
   );
 }

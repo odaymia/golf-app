@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { captionStart } from '../../lib/mentions.js';
 import Avatar from './Avatar.jsx';
+import { MentionText } from './Mentions.jsx';
+import PhotoTags from './PhotoTags.jsx';
 import ShareSheet from './ShareSheet.jsx';
 import FolderSheet from './FolderSheet.jsx';
 import MediaViewer from './MediaViewer.jsx';
@@ -156,6 +159,7 @@ function FullPost({ post, box, active, near, render, meId, nav, onDeleted }) {
   const [burst, setBurst] = useState(0);
   const [open, setOpen] = useState(false);
   const [viewer, setViewer] = useState(null); // { start, time }
+  const [showTags, setShowTags] = useState(false); // who's in the photo
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const [colors, setColors] = useState({});
@@ -217,7 +221,10 @@ function FullPost({ post, box, active, near, render, meId, nav, onDeleted }) {
     if (w > 0 && h > 0 && !sizes[i]) setSizes((all) => all.map((s, j) => (j === i ? [w, h] : s)));
   };
 
-  // One tap pauses / plays a video; two taps like the post.
+  const tagged = !post.locked && cur?.tags?.length > 0;
+
+  // One tap pauses / plays a video, or shows who's tagged in a photo; two
+  // taps like the post.
   function onTap() {
     const now = Date.now();
     if (now - lastTap.current < 280) {
@@ -228,8 +235,8 @@ function FullPost({ post, box, active, near, render, meId, nav, onDeleted }) {
       return;
     }
     lastTap.current = now;
-    if (!isVideo) return;
-    tapTimer.current = setTimeout(() => setPaused((p) => !p), 260);
+    if (!isVideo && !tagged) return;
+    tapTimer.current = setTimeout(() => (isVideo ? setPaused((p) => !p) : setShowTags((s) => !s)), 260);
   }
 
   function soundTap() {
@@ -342,6 +349,9 @@ function FullPost({ post, box, active, near, render, meId, nav, onDeleted }) {
                       onLoad={m.kind === 'video' ? undefined : (e) => measured(i)(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
                     />
                   )}
+                  {showTags && render && m.tags?.length > 0 && (
+                    <PhotoTags post={post} index={i} fit={fit} size={sizes[i]} pad={{ top: 118, bottom: 250 }} meId={meId} nav={nav} />
+                  )}
                 </div>
               );
             })}
@@ -396,10 +406,10 @@ function FullPost({ post, box, active, near, render, meId, nav, onDeleted }) {
         {post.caption && (
           <p className={`ff-caption ${open ? 'open' : ''}`} onClick={() => longCaption && setOpen((o) => !o)}>
             {open || !longCaption ? (
-              post.caption
+              <MentionText text={post.caption} nav={nav} />
             ) : (
               <>
-                {post.caption.slice(0, SHORT_CAPTION - 8).trimEnd()}… <span className="ff-caption-more">more</span>
+                <MentionText text={captionStart(post.caption, SHORT_CAPTION - 8)} nav={nav} />… <span className="ff-caption-more">more</span>
               </>
             )}
           </p>
@@ -435,6 +445,16 @@ function FullPost({ post, box, active, near, render, meId, nav, onDeleted }) {
           {post.media.length > 0 && !post.locked && (
             <button className="ff-icon" onClick={expand} aria-label="Show the whole photo or video">
               <FeedIcon name="expand" size={25} />
+            </button>
+          )}
+          {tagged && (
+            <button
+              className={`ff-icon ${showTags ? 'on' : ''}`}
+              onClick={() => setShowTags((s) => !s)}
+              aria-pressed={showTags}
+              aria-label={showTags ? 'Hide who’s in this photo' : 'See who’s in this photo'}
+            >
+              <FeedIcon name="people" size={25} />
             </button>
           )}
           {isVideo && (

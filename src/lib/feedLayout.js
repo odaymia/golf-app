@@ -28,6 +28,20 @@ export function containHeight({ width, height }, boxW, boxH) {
   return Math.min(boxH, (boxW * height) / width);
 }
 
+// Where a tag (x, y from 0 to 1 across the whole picture) lands in the box it's
+// drawn in, in px. pad keeps the name on screen and off what's drawn over it.
+export function tagSpot({ x, y }, { width, height }, boxW, boxH, fit = 'contain', pad = {}) {
+  const w0 = width > 0 ? width : boxW;
+  const h0 = height > 0 ? height : boxH;
+  const scale = fit === 'cover' ? Math.max(boxW / w0, boxH / h0) : Math.min(boxW / w0, boxH / h0);
+  const keep = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+  const side = Math.min(70, boxW / 2);
+  return {
+    left: Math.round(keep((boxW - w0 * scale) / 2 + x * w0 * scale, side, boxW - side)),
+    top: Math.round(keep((boxH - h0 * scale) / 2 + y * h0 * scale, pad.top ?? 6, boxH - (pad.bottom ?? 54))),
+  };
+}
+
 // Average color of a strip of RGBA pixels, darkened so white text reads on
 // it: returns "rgb(r g b)". data: Uint8ClampedArray-like.
 export function stripColor(data, darken = 0.55) {

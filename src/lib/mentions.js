@@ -11,12 +11,22 @@ export function splitMentions(text) {
   let last = 0;
   for (const m of text.matchAll(MENTION)) {
     const at = m.index + m[1].length;
+    const name = m[2].replace(/\.+$/, ''); // "thanks @mikej." ends a sentence
+    if (name.length < 3) continue;
     if (at > last) out.push({ text: text.slice(last, at) });
-    out.push({ mention: m[2].toLowerCase(), text: `@${m[2]}` });
-    last = at + 1 + m[2].length;
+    out.push({ mention: name.toLowerCase(), text: `@${name}` });
+    last = at + 1 + name.length;
   }
   if (last < text.length) out.push({ text: text.slice(last) });
   return out;
+}
+
+// The start of a long caption, never cutting a @username in half (half a
+// name would link to someone else).
+export function captionStart(text, max) {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  return (/[A-Za-z0-9_.]/.test(text[max]) ? cut.replace(/@[A-Za-z0-9_.]*$/, '') : cut).trimEnd();
 }
 
 // Is the caret right after "@something" being typed? { start, query } or null.

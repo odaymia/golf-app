@@ -62,7 +62,9 @@ describe('notification settings', () => {
   });
   it('a club tag reads and opens as the club', () => {
     expect(notificationText({ type: 'mention', conversationId: 'c', body: 'CGA · @Omar hi' })).toBe('tagged you in CGA · @Omar hi');
-    expect(notificationText({ type: 'mention', body: 'hi' })).toMatch(/mentioned you in a comment/);
+    expect(notificationText({ type: 'mention', postId: 'p', commentId: 'k', body: 'hi' })).toMatch(/mentioned you in a comment/);
+    expect(notificationText({ type: 'mention', postId: 'p', commentId: null, body: '' })).toBe('tagged you in a post.');
+    expect(notificationText({ type: 'mention', postId: 'p', commentId: null, body: 'Fun day' })).toBe('tagged you in a post: Fun day');
     expect(pushTarget({ kind: 'mention', conversationId: 'c' }).start.name).toBe('thread');
     expect(pushTarget({ kind: 'mention', postId: 'p' }).start.name).toBe('post');
   });
