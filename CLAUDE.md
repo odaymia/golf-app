@@ -197,7 +197,7 @@ Actions). A failing test blocks the deploy.
   app asks Apple's public App Store lookup which version is out (at most every
   12 h) and Golf shows a small "A new version of Scribble is ready" card when it's newer than
   `APP_VERSION`; closing it lasts until the next version. Not shown with a
-  round today. Nothing to set per release. Not in 1.1.0 or older.
+  round today. Nothing to set per release. Not in 1.1.1 or older.
 - Crashes: `ErrorBoundary` (main.jsx) shows Reload / Go to home screen
   (which clears the reopen place) instead of a blank page.
 - Updates: the service worker auto-updates, and `main.jsx` checks for a new
