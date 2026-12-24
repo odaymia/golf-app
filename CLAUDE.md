@@ -193,6 +193,11 @@ Actions). A failing test blocks the deploy.
   from 1.0.7 on); with `enforce`, a restrictive policy refuses
   event_scores/score_entries writes below `level` (old apps count as 1).
   Turn enforce on only once the iPhone update is in the App Store.
+- Ordinary updates (`lib/newVersion.js`, tested; `NewVersion.jsx`): the iPhone
+  app asks Apple's public App Store lookup which version is out (at most every
+  12 h) and Golf shows a small "A new version of Scribble is ready" card when it's newer than
+  `APP_VERSION`; closing it lasts until the next version. Not shown with a
+  round today. Nothing to set per release. Not in 1.1.0 or older.
 - Crashes: `ErrorBoundary` (main.jsx) shows Reload / Go to home screen
   (which clears the reopen place) instead of a blank page.
 - Updates: the service worker auto-updates, and `main.jsx` checks for a new

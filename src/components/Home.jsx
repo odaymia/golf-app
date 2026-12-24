@@ -14,6 +14,7 @@ import { myClubs } from '../lib/clubs.js';
 import { respondRound } from '../lib/leagueApi.js';
 import { Icon, SectionHead, StatRow } from './ui.jsx';
 import { GuideLink } from './Guides.jsx';
+import NewVersion from './NewVersion.jsx';
 import { GolfTop } from './golf/parts.jsx';
 import { BannerArt, LeagueArt, Pic, ScorecardArt, TrophyArt } from './golf/art.jsx';
 
@@ -85,6 +86,7 @@ export default function Home({ profile, userId, onNew, onOpen, onOpenLeague, onO
         </button>
       )}
       <OtherRounds cards={[...others, ...done]} onOpen={openCard} />
+      {!checking && !top && <NewVersion />}
 
       <ClubInvites
         invites={staffOf.invites}
