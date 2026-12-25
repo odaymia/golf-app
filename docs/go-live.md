@@ -115,7 +115,11 @@ Turn either off again by running the same line with `false`.
 
 ## Also before launch
 - Make the promo codes again in live mode (sandbox codes don't carry over).
-- Terms of service: instructor agreement, refunds, subscriptions renewing
-  monthly (have a lawyer look; docs/instructors.md "Legal").
+- Refund rules: written in /terms/#refunds (owner's choice, Dec 24, 2026: plans
+  refunded in full within 14 days if no scores were entered since paying;
+  instructor subscriptions cancel any time and run to the end of the month).
+  The yearly club plan isn't covered there yet.
+- Still open: the instructor agreement, and a lawyer's look at the terms
+  (docs/instructors.md "Legal").
 - Android isn't on Google Play yet; the website and the iPhone app are what
   matter at launch.
