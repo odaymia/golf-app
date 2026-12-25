@@ -16,10 +16,14 @@ export const paysInBrowser = () => Capacitor.isNativePlatform?.() === true;
 // Apple allows linking out to a web purchase only in the US App Store, so
 // on iPhone Buy / Subscribe / Manage show only for the US storefront
 // (LiveLeaderboard.storefront, StoreKit). Unknown (older app, no answer)
-// counts as no. The website and Android always can.
+// counts as no. Google Play allows it only inside its paid external links
+// program, which we haven't joined, so the Android app never sells: what's
+// bought on the website works there (docs/google-play.md). The website always
+// can.
 const isIOS = () => Capacitor.getPlatform?.() === 'ios';
+const isAndroid = () => Capacitor.getPlatform?.() === 'android';
 let storefrontOk = null;
-export const canBuyHere = () => (isIOS() ? storefrontOk === true : true);
+export const canBuyHere = () => (isAndroid() ? false : isIOS() ? storefrontOk === true : true);
 export const linkOutAllowed = (country) => country === 'USA';
 export async function checkStorefront() {
   if (!isIOS()) return true;

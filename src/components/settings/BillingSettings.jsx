@@ -132,9 +132,11 @@ export default function BillingSettings() {
               </li>
             ))}
           </ul>
-          <button className="btn btn-ghost outline full" disabled={!!busy} onClick={() => run('portal2', openBillingPortal)}>
-            {busy === 'portal2' ? 'Opening…' : 'Receipts and card'}
-          </button>
+          {canBuyHere() && (
+            <button className="btn btn-ghost outline full" disabled={!!busy} onClick={() => run('portal2', openBillingPortal)}>
+              {busy === 'portal2' ? 'Opening…' : 'Receipts and card'}
+            </button>
+          )}
         </section>
       )}
       {error && <p className="search-error center">{error}</p>}

@@ -17,6 +17,19 @@ LLC: it needs the LLC's D-U-N-S number and shows the LLC as the developer. A
 stay in for 14 days in a row before Google lets the app go public.
 Google checks identity, which can take a few days.
 
+Checked Dec 24, 2026 (Google's help pages): the name and address on the Google
+payments profile must match the D-U-N-S record **exactly**. Have ready the
+LLC's state approval or an IRS letter (CP575), a color photo ID, the website
+(verified through Search Console with the same Google account), and an email
+and phone for the public listing (both are shown on Google Play, with the
+business address). Google's 12-testers rule names personal accounts only.
+
+**Nothing is sold in the Android app.** Google Play allows links to our Stripe
+checkout only inside its external content links program (enrolling, reporting
+every sale, a service fee), so `canBuyHere()` is false on Android: no Buy,
+Subscribe or Manage. What's bought on the website works in the app. Never add
+a link to a buying page there without joining that program.
+
 ## 2. Build the file
 
 ```bash

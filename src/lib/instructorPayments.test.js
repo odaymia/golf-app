@@ -17,10 +17,10 @@ import { PLATFORM_FEE_BPS } from './instructor/fees.js';
 import { readBillingTestParam } from './plans.js';
 
 vi.mock('./supabase.js', () => ({ supabase: {} }));
-const native = { on: false };
+const native = { on: false, platform: 'ios' };
 const plugin = { country: 'USA', fail: false };
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => native.on, getPlatform: () => (native.on ? 'ios' : 'web') },
+  Capacitor: { isNativePlatform: () => native.on, getPlatform: () => (native.on ? native.platform : 'web') },
   registerPlugin: () => ({ storefront: async () => (plugin.fail ? Promise.reject(new Error('old app')) : { country: plugin.country }) }),
 }));
 const { canBuyHere, checkStorefront, linkOutAllowed } = await import('./billing.js');
@@ -242,7 +242,16 @@ describe('deleting an account', () => {
   });
 });
 
-describe('buying from the iPhone app', () => {
+describe('buying from the phone apps', () => {
+  it('never sells in the Android app (Google Play rules)', async () => {
+    native.on = true;
+    native.platform = 'android';
+    await checkStorefront();
+    expect(canBuyHere()).toBe(false);
+    native.on = false;
+    native.platform = 'ios';
+    expect(canBuyHere()).toBe(true); // the website still does
+  });
   it('links out only on the US App Store; the website always can', async () => {
     native.on = false;
     expect(canBuyHere()).toBe(true);

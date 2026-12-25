@@ -651,7 +651,8 @@ docs/billing-setup.md has the setup, test and go-live steps.
   from iPhone 1.1 the app asks StoreKit for the phone's storefront
   (`storefront()` on the LiveLeaderboard plugin, `checkStorefront` at start)
   and `canBuyHere()` (lib/billing.js, tested) hides Buy / Subscribe /
-  Manage on iPhones outside the US (and on older builds that can't say).
+  Manage on iPhones outside the US (and on older builds that can't say),
+  and always on Android (Google Play's rules: docs/google-play.md).
 - Going live (both organizer plans and instructor subscriptions, after
   Stripe's approval and iPhone 1.1's): docs/go-live.md, the owner's
   checklist in order.

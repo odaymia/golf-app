@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '../lib/supabase.js';
-import { APP_STORE_URL } from '../lib/appLinks.js';
+import { APP_STORE_URL, PLAY_STORE_URL } from '../lib/appLinks.js';
 import { tooOld } from '../lib/appVersion.js';
 
 async function loadMin() {
@@ -33,22 +33,23 @@ export default function UpdateApp({ load = loadMin }) {
     };
   }, [load]);
   if (!old) return null;
-  const ios = Capacitor.getPlatform() === 'ios';
+  const platform = Capacitor.getPlatform();
+  const store = platform === 'ios' ? APP_STORE_URL : platform === 'android' ? PLAY_STORE_URL : null;
   return (
     <div className="update-app" role="alertdialog" aria-modal="true" aria-labelledby="update-app-h">
       <div className="update-app-card">
         <h2 id="update-app-h">Update Scribble</h2>
         <p>This version of Scribble is out of date, so it can't score everything right. Update to keep playing; your rounds and scores are saved.</p>
-        {ios ? (
-          <a className="btn btn-primary btn-xl" href={APP_STORE_URL} target="_blank" rel="noreferrer">
-            Update in the App Store
+        {store ? (
+          <a className="btn btn-primary btn-xl" href={store} target="_blank" rel="noreferrer">
+            {platform === 'ios' ? 'Update in the App Store' : 'Update in Google Play'}
           </a>
         ) : (
           <button className="btn btn-primary btn-xl" onClick={() => location.reload()}>
             Get the latest version
           </button>
         )}
-        {ios && <p className="hint">Or use scribblegolfclub.com/app in Safari until it's updated.</p>}
+        {store && <p className="hint">Or use scribblegolfclub.com/app in {platform === 'ios' ? 'Safari' : 'Chrome'} until it's updated.</p>}
       </div>
     </div>
   );

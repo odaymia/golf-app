@@ -10,7 +10,7 @@ android {
         // Google needs a higher versionCode every upload: scripts/build-android.sh
         // passes one made from the time. versionName is what people see.
         versionCode((System.getenv("SCRIBBLE_BUILD") ?: "1").toInteger())
-        versionName "1.0.2"
+        versionName "1.1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
