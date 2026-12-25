@@ -112,7 +112,7 @@ where key = 'plans';
 6. **Club plan.** Go to Settings → Plan & billing → Get the club plan.
    Pay, and the plan reads "Active (founding price)". League and
    tournament limits are lifted.
-7. **Cancel.** Tap Manage or cancel. In Stripe's portal, cancel the plan
+7. **Cancel.** Tap Manage plan or renewal. In Stripe's portal, cancel the plan
    and return to the app. The club plan is gone and the limits are back
    (instantly when the portal cancels immediately).
 8. **Refund (optional).** In Stripe, go to Payments → pick a tournament

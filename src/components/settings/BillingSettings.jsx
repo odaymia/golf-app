@@ -93,11 +93,11 @@ export default function BillingSettings() {
               <strong>Active{club.founding ? ' (founding price)' : ''}.</strong> Every league and tournament you organize, any size, any number of rounds.
             </p>
             <p className="muted small">
-              {club.endsAt ? (club.renews ? `Renews ${day(club.endsAt)}.` : `Cancelled. Ends ${day(club.endsAt)}.`) : ''}
+              {club.endsAt ? (club.renews ? `Renews ${day(club.endsAt)}.` : `Renewal is off. Ends ${day(club.endsAt)}.`) : ''}
               {club.status === 'past_due' ? ' Payment failed: update your card.' : ''}
             </p>
             <button className="btn btn-ghost outline full" disabled={!!busy} onClick={() => run('portal', openBillingPortal)}>
-              {busy === 'portal' ? 'Opening…' : 'Manage or cancel'}
+              {busy === 'portal' ? 'Opening…' : 'Manage plan or renewal'}
             </button>
           </>
         )}
@@ -105,7 +105,7 @@ export default function BillingSettings() {
           <>
             <p>Every league and tournament you organize, any size, for one yearly price.</p>
             <p className="muted small">
-              {money(PRICES.clubYear)} a year. Founding price {money(PRICES.clubFoundingYear)} a year for the first 50 clubs. Plus sales tax where it applies. Cancel any time.
+              {money(PRICES.clubYear)} a year. Founding price {money(PRICES.clubFoundingYear)} a year for the first 50 clubs. Plus sales tax where it applies. Paid for a full year: no cancelling or refunds during the year. Renews every year until you turn renewal off.
             </p>
             <button className="btn btn-primary full" disabled={!!busy} onClick={() => run('club', () => buy({ product: 'club' }))}>
               {busy === 'club' ? 'Opening checkout…' : 'Get the club plan'}

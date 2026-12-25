@@ -118,7 +118,9 @@ Turn either off again by running the same line with `false`.
 - Refund rules: written in /terms/#refunds (owner's choice, Dec 24, 2026: plans
   refunded in full within 14 days if no scores were entered since paying;
   instructor subscriptions cancel any time and run to the end of the month).
-  The yearly club plan isn't covered there yet.
+  Yearly club plan: no cancelling or refund during the year; only the next
+  renewal can be turned off. iPhone 1.1.1 still says "Cancel any time" on the
+  club plan: get the next version out before turning plans on.
 - Still open: the instructor agreement, and a lawyer's look at the terms
   (docs/instructors.md "Legal").
 - Android isn't on Google Play yet; the website and the iPhone app are what
