@@ -128,3 +128,7 @@ export function progressLabel({ fraction, stage }) {
   if (stage === 'shrinking') return `Shrinking video… ${pct}`;
   return `Uploading… ${pct}`;
 }
+
+// A picked video's preview, a moment in: Android shows a grey play sign
+// instead of the first picture until a video has moved.
+export const videoPreview = (url) => `${url}#t=0.1`;

@@ -3,7 +3,7 @@ import { createPost, videoPickLimit } from '../../lib/social.js';
 import { getInstructor } from '../../lib/instructors.js';
 import { Seg } from '../controls.jsx';
 import { courseTag, MAX_MEDIA } from '../../lib/socialFormat.js';
-import { progressLabel } from '../../lib/upload.js';
+import { progressLabel, videoPreview } from '../../lib/upload.js';
 import { listCourses } from '../../lib/storage.js';
 import CourseSearch from '../CourseSearch.jsx';
 import { FeedIcon } from './FeedIcons.jsx';
@@ -121,7 +121,7 @@ export default function NewPost({ meId, onPosted, onCancel }) {
           <div className="new-media">
             {files.map((f, i) => (
               <div key={f.url} className="new-thumb">
-                {f.kind === 'video' ? <video src={f.url} muted playsInline preload="metadata" /> : <img src={f.url} alt="" />}
+                {f.kind === 'video' ? <video src={videoPreview(f.url)} muted playsInline preload="metadata" /> : <img src={f.url} alt="" />}
                 {f.kind === 'video' && <span className="grid-badge">▶</span>}
                 {busy && progress.files[i] != null && (
                   <span className={`thumb-progress${progress.files[i] >= 1 ? ' done' : ''}`} style={{ '--done': `${Math.round(progress.files[i] * 100)}%` }}>

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => 'web' }, registerPlugin: () => ({}) }));
-import { backTarget, keyboardWatcher, pressBack, shareText } from './androidPhone.js';
+import { backTarget, holdFiles, keyboardWatcher, pressBack, shareText } from './androidPhone.js';
 
 // Just enough of a page: elements with classes, children and a click count.
 function el(cls, { visible = true, kids = [], on = false } = {}) {
@@ -66,4 +66,18 @@ it('shares the text and the link together', () => {
 it('knows when the keyboard is up, and that turning the phone is not it', () => {
   const up = keyboardWatcher();
   expect([up(400, 840), up(400, 530), up(400, 840), up(840, 400), up(840, 200)]).toEqual([false, true, false, false, true]);
+});
+
+describe('picked photos and videos', () => {
+  it('keeps its own copy, with the same name, type and contents', async () => {
+    const f = new File(['swing'], 'a.jpg', { type: 'image/jpeg', lastModified: 5 });
+    const [h] = await holdFiles([f]);
+    expect(h).not.toBe(f);
+    expect([h.name, h.type, h.lastModified, await h.text()]).toEqual(['a.jpg', 'image/jpeg', 5, 'swing']);
+  });
+  it('leaves a huge video and an unreadable file as they are, in order', async () => {
+    const big = { size: 500 * 1024 * 1024, name: 'long.mp4', arrayBuffer: () => { throw new Error('never read'); } };
+    const gone = { size: 10, name: 'gone.jpg', arrayBuffer: () => Promise.reject(new Error('gone')) };
+    expect(await holdFiles([big, gone])).toEqual([big, gone]);
+  });
 });

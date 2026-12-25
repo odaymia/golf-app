@@ -67,7 +67,10 @@ npm run build:android  # signed .aab for Google Play on the Desktop (first run m
   pop-up, then `.hd-back` / `.fl-back` / the first button in `.topbar`, then
   the Golf tab, then the app goes to the background), so every new screen or
   overlay needs one of those. Android has no `navigator.share`, so it's
-  filled in with the native share sheet. `html.typing` hides the bottom menu
+  filled in with the native share sheet. Picked photos and
+  videos are copied into the app the moment they're picked
+  (`holdPickedFiles`, every file button), since Android can take the file
+  back before it's sent. `html.typing` hides the bottom menu
   and docks while the keyboard is up. Always light (SystemBars style LIGHT);
   icon and splash share `drawable-nodpi/logo_icon.png` (don't run
   `@capacitor/assets` for Android). The upload key is never in the repo.

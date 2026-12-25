@@ -6,6 +6,8 @@
 //     share sheet is opened natively and every Share button works unchanged.
 //   - Android shrinks the page when the keyboard opens, which would put the
 //     bottom menu and buttons on top of it: html.typing hides them.
+//   - Picked photos and videos are copied into the app right away: Android
+//     only lends the app the file, and can take it back before it's sent.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 const Phone = registerPlugin('AndroidPhone');
@@ -53,6 +55,42 @@ export function keyboardWatcher() {
   };
 }
 
+// Copies of the picked files, held by the app. One too big to hold (a long
+// video), or that can't be read, stays the phone's own file.
+const HOLD_MAX_BYTES = 100 * 1024 * 1024;
+export async function holdFiles(files) {
+  const held = [];
+  for (const f of files) {
+    try {
+      held.push(f.size > HOLD_MAX_BYTES ? f : new File([await f.arrayBuffer()], f.name, { type: f.type, lastModified: f.lastModified }));
+    } catch {
+      held.push(f);
+    }
+  }
+  return held;
+}
+
+// Every file button in the app: stop its change event, copy the files, then
+// let the event through with the copies.
+export function holdPickedFiles(doc = document) {
+  const ours = new WeakSet();
+  doc.addEventListener(
+    'change',
+    async (e) => {
+      const input = e.target;
+      if (ours.has(e) || input?.type !== 'file' || !input.files?.length) return;
+      e.stopImmediatePropagation();
+      const list = new DataTransfer();
+      for (const f of await holdFiles([...input.files])) list.items.add(f);
+      input.files = list.files;
+      const again = new Event('change', { bubbles: true });
+      ours.add(again);
+      input.dispatchEvent(again);
+    },
+    true,
+  );
+}
+
 export function installAndroidPhone() {
   if (Capacitor.getPlatform() !== 'android') return;
   window.scribbleBack = () => pressBack();
@@ -66,6 +104,7 @@ export function installAndroidPhone() {
   };
   window.addEventListener('resize', onSize);
   onSize();
+  holdPickedFiles();
   if (typeof navigator.share !== 'function')
     Object.defineProperty(navigator, 'share', {
       configurable: true,

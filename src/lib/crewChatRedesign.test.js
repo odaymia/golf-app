@@ -85,6 +85,7 @@ describe('club chat redesign', () => {
     expect(messageBody('video', {}, ' Nice drive ')).toBe('Video: Nice drive');
     expect(pinText({ kind: 'video', body: 'Video: x', data: { caption: 'x' } })).toBe('Video: x');
     expect(videoProblem({ size: 20 * 1024 * 1024, duration: 60 })).toBeNull();
+    expect(videoProblem({ size: 1000, duration: Infinity })).toBeNull(); // no known length
     expect(videoProblem({ size: (CHAT_VIDEO_MAX_MB + 1) * 1024 * 1024, duration: 60 })).toMatch(/too big/);
     expect(videoProblem({ size: 1000, duration: 200 })).toMatch(/up to 3 minutes/);
     expect(videoProblem({ size: 1000, duration: 30 }, { maxSeconds: 20 })).toMatch(/0:30/);

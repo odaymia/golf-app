@@ -1,3 +1,4 @@
+import { videoPreview } from '../../lib/upload.js';
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Capacitor, SystemBars } from '@capacitor/core';
@@ -1074,7 +1075,7 @@ function UploadRow({ up, onCancel, onRetry }) {
       <div className="cc-line">
         <div className="cc-msg">
           <figure className="cc-upload" style={{ width: box.width, aspectRatio: `${box.width} / ${box.height}` }}>
-            {up.kind === 'photo' ? <img src={up.preview} alt="" /> : <video src={up.preview} muted playsInline preload="metadata" />}
+            {up.kind === 'photo' ? <img src={up.preview} alt="" /> : <video src={videoPreview(up.preview)} muted playsInline preload="metadata" />}
             <span className="cc-upload-bar" aria-hidden="true">
               <i style={{ width: `${up.error ? 0 : pct}%` }} />
             </span>

@@ -21,6 +21,8 @@ async function loadBitmap(file) {
     img.src = url;
     await img.decode();
     return img;
+  } catch {
+    throw new Error('Couldn’t read that photo. Pick it again.');
   } finally {
     URL.revokeObjectURL(url);
   }

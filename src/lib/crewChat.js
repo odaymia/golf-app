@@ -279,14 +279,15 @@ export const CHAT_VIDEO_MAX_MB = 100;
 export const CHAT_VIDEO_MAX_SECONDS = 180;
 
 export function videoProblem({ size, duration }, { maxMb = CHAT_VIDEO_MAX_MB, maxSeconds = CHAT_VIDEO_MAX_SECONDS } = {}) {
-  if (duration > maxSeconds + 0.5) return `Videos can be up to ${Math.round(maxSeconds / 60)} minutes. This one is ${durationText(duration)}.`;
+  // A clip with no known length (Infinity or NaN) goes by its size only.
+  if (Number.isFinite(duration) && duration > maxSeconds + 0.5) return `Videos can be up to ${Math.round(maxSeconds / 60)} minutes. This one is ${durationText(duration)}.`;
   if (size > maxMb * 1024 * 1024) return `That video is too big to send (${Math.ceil(size / 1024 / 1024)} MB; ${maxMb} MB at most).`;
   return null;
 }
 
 // "0:42", "3:05", "1:02:10".
 export function durationText(seconds) {
-  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  const s = Number.isFinite(Number(seconds)) ? Math.max(0, Math.round(Number(seconds))) : 0;
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const ss = String(s % 60).padStart(2, '0');

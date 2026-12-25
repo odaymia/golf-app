@@ -17,7 +17,7 @@ import {
 } from '../../lib/crewChat.js';
 import { addCrewMembers, myOrganizedLeagues, openSignupFor, personName } from '../../lib/crews.js';
 import { canShrinkVideo } from '../../lib/media.js';
-import { MAX_VIDEO_PICK_BYTES } from '../../lib/upload.js';
+import { MAX_VIDEO_PICK_BYTES, videoPreview } from '../../lib/upload.js';
 import { appInviteText } from '../../lib/appLinks.js';
 import { Pic } from '../golf/art.jsx';
 import Avatar from '../social/Avatar.jsx';
@@ -81,7 +81,7 @@ export function MediaSheet({ media, onReady, onSend, onClose }) {
       <div className="cc-media-preview">
         {video ? (
           <video
-            src={url}
+            src={videoPreview(url)}
             controls
             playsInline
             preload="metadata"
