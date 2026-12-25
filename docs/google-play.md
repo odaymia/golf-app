@@ -63,19 +63,19 @@ Review usually takes a few days, up to a week or more for a new account.
 **Privacy policy:** https://scribblegolfclub.com/privacy/
 
 **Pictures:** `Scribble Google Play Photos` on the owner's Desktop: icon-512,
-feature-graphic-1024x500 and seven phone screenshots (1080 x 1920).
+feature-graphic-1024x500 and eight phone screenshots (1080 x 1920, remade Dec 24, 2026
+from the 1.1 App Store set).
 
 **Full description (4000):**
 
 Your golf, all in one place.
 
-Scribble Golf Club keeps score for your group, runs your league or tournament
-with a live leaderboard, and settles up to the penny.
+Scribble Golf Club keeps score for your group, runs your league or tournament with a live leaderboard, and settles up to the penny.
 
 KEEP SCORE TOGETHER
 • Everyone in the round scores on their own phone; each foursome keeps its own card
 • Big buttons, works with no signal, catches up when you're back in range
-• Thousands of courses with tees, ratings and slopes
+• Search courses with tees, ratings and slopes, or add your own
 • Handicap strokes worked out from each player's index
 
 SIDE GAMES THAT RUN THEMSELVES
@@ -84,26 +84,25 @@ SIDE GAMES THAT RUN THEMSELVES
 • Wolf: partner, lone wolf or blind wolf
 • Vegas with the birdie flip
 • Stableford: standard, modified or your own points, solo or 2 vs 2
-• Match play and stroke play, net or gross, or pay out by place
+• Match play and stroke play, net or gross
 • Play against anyone in the round, not just your foursome
 
 SETTLE UP
-Every game nets out into the fewest payments possible. Keep a running tab with
-the friends you play every week. Scribble never holds or moves money; pay each
-other however you like.
+Every game nets out into the fewest payments possible. Keep a running tab with the friends you play every week. Scribble never holds or moves money; pay each other however you like.
 
 LEAGUES AND TOURNAMENTS
-• Single players, teams, or a Ryder Cup between two sides
+• Single players, teams, or two sides in a Ryder Cup-style match
 • Four-ball, combined score, scramble, foursomes, singles and split rounds
-• Season points with majors worth more, win/loss records, payouts by place
-• Pairings, tee times and shotgun starts
+• Season points, win/loss records, playoffs and past champions
+• Pairings, tee times, shotgun starts and flights
 • Live match play: 3 UP, dormie, 4 & 3, with full scorecards
-• A chat room for every league and tournament
-• Invite players with a code or a link
+• Online sign-up, or invite players with a code or a link
+
+CLUBS
+Start a private group chat for your golf crew. Plan rounds, run polls, share photos and videos, and post a tournament so everyone can say if they're in or out.
 
 THE FEED
-Post photos and videos from your rounds, follow golfers, message friends, and
-tap a course to see how it looks right now.
+Post photos and videos from your rounds, follow golfers, message friends, and tap a course to see how it looks right now. Your profile keeps your scoring averages, best rounds, eagles and holes in one.
 
 ## App content forms
 
@@ -128,6 +127,7 @@ tap a course to see how it looks right now.
 |---|---|---|
 | Name, email address, user IDs | App functionality, account management | Required |
 | Other info: handicap index, home course, GHIN number typed in | App functionality | Optional |
+| Other financial info: running tabs (who owes whom) | App functionality | Optional |
 | Photos, videos | App functionality | Optional |
 | Other in-app messages | App functionality | Optional |
 | App interactions (days opened, rounds started) | Analytics | Required |
