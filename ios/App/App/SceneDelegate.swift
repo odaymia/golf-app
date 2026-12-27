@@ -13,19 +13,24 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
 
+        connectionOptions.urlContexts.forEach { MetaAds.opened($0.url) }
+
         // Opened by tapping a scribblegolfclub.com/app link while the app was closed.
         if let url = connectionOptions.userActivities.first(where: { $0.activityType == NSUserActivityTypeBrowsingWeb })?.webpageURL {
+            MetaAds.opened(url)
             DispatchQueue.main.async { self.openLink(url) }
         }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
+        URLContexts.forEach { MetaAds.opened($0.url) }
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
         if userActivity.activityType == NSUserActivityTypeBrowsingWeb, let url = userActivity.webpageURL {
+            MetaAds.opened(url)
             openLink(url)
         }
     }

@@ -43,6 +43,7 @@ npm run build:native   # app only -> dist-native/, then `cap sync` into ios/ + a
 npm run open:ios       # Xcode (needs Xcode installed)
 npm run open:android   # Android Studio
 npm run upload:ios     # release build -> App Store Connect / TestFlight (build number = date+time)
+npm run meta:token     # once per Mac: Meta's client token into the Keychain (upload:ios needs it)
 npm run build:android  # signed .aab for Google Play on the Desktop (first run makes the upload key)
 ```
 
@@ -127,6 +128,20 @@ npm run build:android  # signed .aab for Google Play on the Desktop (first run m
   rejects. Secrets: APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY (whole
   .p8), optional APNS_TOPIC. Helpers tested in src/lib/pushLeaderboard.test.js.
   A card has to be started once by opening the round in the app.
+- Ad measurement for our Facebook/Instagram ads (docs/meta-ads.md; from
+  1.1.2, iPhone only): Meta's SDK (FacebookCore, exact version, added to the
+  App project itself since `cap sync` rewrites CapApp-SPM). `MetaAds.swift` is
+  the only native code touching it and `lib/adEvents.js` (tested) the only JS:
+  installs and opens by themselves, "Complete Registration" when a first
+  profile is saved, "Unlock Achievement" (`played_casual_round` / `league` /
+  `tournament`) once per round I play in, when my card has a score
+  (`useRoundPlayed.js`). **Never send Meta names, emails, ids, scores,
+  handicaps, courses or money**, no advanced matching; only links with
+  `al_applink_data` reach it (ours hold invite codes). Apple's tracking
+  question comes once after sign-in, before the notifications one. The client
+  token is in the Mac's Keychain, never the repo; without it (Run in Xcode)
+  the SDK stays off, and `upload:ios` stops. Data changes here must also change
+  /privacy/, App Privacy (docs/app-store.md) and `PrivacyInfo.xcprivacy`.
 - Push notifications (docs/push-notifications.md; supabase/push_notifications.sql,
   Edge Function `send-push`, `lib/pushNotifications.js`): the iPhone app
   asks once after sign-in (`startPush`, @capacitor/push-notifications;
@@ -849,7 +864,7 @@ search, sort, CSV.
   (nothing in the background or offline, errors ignored). The server adds at
   most one minute per minute to `app_usage` (person, Pacific day: minutes,
   sessions) and keeps `app_presence.seen_at`; 5+ minutes away starts a new
-  session. No screens, taps or places are recorded (privacy policy says so;
+  session. No screens, taps or places are recorded here (privacy policy says so;
   App Store: Product Interaction). Owners only, no RLS policies.
   **Right now** (`admin_live()`, `LiveNow`, refreshes every 30 s while the tab
   is visible): in the app (seen in the last 2 min), golfers playing and the

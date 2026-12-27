@@ -14,6 +14,7 @@
     "open:ios": "cap open ios",
     "open:android": "cap open android",
     "upload:ios": "sh scripts/upload-ios.sh",
+    "meta:token": "sh scripts/meta-token.sh",
     "build:android": "sh scripts/build-android.sh"
   },
   "dependencies": {

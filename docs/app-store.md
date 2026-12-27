@@ -130,7 +130,15 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
-**1.1.1 (build 202612231521, submitted for review Dec 23, 2026), What’s New:**
+**1.1.2 (not uploaded yet; ad measurement, docs/meta-ads.md), What’s New:**
+
+• Small fixes and improvements
+• Scribble tells you when a new version is ready
+
+Before submitting 1.1.2: change the App Privacy answers and add the tracking
+review note (both below), and have the new privacy policy on the website.
+
+**Live since Dec 26, 2026:** **1.1.1 (build 202612231521, submitted for review Dec 23, 2026), What’s New:**
 
 • Tag someone in a club chat: type @ and pick their name
 • Tag friends in your posts, in the caption or right on the photo
@@ -291,6 +299,11 @@ review@scribblegolfclub.com and its password), then paste:
 > sent (player names, scores, game results, money totals); Settings → AI
 > round recaps withdraws it.
 >
+> Tracking: after sign-in the app shows Apple's App Tracking Transparency
+> question once. It covers Meta's SDK, which measures our own ads (installs,
+> opens, sign-up completed, round played). The app works the same either way,
+> and shows no ads.
+>
 > Paid organizer plans are not offered in this version.
 
 ## Age rating (App Store Connect → App Information → Age Rating)
@@ -310,23 +323,29 @@ Apple's questionnaire, answered for what the app does:
 
 ## Privacy answers (App Store Connect → App Privacy)
 
-"Do you or your third-party partners collect data?" **Yes.** Nothing is
-used for tracking (no ads, no data brokers). For each type below: linked to
-the user's identity, **not** used for tracking.
+**These are the answers from 1.1.2 on** (Meta's SDK, docs/meta-ads.md). Keep
+`ios/App/App/PrivacyInfo.xcprivacy` in step with this table.
 
-| Data type | Collected for |
-|---|---|
-| Contact Info → **Email Address** | App Functionality (sign-in) |
-| Contact Info → **Name** | App Functionality |
-| User Content → **Photos or Videos** | App Functionality |
-| User Content → **Emails or Text Messages** (direct messages, league chat) | App Functionality |
-| User Content → **Other User Content** (posts, comments, scores, course ratings) | App Functionality |
-| Identifiers → **User ID** | App Functionality |
-| Usage Data → **Product Interaction** (days the app was opened, minutes it's open, rounds started) | Analytics |
-| Other Data → handicap index, home course, GHIN number (self-reported) | App Functionality |
+"Do you or your third-party partners collect data?" **Yes.** Two types are now
+used for tracking, in Apple's sense: Meta uses them to measure Scribble's ads
+when the person allows it. All are linked to the user's identity except Crash
+Data.
+
+| Data type | Collected for | Used for tracking |
+|---|---|---|
+| Identifiers → **Device ID** (new: the advertising ID when allowed, and Meta's random ID) | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | **Yes** |
+| Usage Data → **Product Interaction** (changed: days and minutes the app is open, rounds started; Meta gets installs, opens, sign-up done, round played) | Analytics, Third-Party Advertising, Developer's Advertising or Marketing | **Yes** |
+| Diagnostics → **Crash Data** (new: Meta's SDK declares it; not linked to the user) | App Functionality | No |
+| Contact Info → **Email Address** | App Functionality (sign-in) | No |
+| Contact Info → **Name** | App Functionality | No |
+| User Content → **Photos or Videos** | App Functionality | No |
+| User Content → **Emails or Text Messages** (direct messages, league chat) | App Functionality | No |
+| User Content → **Other User Content** (posts, comments, scores, course ratings) | App Functionality | No |
+| Identifiers → **User ID** | App Functionality | No |
+| Other Data → handicap index, home course, GHIN number (self-reported) | App Functionality | No |
 
 Not collected: location, contacts, health, financial info, browsing or search
-history, diagnostics, device ID, purchases. When paid plans go live, add
+history, purchases. When paid plans go live, add
 **Purchases → Purchase History** (App Functionality). Payments are on Stripe's
 page; the app never sees card details.
 

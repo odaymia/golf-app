@@ -1,5 +1,5 @@
 {
-  "originHash" : "8a07d572d1940e1498c8aee4632dc65da5e5da50ac8a5b9a5ddcd3347ddd0472",
+  "originHash" : "0fa3219a0acf54f8c6a354544f54084260278771c922fbbc7997ffd0f7fa7189",
   "pins" : [
     {
       "identity" : "capacitor-swift-pm",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "b945758eaf3f034cea377e3138a60611cb40a88b",
         "version" : "8.6.2"
+      }
+    },
+    {
+      "identity" : "facebook-ios-sdk",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/meta/facebook-ios-sdk",
+      "state" : {
+        "revision" : "204602c3512e1e96876f955868010e598af542eb",
+        "version" : "19.1.0"
       }
     }
   ],

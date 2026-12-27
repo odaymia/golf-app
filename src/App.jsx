@@ -32,6 +32,8 @@ import { readInstructorLink, saveSubscribeResult, syncPaymentsSwitch } from './l
 import { watchLiveLeaderboardTokens } from './lib/liveActivity.js';
 import { onPushTap, startPush, watchPushTaps } from './lib/pushNotifications.js';
 import { useCasualLiveLeaderboard } from './components/useLiveLeaderboard.js';
+import { useCasualRoundPlayed } from './components/useRoundPlayed.js';
+import { askAdTracking, registrationCompleted } from './lib/adEvents.js';
 // First-time tour: once on this phone after a new member's first profile.
 import TourHost from './components/Tour.jsx';
 import GuideHost from './components/Guides.jsx';
@@ -207,11 +209,12 @@ function Screens() {
     setScreen('social');
   }, [ready]);
 
-  // iPhone push notifications: ask once and save this phone's token, then
+  // iPhone: Apple’s tracking question (Scribble’s own ads, lib/adEvents.js), then
+  // push notifications: ask once and save this phone’s token, then
   // open whatever a tapped notification points at.
   useEffect(() => {
     if (!ready) return undefined;
-    startPush();
+    askAdTracking().then(startPush); // one system question at a time
     return onPushTap((t) => {
       if (t.screen === 'social') {
         setSocialStart({ ...t.start, under: 'feed' });
@@ -235,6 +238,7 @@ function Screens() {
 
   // iPhone app: the open casual round's lock-screen leaderboard (score + money).
   useCasualLiveLeaderboard(round, userId);
+  useCasualRoundPlayed(round, userId);
 
   // Every change to the round is written to the device right away, and a
   // shared round queues what changed for the other phones.
@@ -410,6 +414,7 @@ function Screens() {
         profile={profile}
         onSaved={(p) => {
           markTourDue();
+          registrationCompleted(userId);
           setProfile(p);
         }}
       />

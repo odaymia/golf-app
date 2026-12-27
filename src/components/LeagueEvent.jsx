@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { shortDate } from '../lib/display.js';
 import { useLiveLeaderboard } from './useLiveLeaderboard.js';
+import { useLeagueRoundPlayed } from './useRoundPlayed.js';
 import { useLeagueComputed } from './useLeagueComputed.js';
 import { MyTeeTime, TeeSheet } from './PairingsEditor.jsx';
 import { SideGamesBoard } from './SideGames.jsx';
@@ -34,6 +35,7 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
   const [chat, setChat] = useState(false);
   const chatUnread = useChatUnread(data.league?.id, me?.userId, chat);
   useLiveLeaderboard(data, event, computed, me); // iPhone lock-screen board
+  useLeagueRoundPlayed(data, event, me);
   if (!event) return null;
   const result = computed.results[event.id];
   // A playoff round is scored the playoff way (match play bracket, or stroke
