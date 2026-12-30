@@ -1342,7 +1342,10 @@ html.touring, html.touring body { overflow: hidden; }
 .mg .tt button > span { padding: 0; }
 .mg .tt .pen-line { left: -2px; right: auto; width: min(100%, 70px); bottom: -12px; }
 .mg-rule { border-top: 1px solid var(--divider); margin-top: 8px; }
+.g-empty-art { display: block; height: 148px; margin: 26px auto 0; }
+@media (max-height: 700px) { .g-empty-art { height: 108px; margin-top: 18px; } }
 .g-empty { margin: 22px 0; color: var(--secondary); font-size: 15.5px; line-height: 1.45; }
+.g-empty-art + .g-empty { margin-top: 18px; text-align: center; }
 .mg-list { list-style: none; margin: 0; padding: 0; }
 .mg-item { padding: 6px 0 18px; border-bottom: 1px solid var(--divider); }
 .mg-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 0 0; background: none; border: none; color: var(--pine); text-align: left; }

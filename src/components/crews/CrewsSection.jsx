@@ -4,6 +4,7 @@ import { listMyCrews } from '../../lib/crews.js';
 import { initials } from '../../lib/crewChat.js';
 import { timeAgoLong } from '../../lib/socialFormat.js';
 import { Icon } from '../ui.jsx';
+import chatArt from '../../assets/art/chat.webp';
 import { Empty, FixedAction, GolfTitle, GolfTop } from '../golf/parts.jsx';
 import { ClubhouseArt, Pic } from '../golf/art.jsx';
 
@@ -49,7 +50,7 @@ export default function CrewsSection({ meId, profile, onOpen, onNew, onOpenLeagu
       <GolfTitle art={<ClubhouseArt size={56} />}>Clubs</GolfTitle>
       <div className="mg-rule" />
       {crews === null && <Empty>Loading…</Empty>}
-      {crews?.length === 0 && <Empty>A club is a private group for your golf friends: one chat, round plans, photos, polls and tournament sign-ups.</Empty>}
+      {crews?.length === 0 && <Empty art={chatArt}>A club is a private group for your golf friends: one chat, round plans, photos, polls and tournament sign-ups.</Empty>}
       <ul className="mg-list">
         {(crews ?? []).map((c, i) => (
           <li key={c.id}>

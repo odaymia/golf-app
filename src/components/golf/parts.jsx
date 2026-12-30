@@ -101,4 +101,9 @@ export function FixedAction({ children, onClick }) {
 }
 
 // A small quiet line under the tabs when a list is empty or loading.
-export const Empty = ({ children }) => <p className="g-empty">{children}</p>;
+export const Empty = ({ children, art }) => (
+  <>
+    {art && <img className="g-empty-art" src={art} alt="" />}
+    <p className="g-empty">{children}</p>
+  </>
+);
