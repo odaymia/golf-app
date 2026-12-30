@@ -2,6 +2,7 @@
 // lists what's on now (and what's finished, on its second tab) and opens the
 // same league, round and scorecard screens as before. Ordering and wording:
 // lib/myGolf.js (tested).
+import boardArt from '../../assets/art/leaderboard.webp';
 import { useEffect, useMemo, useState } from 'react';
 import { listRounds, deleteRound } from '../../lib/storage.js';
 import { pullMyRounds, removeSharedRound } from '../../lib/casualRounds.js';
@@ -87,7 +88,7 @@ export function Tournaments({ profile, userId, onBack, onOpenLeague, onOpenEvent
         label="Tournaments"
       />
       {!list && <Empty>Loading…</Empty>}
-      {list?.length === 0 && <Empty>{tab === 'active' ? 'No tournaments on right now. Create one, or join one with its code.' : 'No finished tournaments yet.'}</Empty>}
+      {list?.length === 0 && <Empty art={tab === 'active' ? boardArt : null}>{tab === 'active' ? 'No tournaments on right now. Create one, or join one with its code.' : 'No finished tournaments yet.'}</Empty>}
       <ul className="mg-list">
         {list?.map((l) => {
           const t = tab === 'active' ? todayOf(l.id) : null;
@@ -154,7 +155,7 @@ export function Leagues({ profile, userId, onBack, onOpenLeague, onOpenPart, onO
         label="Leagues"
       />
       {!lists && <Empty>Loading…</Empty>}
-      {tab === 'active' && active?.length === 0 && <Empty>No leagues on right now. Create one, or join one with its code.</Empty>}
+      {tab === 'active' && active?.length === 0 && <Empty art={boardArt}>No leagues on right now. Create one, or join one with its code.</Empty>}
       {tab === 'active' &&
         active?.map((l) => {
           const [line1, line2] = leagueLines(l.s);

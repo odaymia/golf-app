@@ -1891,7 +1891,10 @@ emojis; handwriting only in the logo (`public/logo.png`).
   Scribble icon set in `src/assets/icons/` (PNGs at 3x; line icons are
   Lucide, ISC licence beside them), drawn by `Pic` / `LineIcon` /
   `TrophyArt`… in `golf/art.jsx`. Add new ones there; older screens still
-  use the line `Icon` in ui.jsx. New posts start
+  use the line `Icon` in ui.jsx. Drawings for the first open and
+  empty screens (same style, made by the owner in ChatGPT) are in
+  `src/assets/art/` (golfers, envelope, photo, chat, leaderboard) and
+  `src/assets/cover/welcome.webp`; `Empty` in golf/parts.jsx takes `art`. New posts start
   from the + on Feed and Profile; rounds from Golf; clubs from Clubs.
 - First open (`lib/onboarding.js` tested; styles "First open" in
   scorecard.css): `SignIn.jsx` starts on a welcome screen (website screenshots;
