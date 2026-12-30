@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { looksLikeEmail, sendCode, signInWithPassword, verifyCode } from '../lib/account.js';
 import { firstScreen } from '../lib/onboarding.js';
+import envelope from '../assets/art/envelope.webp';
 import { Icon, Logo } from './ui.jsx';
 import { useStatusBar } from './social/useStatusBar.js';
 // The website's screenshots (demo account).
@@ -189,6 +190,7 @@ export default function SignIn({ start = firstScreen() }) {
             check(code);
           }}
         >
+          <img className="onb-art" src={envelope} alt="" />
           <h1 className="onb-title">Check your email</h1>
           <p className="onb-sub">
             We sent a code to <strong>{email.trim()}</strong>. It can take a minute; check spam too.

@@ -1632,6 +1632,9 @@ html.guiding, html.guiding body { overflow: hidden; }
 .onb { max-width: 520px; }
 .onb-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 48px; margin-bottom: 14px; }
 .onb-top .hd-back { justify-self: start; }
+/* Small, so the keyboard doesn't cover Send a new code (the code box on short phones). */
+.onb-art { display: block; height: 68px; margin: 0 0 10px; }
+@media (max-height: 700px) { .onb-art { height: 44px; margin-bottom: 6px; } }
 .onb-title { margin: 0 0 8px; font-size: clamp(27px, 7.6vw, 32px); line-height: 1.15; }
 .onb-sub { margin: 0 0 18px; font-size: 16.5px; line-height: 1.45; color: var(--secondary); overflow-wrap: anywhere; }
 .onb-form .field { margin: 12px 0; }
