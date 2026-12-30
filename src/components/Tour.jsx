@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TOUR_EVENT, TOUR_STEPS, setTourSeen, swipeDirection, tourDone, tourStep } from '../lib/tour.js';
 import { openGuide } from '../lib/guides.js';
+import golfers from '../assets/art/golfers.webp';
 import { Icon, TransferRow, YouChip, LivePill } from './ui.jsx';
 
 // Mounted once beside the app; opens on openTour().
@@ -101,6 +102,8 @@ export function Tour({ onClose, steps = TOUR_STEPS }) {
             <Art kind={step.art} />
           </div>
         )}
+
+        {step.choices && <img className="tour-golfers" src={golfers} alt="" />}
 
         <div className="tour-words" key={step.key}>
           <p className="tour-kicker">{step.kicker}</p>
