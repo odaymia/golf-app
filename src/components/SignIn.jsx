@@ -234,7 +234,7 @@ export default function SignIn({ start = firstScreen() }) {
 }
 
 function Welcome({ onNew, onBack }) {
-  useStatusBar(true, '#182E29');
+  useStatusBar(true, '#102C25');
   return (
     <div className="wel">
       <div className="wel-top">
