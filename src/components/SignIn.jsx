@@ -1,14 +1,12 @@
 import { useRef, useState } from 'react';
 import { looksLikeEmail, sendCode, signInWithPassword, verifyCode } from '../lib/account.js';
-import { firstScreen } from '../lib/onboarding.js';
+import { CODE_MIN, cleanCode, codeCameWhole, firstScreen } from '../lib/onboarding.js';
 import envelope from '../assets/art/envelope.webp';
 import { Icon, Logo } from './ui.jsx';
 import { useStatusBar } from './social/useStatusBar.js';
 // The website's screenshots (demo account).
 import scoresShot from '../site/img/scores.webp';
 import boardShot from '../site/img/leaderboard.webp';
-
-const CODE_LENGTH = 6;
 
 // Welcome -> email -> code. New and returning members take the same steps (a
 // new email makes an account); only the words differ. `start` is for tests.
@@ -60,9 +58,9 @@ export default function SignIn({ start = firstScreen() }) {
     }
   }
 
-  // Runs by itself once the last digit is in (typed, pasted or filled in by the phone).
+  // Runs by itself for a pasted code or one the phone fills in; Continue for a typed one.
   async function check(digits) {
-    if (checking.current || digits.length < CODE_LENGTH) return;
+    if (checking.current || digits.length < CODE_MIN) return;
     checking.current = true;
     setBusy(true);
     setError('');
@@ -157,10 +155,10 @@ export default function SignIn({ start = firstScreen() }) {
           <h1 className="onb-title">{returning ? 'Welcome back' : 'What’s your email?'}</h1>
           <p className="onb-sub">
             {returning
-              ? 'Enter the email you signed up with and we’ll send you a 6-digit code.'
+              ? 'Enter the email you signed up with and we’ll email you a code.'
               : start === 'invited'
-                ? 'You’ve been invited. We’ll send you a 6-digit code to get you in, whether you’re new here or not.'
-                : 'We’ll send you a 6-digit code. No password to remember.'}
+                ? 'You’ve been invited. We’ll email you a code to get you in, whether you’re new here or not.'
+                : 'We’ll email you a code. No password to remember.'}
           </p>
           {emailBox}
           {failed}
@@ -196,7 +194,7 @@ export default function SignIn({ start = firstScreen() }) {
             We sent a code to <strong>{email.trim()}</strong>. It can take a minute; check spam too.
           </p>
           <label className="field">
-            <span>6-digit code</span>
+            <span>Code from the email</span>
             <input
               className="code-input"
               inputMode="numeric"
@@ -205,11 +203,10 @@ export default function SignIn({ start = firstScreen() }) {
               value={code}
               readOnly={busy}
               onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
+                const digits = cleanCode(e.target.value);
                 setCode(digits);
-                check(digits);
+                if (codeCameWhole(code, digits)) check(digits);
               }}
-              placeholder="123456"
             />
           </label>
           {failed}
@@ -218,7 +215,7 @@ export default function SignIn({ start = firstScreen() }) {
               {note}
             </p>
           )}
-          <button className="act act-pine" disabled={busy || code.length < CODE_LENGTH}>
+          <button className="act act-pine" disabled={busy || code.length < CODE_MIN}>
             <span>{busy ? 'One moment…' : 'Continue'}</span>
           </button>
           <div className="onb-links">

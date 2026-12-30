@@ -68,3 +68,12 @@ export function usernameIdeas(name, random = Math.random) {
 }
 
 export const firstFree = (ideas, taken) => ideas.find((u) => !taken.has(u)) ?? null;
+
+// The emailed sign-in code. Its length is a Supabase setting (Authentication ->
+// Sign In / Providers -> Email -> Email OTP Length, 6 to 10), so the app takes
+// any of them and never says how long it is. A typed code waits for Continue
+// (a 6th digit may not be the last); one pasted or filled in whole goes by itself.
+export const CODE_MIN = 6;
+export const CODE_MAX = 10;
+export const cleanCode = (text) => String(text ?? '').replace(/\D/g, '').slice(0, CODE_MAX);
+export const codeCameWhole = (before, after) => after.length - before.length >= CODE_MIN;

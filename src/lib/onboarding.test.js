@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstFree, firstScreen, markBeenHere, pushLater, setPushLater, setUsernameLater, usernameIdeas, usernameLater } from './onboarding.js';
+import { firstFree, firstScreen, markBeenHere, pushLater, setPushLater, setUsernameLater, usernameIdeas, usernameLater, cleanCode, codeCameWhole } from './onboarding.js';
 import { usernameProblem } from './socialFormat.js';
 
 const memory = (data = {}) => ({
@@ -60,5 +60,19 @@ describe('username ideas', () => {
   it('skips the ones that are taken', () => {
     expect(firstFree(['a1x', 'b1x'], new Set(['a1x']))).toBe('b1x');
     expect(firstFree(['a1x'], new Set(['a1x']))).toBe(null);
+  });
+});
+
+describe('the emailed code', () => {
+  it('keeps every digit of a 6, 8 or 10 digit code', () => {
+    expect(cleanCode('123456')).toBe('123456');
+    expect(cleanCode(' 1234 5678 ')).toBe('12345678');
+    expect(cleanCode('1234567890')).toBe('1234567890');
+  });
+  it('sends itself only when it arrives whole, never at a typed 6th digit', () => {
+    expect(codeCameWhole('', '12345678')).toBe(true);
+    expect(codeCameWhole('', '123456')).toBe(true);
+    expect(codeCameWhole('12345', '123456')).toBe(false);
+    expect(codeCameWhole('1234567', '12345678')).toBe(false);
   });
 });

@@ -887,7 +887,8 @@ search, sort, CSV.
 
 ## Accounts
 
-- Sign-in is a 6-digit email code (`signInWithOtp` + `verifyOtp`), not a
+- Sign-in is an emailed code, any length from 6 to 10 digits (Supabase's Email OTP Length;
+  `cleanCode`) (`signInWithOtp` + `verifyOtp`), not a
   magic link (password sign-in also exists, mainly for the store reviewers'
   demo account): a link would open Safari instead of the home-screen app. The
   Supabase email templates (Magic Link and Confirm signup) must include
@@ -1901,7 +1902,8 @@ emojis; handwriting only in the logo (`public/logo.png`).
   Get started / I already have an account), or straight on the email after an
   invite or sign-up link or once someone has signed in on this phone
   (`firstScreen`); new and returning members take the same email + code steps,
-  only the words differ; the code sends itself at the 6th digit. Then
+  only the words differ; a pasted or filled-in code sends itself, a typed one waits for
+  Continue (its length is a Supabase setting). Then
   `CreateProfile.jsx`: name and username required (`UsernameField.jsx`:
   suggested from the name, checked while typing with `takenUsernames`; the
   public profile is saved before the golf profile, since App lets someone in
