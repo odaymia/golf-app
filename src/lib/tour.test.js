@@ -57,13 +57,15 @@ describe('first-time tour', () => {
     expect(swipeDirection(-70, 80)).toBe(0);
   });
 
-  it('has a card for every part of the app, worded for the App Store', () => {
-    expect(TOUR_STEPS.map((s) => s.key)).toEqual(['welcome', 'round', 'money', 'leagues', 'clubs', 'feed', 'profile', 'done']);
+  it('is four cards, ending in what to do first, worded for the App Store', () => {
+    expect(TOUR_STEPS.map((s) => s.key)).toEqual(['round', 'money', 'leagues', 'done']);
     const words = JSON.stringify(TOUR_STEPS);
     expect(words).not.toMatch(/\bbet|wager|gambl/i);
     for (const s of TOUR_STEPS) {
       expect(s.title && s.body && s.kicker && (s.art || s.choices)).toBeTruthy();
-      for (const slug of [s.guide, ...(s.choices ?? []).map(([g]) => g)].filter(Boolean)) expect(guideBySlug(slug)).toBeTruthy();
+      if (s.guide) expect(guideBySlug(s.guide)).toBeTruthy();
     }
+    // App.jsx opens a real screen for each of these.
+    expect(TOUR_STEPS.at(-1).choices.map(([go]) => go)).toEqual(['round', 'join', 'tournament', 'league']);
   });
 });

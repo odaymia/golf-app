@@ -1893,20 +1893,37 @@ emojis; handwriting only in the logo (`public/logo.png`).
   `TrophyArt`… in `golf/art.jsx`. Add new ones there; older screens still
   use the line `Icon` in ui.jsx. New posts start
   from the + on Feed and Profile; rounds from Golf; clubs from Clubs.
+- First open (`lib/onboarding.js` tested; styles "First open" in
+  scorecard.css): `SignIn.jsx` starts on a welcome screen (website screenshots;
+  Get started / I already have an account), or straight on the email after an
+  invite or sign-up link or once someone has signed in on this phone
+  (`firstScreen`); new and returning members take the same email + code steps,
+  only the words differ; the code sends itself at the 6th digit. Then
+  `CreateProfile.jsx`: name and username required (`UsernameField.jsx`:
+  suggested from the name, checked while typing with `takenUsernames`; the
+  public profile is saved before the golf profile, since App lets someone in
+  once `profile.name` exists); photo, handicap index and home course optional;
+  GHIN number only in Settings → Golf profile. Members from before that with
+  no username get `UsernamePrompt.jsx` on Golf home (Later is remembered per
+  member; Feed and Clubs still ask).
+- iPhone questions (`askPermissions` in App.jsx, once per launch): Apple's
+  tracking question, then `PushAsk.jsx` (what alerts are for) before Apple's
+  notifications question. A new member gets them when the tour closes, others
+  at start. Not now (`scribble:push-later`) leaves Apple's question unasked;
+  Settings → Notifications has Turn on alerts.
 - First-time tour (`components/Tour.jsx`, cards and rules in `lib/tour.js`,
-  tested): a deck of 8 cards (welcome, new round, side games + settle-up,
-  leagues/tournaments + Join with code, Clubs tab, Feed, Profile, and "What do
-  you want to do first?", whose buttons finish the tour and open that how-to
-  guide; others have "See how it works"), each with a small drawing of that screen on a pine panel; full screen on a
-  phone, a centered card on a computer. A deck, not callouts on the real
-  screens, because a new member's screens are empty. Opens once on this
-  phone after a new member saves their first-time profile (`markTourDue`,
-  then `tourDue` once signed in; existing members never get it); finishing
-  or Skip saves `scribble:tour-seen`. Settings → Take the tour replays it
-  (`openTour()` fires the `scribble:tour` event `TourHost` listens for).
+  tested): 4 cards (rounds, side games, leagues/tournaments, and "What do you
+  want to do first?", whose buttons open the real screen: New round, Join with
+  code, New tournament, New league; the others have "See how it works" to a
+  guide), each with a small drawing on a pine panel; full screen on a phone, a
+  centered card on a computer. A deck, not callouts on the real screens,
+  because a new member's screens are empty. Opens once on this phone after a
+  new member's first profile (`markTourDue`, then `tourDue`); closing it saves
+  `scribble:tour-seen` and fires `scribble:tour-done` with what they picked
+  (App.jsx `afterTour`). Settings → Take the tour replays it (`openTour()`).
   Next / Back / Skip, swipe, arrow keys, Escape; Android Back presses
-  `.tour-back` (Back, or Skip on the first card). Update the cards when a
-  main feature or tab changes.
+  `.tour-back` (Back, or Skip on the first card). Update the cards when a main
+  feature changes.
 - How-to guides (`lib/guides.js`: all the words, for the app and the website;
   tested): getting started, casual rounds, side games, settling up, playing in
   an event, tournaments, Ryder Cup, leagues, clubs, posts and stats. In the

@@ -107,8 +107,8 @@ Post photos and videos from your rounds, follow golfers, message friends, and ta
 ## App content forms
 
 - **App access:** "All or some functionality is restricted" -> the demo account
-  (review@scribblegolfclub.com and its password), with: "On the sign-in screen
-  tap 'Sign in with a password instead'."
+  (review@scribblegolfclub.com and its password), with: "Tap
+  'I already have an account', then 'Sign in with a password instead'."
 - **Ads:** No.
 - **Target audience:** 18 and over.
 - **Content rating:** category "Social or communication"-type questions: users

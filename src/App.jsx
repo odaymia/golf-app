@@ -4,7 +4,10 @@ import Home from './components/Home.jsx';
 import Setup from './components/Setup.jsx';
 import Play from './components/Play.jsx';
 import SignIn from './components/SignIn.jsx';
-import Profile from './components/Profile.jsx';
+import CreateProfile from './components/CreateProfile.jsx';
+import UsernamePrompt from './components/UsernamePrompt.jsx';
+import PushAskHost, { askAboutAlerts } from './components/PushAsk.jsx';
+import { JoinSheet } from './components/golf/parts.jsx';
 import League from './components/League.jsx';
 import LeagueBuilder from './components/LeagueBuilder.jsx';
 import NewTournament from './components/tournament/NewTournament.jsx';
@@ -30,14 +33,15 @@ import { readBillingTestParam } from './lib/plans.js';
 import { checkStorefront, saveCheckoutResult, syncPlansSwitch } from './lib/billing.js';
 import { readInstructorLink, saveSubscribeResult, syncPaymentsSwitch } from './lib/instructor/payments.js';
 import { watchLiveLeaderboardTokens } from './lib/liveActivity.js';
-import { onPushTap, startPush, watchPushTaps } from './lib/pushNotifications.js';
+import { onPushTap, pushState, startPush, watchPushTaps } from './lib/pushNotifications.js';
 import { useCasualLiveLeaderboard } from './components/useLiveLeaderboard.js';
 import { useCasualRoundPlayed } from './components/useRoundPlayed.js';
 import { askAdTracking, registrationCompleted } from './lib/adEvents.js';
 // First-time tour: once on this phone after a new member's first profile.
 import TourHost from './components/Tour.jsx';
 import GuideHost from './components/Guides.jsx';
-import { markTourDue, openTour, tourDue } from './lib/tour.js';
+import { TOUR_DONE, markTourDue, openTour, tourDue } from './lib/tour.js';
+import { markBeenHere, pushLater, setPushLater } from './lib/onboarding.js';
 
 // Billing (docs/billing-setup.md): ?billing=test|off turns test mode on or
 // off on this phone; back from Stripe: ?checkout=done|cancel&league=ID
@@ -79,6 +83,7 @@ export default function App() {
     <>
       <Screens />
       <TourHost />
+      <PushAskHost />
       <GuideHost />
       <UpdateApp />
     </>
@@ -99,6 +104,7 @@ function Screens() {
   const [newFor, setNewFor] = useState(null); // the club a new league is for
   const [socialStart, setSocialStart] = useState({ name: 'feed', params: {} });
   const [joinError, setJoinError] = useState('');
+  const [joining, setJoining] = useState(false); // Join with a code, from the tour
   const [signupCode, setSignupCode] = useState(null); // opened a sign-up link
   // A team event's I'm in (club chat card) opens the sign-up screen to pick teammates.
   useEffect(() => {
@@ -118,6 +124,7 @@ function Screens() {
   const user = session?.user;
   const userId = user?.id;
   useEffect(() => {
+    if (userId) markBeenHere(); // signed out later: straight to the email, no welcome
     if (!userId) {
       setProfile(undefined);
       return;
@@ -210,11 +217,44 @@ function Screens() {
   }, [ready]);
 
   // iPhone: Apple’s tracking question (Scribble’s own ads, lib/adEvents.js), then
-  // push notifications: ask once and save this phone’s token, then
-  // open whatever a tapped notification points at.
+  // push notifications: say what they're for (PushAsk), ask once and save this
+  // phone’s token. One question at a time; a new member gets them after the tour.
+  const asked = useRef(false);
+  async function askPermissions() {
+    if (asked.current) return;
+    asked.current = true;
+    await askAdTracking();
+    if ((await pushState()) === 'prompt') {
+      if (pushLater()) return; // Settings → Notifications can still turn them on
+      if (!(await askAboutAlerts())) return setPushLater();
+    }
+    await startPush();
+  }
+  // The tour closed: the questions, then what they picked on its last card.
+  const afterTour = useRef(null);
+  afterTour.current = async (go) => {
+    if (!ready) return;
+    await askPermissions();
+    if (!go) return;
+    goHome();
+    if (go === 'round') setScreen('setup');
+    else if (go === 'join') setJoining(true);
+    else {
+      setNewFor(null);
+      setNewKind(go);
+      setScreen('newLeague');
+    }
+  };
+  useEffect(() => {
+    const done = (e) => afterTour.current(e.detail?.go);
+    window.addEventListener(TOUR_DONE, done);
+    return () => window.removeEventListener(TOUR_DONE, done);
+  }, []);
+
+  // Open whatever a tapped notification points at.
   useEffect(() => {
     if (!ready) return undefined;
-    askAdTracking().then(startPush); // one system question at a time
+    if (!tourDue()) askPermissions();
     return onPushTap((t) => {
       if (t.screen === 'social') {
         setSocialStart({ ...t.start, under: 'feed' });
@@ -408,8 +448,7 @@ function Screens() {
   if (profile === undefined) return <div className="screen" />;
   if (!profile.name)
     return (
-      <Profile
-        firstTime
+      <CreateProfile
         user={user}
         profile={profile}
         onSaved={(p) => {
@@ -582,6 +621,8 @@ function Screens() {
         onOpenClub={openClub}
         onMyGolf={openMyGolf}
       />
+      {joining && <JoinSheet profile={profile} onJoined={openLeague} onClose={() => setJoining(false)} />}
+      {!tourDue() && !joining && <UsernamePrompt userId={userId} name={profile.name} />}
     </>
   );
 }

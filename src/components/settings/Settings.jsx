@@ -10,7 +10,7 @@ import { aiRecapAllowed, setAiRecapAllowed } from '../../lib/aiConsent.js';
 import BillingSettings from './BillingSettings.jsx';
 import { plansLive } from '../../lib/plans.js';
 import { NOTIFY_GROUPS, notifySummary } from '../../lib/notifySettings.js';
-import { pushDenied } from '../../lib/pushNotifications.js';
+import { pushState, startPush } from '../../lib/pushNotifications.js';
 import { openTour } from '../../lib/tour.js';
 import { openGuide } from '../../lib/guides.js';
 
@@ -354,13 +354,21 @@ function SettingsPage({ page, privacy, change, user }) {
 // A switch for each kind of notification. They count for the app and for
 // phone alerts alike.
 function NotificationSettings({ privacy, change, off }) {
-  const [phoneOff, setPhoneOff] = useState(false);
+  const [phone, setPhone] = useState('none'); // this iPhone's own switch (pushState)
   useEffect(() => {
-    pushDenied().then(setPhoneOff);
+    pushState().then(setPhone);
   }, []);
   return (
     <>
-      {phoneOff && (
+      {phone === 'prompt' && (
+        <div className="card">
+          <p>Alerts aren’t on for this iPhone yet.</p>
+          <button className="btn btn-primary full" onClick={() => startPush().then(pushState).then(setPhone)}>
+            Turn on alerts
+          </button>
+        </div>
+      )}
+      {phone === 'denied' && (
         <div className="card warn-box">
           Alerts are turned off for Scribble on this iPhone. To get them, open your iPhone’s Settings → Apps → Scribble → Notifications and turn on Allow
           Notifications.

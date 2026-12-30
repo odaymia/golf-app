@@ -71,6 +71,12 @@ export async function findProfileByUsername(username) {
   return toProfile(await call(supabase.from('public_profiles').select('*').eq('username', username).maybeSingle()));
 }
 
+// Which of these usernames someone else already has.
+export async function takenUsernames(names, meId) {
+  const rows = await call(supabase.from('public_profiles').select('id, username').in('username', names));
+  return new Set(rows.filter((r) => r.id !== meId).map((r) => r.username));
+}
+
 // A search term safe inside a PostgREST or=() filter (quoted, so spaces,
 // commas and dots are fine; wildcards and quotes removed).
 const searchTerm = (q) => q.trim().replace(/[%_"\\*()]/g, '').replace(/\s+/g, ' ');

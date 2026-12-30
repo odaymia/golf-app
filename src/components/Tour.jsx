@@ -6,9 +6,9 @@
 // Next / Back / Skip, swipe, arrow keys and Escape; Android's Back button
 // steps back (the `.tour-back` button) and closes it from the first card.
 import { useEffect, useRef, useState } from 'react';
-import { TOUR_EVENT, TOUR_STEPS, setTourSeen, swipeDirection, tourStep } from '../lib/tour.js';
+import { TOUR_EVENT, TOUR_STEPS, setTourSeen, swipeDirection, tourDone, tourStep } from '../lib/tour.js';
 import { openGuide } from '../lib/guides.js';
-import { Icon, Logo, PenCircle, TransferRow, YouChip, LivePill } from './ui.jsx';
+import { Icon, TransferRow, YouChip, LivePill } from './ui.jsx';
 
 // Mounted once beside the app; opens on openTour().
 export default function TourHost() {
@@ -21,9 +21,10 @@ export default function TourHost() {
   if (!open) return null;
   return (
     <Tour
-      onClose={() => {
+      onClose={(go = null) => {
         setTourSeen();
         setOpen(false);
+        tourDone(go);
       }}
     />
   );
@@ -89,7 +90,7 @@ export function Tour({ onClose, steps = TOUR_STEPS }) {
             {i + 1} of {steps.length}
           </span>
           {!last && (
-            <button className={`tour-skip${i === 0 ? ' tour-back' : ''}`} onClick={onClose}>
+            <button className={`tour-skip${i === 0 ? ' tour-back' : ''}`} onClick={() => onClose()}>
               Skip
             </button>
           )}
@@ -125,14 +126,9 @@ export function Tour({ onClose, steps = TOUR_STEPS }) {
           )}
           {step.choices && (
             <ul className="tour-choices">
-              {step.choices.map(([slug, words]) => (
-                <li key={slug}>
-                  <button
-                    onClick={() => {
-                      onClose();
-                      openGuide(slug);
-                    }}
-                  >
+              {step.choices.map(([go, words]) => (
+                <li key={go}>
+                  <button onClick={() => onClose(go)}>
                     <span>{words}</span>
                     <Icon name="next" size={20} />
                   </button>
@@ -158,7 +154,7 @@ export function Tour({ onClose, steps = TOUR_STEPS }) {
             <span />
           )}
           <button className="act act-pine" onClick={() => go(1)}>
-            <span>{last ? 'Start playing' : i === 0 ? 'Show me' : 'Next'}</span>
+            <span>{last ? 'Look around' : 'Next'}</span>
             {!last && <Icon name="next" size={22} />}
           </button>
         </div>
@@ -169,38 +165,7 @@ export function Tour({ onClose, steps = TOUR_STEPS }) {
 
 // --- The drawings: tiny versions of real screens, no real data -------------
 
-const TAB_ICONS = {
-  Golf: 'M6.5 21V3.5l11 4.5-11 4.5M3.5 21h7',
-  Clubs: 'M9 11a3.6 3.6 0 1 0 0-7.2A3.6 3.6 0 0 0 9 11zM2.5 20.5c.5-3.9 3.1-6 6.5-6s6 2.1 6.5 6M15.6 4.1a3.6 3.6 0 0 1 0 6.8M17.6 14.7c2.2.6 3.6 2.6 3.9 5.8',
-  Feed: 'M4 5h16v14H4zM4 16l4.5-5 4 4.5 3-3L20 17',
-  Profile: 'M12 11.5a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4zM4 21c.6-4.2 3.6-6.4 8-6.4s7.4 2.2 8 6.4',
-  bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4',
-  plane: 'M21 3L3 10.5l7 2.5 2.5 7zM10 13l11-10',
-  heart: 'M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z',
-  chat: 'M4 5h16v11H9l-5 4z',
-  menu: 'M4 7h16M4 12h16M4 17h16',
-};
-const Glyph = ({ name, size = 24 }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-    <path d={TAB_ICONS[name]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
 function Art({ kind }) {
-  if (kind === 'tabs')
-    return (
-      <div className="ta ta-tabs">
-        <Logo className="ta-logo" />
-        <div className="ta-tabbar">
-          {['Golf', 'Clubs', 'Feed', 'Profile'].map((t) => (
-            <span key={t}>
-              <Glyph name={t} size={28} />
-              {t}
-            </span>
-          ))}
-        </div>
-      </div>
-    );
   if (kind === 'score')
     return (
       <div className="ta ta-score">
@@ -256,80 +221,6 @@ function Art({ kind }) {
             <b>{score}</b>
           </div>
         ))}
-      </div>
-    );
-  if (kind === 'chat')
-    return (
-      <div className="ta ta-chat">
-        <div className="ta-bubble">
-          <b>@Mike</b> you in Saturday?
-        </div>
-        <div className="ta-plan">
-          <strong>Round plan</strong>
-          <span>Sat · 8:10 tee time · 4 spots</span>
-          <div className="ta-plan-btns">
-            <span className="on">I&rsquo;m in</span>
-            <span>Can&rsquo;t make it</span>
-          </div>
-        </div>
-      </div>
-    );
-  if (kind === 'post')
-    return (
-      <div className="ta ta-post">
-        <div className="ta-post-bar">
-          <Logo className="ta-logo-sm" />
-          <span className="ta-icons">
-            <Icon name="search" size={22} />
-            <Glyph name="bell" size={22} />
-            <Glyph name="plane" size={22} />
-          </span>
-        </div>
-        <div className="ta-post-head">
-          <i className="ta-avatar" />
-          <span>
-            <b>dave.golf</b>
-            <em>Steele Canyon</em>
-          </span>
-        </div>
-        <div className="ta-photo">
-          <svg viewBox="0 0 120 50" preserveAspectRatio="none">
-            <path d="M0 38C22 30 40 34 62 28S100 20 120 26V50H0z" />
-            <path className="flag" d="M84 28V10l10 4-10 4" />
-          </svg>
-        </div>
-        <div className="ta-actions">
-          <Glyph name="heart" size={22} />
-          <Glyph name="chat" size={22} />
-          <Glyph name="plane" size={22} />
-        </div>
-      </div>
-    );
-  if (kind === 'stats')
-    return (
-      <div className="ta ta-stats">
-        <div className="ta-stats-head">
-          <i className="ta-avatar big" />
-          <span className="ta-menu">
-            <Glyph name="menu" size={24} />
-          </span>
-        </div>
-        <dl>
-          <div>
-            <dt>Average</dt>
-            <dd>86</dd>
-          </div>
-          <div>
-            <dt>Best</dt>
-            <dd>
-              <PenCircle>79</PenCircle>
-            </dd>
-          </div>
-          <div>
-            <dt>Birdies</dt>
-            <dd>14</dd>
-          </div>
-        </dl>
       </div>
     );
   return null;

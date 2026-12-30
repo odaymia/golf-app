@@ -130,7 +130,16 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
-**1.1.2 (not uploaded yet; ad measurement, docs/meta-ads.md), What’s New:**
+**1.1.3 (not uploaded yet; new first-open screens), What’s New:**
+
+• A simpler start for new golfers: pick your username when you sign up, and Feed, Clubs and your profile are ready right away
+• A shorter tour that takes you straight to your first round
+• Small fixes and improvements
+
+Before submitting 1.1.3: replace the review notes in App Store Connect with the
+ones above (the way to the password sign-in changed).
+
+**Live since Dec 28, 2026:** **1.1.2 (ad measurement, docs/meta-ads.md), What’s New:**
 
 • Small fixes and improvements
 • Scribble tells you when a new version is ready
@@ -272,8 +281,8 @@ Setting up golf with your friends just got easier.
 Sign-in: fill in the demo account under "Sign-in required" (username
 review@scribblegolfclub.com and its password), then paste:
 
-> On the sign-in screen tap "Sign in with a password instead" and use the demo
-> account above. It already has a tournament with a live leaderboard, a league,
+> Tap "I already have an account", then "Sign in with a password instead", and
+> use the demo account above. It already has a tournament with a live leaderboard, a league,
 > and golf friends to add to a round.
 >
 > What the app does: keeps score of golf rounds, runs leagues and tournaments,
@@ -285,8 +294,10 @@ review@scribblegolfclub.com and its password), then paste:
 > Live Activities: opening a round's Enter scores (or a casual round's Score
 > tab) shows the live leaderboard on the lock screen.
 >
-> Notifications: the app asks for permission after sign-in; they're for likes,
-> comments, follows, messages and league invites.
+> Notifications: the app explains them and asks for permission after sign-in (a
+> new member: after the short tour); they're for likes, comments, follows,
+> messages, league invites and rounds. "Not now" can be changed in Settings →
+> Notifications.
 >
 > User content: members can post photos/videos, comments and chat messages.
 > Every post has Report and Block in its ⋯ menu, chat messages (league chats and

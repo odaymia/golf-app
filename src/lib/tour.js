@@ -7,79 +7,49 @@ const DUE = 'scribble:tour-due';
 const SEEN = 'scribble:tour-seen';
 export const TOUR_EVENT = 'scribble:tour';
 
+export const TOUR_DONE = 'scribble:tour-done'; // detail.go: what they picked on the last card, or null
+
 // The cards, in order. `art` picks the little drawing above the words;
 // `guide` links to that how-to guide (lib/guides.js); `choices` are buttons
-// that finish the tour and open one: [guide, words].
+// that finish the tour and open the real screen (App.jsx): [go, words].
 export const TOUR_STEPS = [
-  {
-    key: 'welcome',
-    art: 'tabs',
-    kicker: 'Welcome',
-    title: 'A quick look around',
-    body: 'Scribble keeps score, runs the side games and settles up, so you can just play. Everything lives in four tabs at the bottom: Golf, Clubs, Feed and Profile.',
-  },
   {
     key: 'round',
     art: 'score',
-    kicker: 'Golf tab',
+    kicker: 'Rounds',
     title: 'Start a round in a minute',
-    body: 'Tap Start a round, pick the course, add your group and choose your games. Then it’s one tap per player on every hole.',
+    body: 'Pick the course, add your group and choose your games. Then it’s one tap per player on every hole.',
     points: ['Everyone sees the scores on their own phone', 'No signal? Keep going, it catches up later'],
     guide: 'casual-rounds',
   },
   {
     key: 'money',
     art: 'settle',
-    kicker: 'Golf tab',
+    kicker: 'Side games',
     title: 'Side games, settled for you',
-    body: 'Nassau, skins, Wolf, Vegas, Stableford and more. The Money tab shows who’s up as you go, then who pays whom at the end.',
+    body: 'Nassau, skins, Wolf, Vegas, Stableford and more. See who’s up as you go, then who pays whom at the end.',
     points: ['Play together a lot? Keep a running tab and settle later'],
     guide: 'side-games',
   },
   {
     key: 'leagues',
     art: 'board',
-    kicker: 'Golf tab',
-    title: 'Leagues and tournaments',
-    body: 'Play in one or run your own, with tee times, live leaderboards and payouts. On game day, Tee off is right at the top of Golf.',
+    kicker: 'Leagues and tournaments',
+    title: 'Play in one, or run your own',
+    body: 'Tee times, live leaderboards, standings and payouts. On game day, Tee off is right at the top of Golf.',
     points: ['Got a code? Tap Join with code at the top of Golf', 'Running one? Share a link and players sign themselves up'],
     guide: 'join-an-event',
-  },
-  {
-    key: 'clubs',
-    art: 'chat',
-    kicker: 'Clubs tab',
-    title: 'A club for your golf friends',
-    body: 'One private group chat for the people you play with. Post a round and see who’s in, run a poll, or share photos and videos.',
-    points: ['Type @ to tag someone who needs to see it'],
-    guide: 'clubs',
-  },
-  {
-    key: 'feed',
-    art: 'post',
-    kicker: 'Feed tab',
-    title: 'Share the good shots',
-    body: 'Post photos and videos from the course, tag your friends and where you played, and follow golfers you know.',
-    points: ['The bell is your notifications', 'The paper plane is your messages'],
-  },
-  {
-    key: 'profile',
-    art: 'stats',
-    kicker: 'Profile tab',
-    title: 'Your golf, all in one place',
-    body: 'Your posts, your stats from every round, and accolades like birdies, eagles and your best round.',
-    points: ['The menu at the top opens Settings', 'Choose which notifications you get, and who can see your account'],
   },
   {
     key: 'done',
     kicker: 'You’re set',
     title: 'What do you want to do first?',
-    body: 'Pick one for a short step-by-step guide, or jump right in. The guides and this tour are always in Settings.',
+    body: 'Pick one, or have a look around. How-to guides and this tour are always in Settings.',
     choices: [
-      ['casual-rounds', 'Play a round with friends'],
-      ['join-an-event', 'Join a league or tournament'],
-      ['tournaments', 'Run a tournament'],
-      ['leagues', 'Run a league'],
+      ['round', 'Start a round'],
+      ['join', 'Join with a code'],
+      ['tournament', 'Set up a tournament'],
+      ['league', 'Set up a league'],
     ],
   },
 ];
@@ -133,4 +103,9 @@ export function setTourSeen(store = globalThis.localStorage) {
 // Open it now (first time, or from Settings → Take the tour).
 export function openTour() {
   globalThis.dispatchEvent?.(new Event(TOUR_EVENT));
+}
+
+// Closed (finished, skipped, or one of the last card's buttons).
+export function tourDone(go = null) {
+  globalThis.dispatchEvent?.(new CustomEvent(TOUR_DONE, { detail: { go } }));
 }

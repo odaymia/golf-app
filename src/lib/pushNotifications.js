@@ -12,6 +12,16 @@ export const pushSupported = () => Capacitor.isNativePlatform() && Capacitor.get
 const TOKEN_KEY = 'scribble:push-token';
 let started = false;
 
+// 'none' (no push here: website, Android) | 'prompt' (Apple hasn't asked yet)
+// | 'granted' | 'denied'. PushAsk.jsx explains the alerts before Apple asks.
+export async function pushState() {
+  if (!pushSupported()) return 'none';
+  return PushNotifications.checkPermissions().then(
+    (p) => (p.receive === 'prompt-with-rationale' ? 'prompt' : p.receive),
+    () => 'none',
+  );
+}
+
 // Ask once (iOS shows "Scribble Would Like to Send You Notifications"),
 // then save this phone's token for the signed-in member. Safe to call on
 // every app start: once allowed it just refreshes the token.
@@ -37,12 +47,6 @@ export async function startPush() {
   } catch (e) {
     console.warn('Push', e?.message ?? e);
   }
-}
-
-// Has the member turned alerts off for Scribble in the iPhone's Settings?
-export async function pushDenied() {
-  if (!pushSupported()) return false;
-  return PushNotifications.checkPermissions().then((p) => p.receive === 'denied', () => false);
 }
 
 // Signing out: this phone stops getting that member's notifications.

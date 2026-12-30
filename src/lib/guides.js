@@ -26,9 +26,9 @@ export const GUIDES = [
       {
         title: 'Set up your profile',
         steps: [
-          'Sign in with your email. We send a 6-digit code, so there’s no password to remember.',
-          'Add your name and your handicap index. No index? Leave it blank.',
-          'To change either one later, open **Profile**, tap the menu (three lines) at the top, then **Golf profile**.',
+          'Tap **Get started** and enter your email. We send a 6-digit code, so there’s no password to remember.',
+          'Add your name and pick a username, so friends can find and tag you. Your photo, handicap index and home course are optional.',
+          'To change your index later, open **Profile**, tap the menu (three lines) at the top, then **Golf profile**.',
         ],
         tip: 'Your index is the number you type in. Scribble doesn’t work one out for you.',
       },

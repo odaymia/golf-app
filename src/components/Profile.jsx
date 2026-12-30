@@ -7,9 +7,9 @@ import HomeCoursePicker from './HomeCoursePicker.jsx';
 
 const indexText = (n) => (n == null ? '' : formatIndex(n));
 
-// firstTime: shown right after the first sign-in, before the app opens.
+// (A new member's first profile is CreateProfile.jsx.)
 // golfOnly: just the golf profile form (a page inside Settings).
-export default function Profile({ user, profile, onSaved, onBack, firstTime = false, golfOnly = false }) {
+export default function Profile({ user, profile, onSaved, onBack, golfOnly = false }) {
   const [form, setForm] = useState(() => ({
     name: profile?.name ?? '',
     ghinNumber: profile?.ghinNumber ?? '',
@@ -26,14 +26,13 @@ export default function Profile({ user, profile, onSaved, onBack, firstTime = fa
 
   // The golf profile may already have a home course (with its course link).
   useEffect(() => {
-    if (firstTime) return;
     getPublicProfile(user.id)
       .then((p) => {
         if (p?.homeCourse)
           setForm((f) => ({ ...f, home: { name: p.homeCourse, key: p.homeCourseKey, place: p.homeCoursePlace } }));
       })
       .catch(() => {});
-  }, [user.id, firstTime]);
+  }, [user.id]);
 
   async function submit(e) {
     e.preventDefault();
@@ -62,17 +61,14 @@ export default function Profile({ user, profile, onSaved, onBack, firstTime = fa
   return (
     <div className="screen">
       <div className="topbar">
-        {firstTime ? <span /> : (
-          <button className="btn btn-ghost" onClick={onBack}>
-            ‹ Back
-          </button>
-        )}
-        <h1>{firstTime ? 'Your profile' : golfOnly ? 'Golf profile' : 'Profile'}</h1>
+        <button className="btn btn-ghost" onClick={onBack}>
+          ‹ Back
+        </button>
+        <h1>{golfOnly ? 'Golf profile' : 'Profile'}</h1>
         <span />
       </div>
 
       <form className="card" onSubmit={submit}>
-        {firstTime && <p className="muted">Set up your profile once. It fills in your spot on every round.</p>}
         <label className="field">
           <span>Name</span>
           <input value={form.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" />
@@ -106,11 +102,11 @@ export default function Profile({ user, profile, onSaved, onBack, firstTime = fa
         </p>
         {error && <p className="search-error">{error}</p>}
         <button className="btn btn-primary btn-xl" disabled={busy}>
-          {busy ? 'Saving…' : firstTime ? 'Save and start' : saved ? 'Saved' : 'Save profile'}
+          {busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'}
         </button>
       </form>
 
-      {!firstTime && !golfOnly && (
+      {!golfOnly && (
         <>
           <SavedPlayers />
           <BlockedAccounts meId={user.id} />
