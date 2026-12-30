@@ -595,8 +595,10 @@
   text-align: center;
   color: #fff;
 }
+.ff-empty-art { height: 170px; margin: 0 auto 18px; }
 .ff-empty h3 {
   margin: 0;
+  color: #fff;
   font-size: 20px;
 }
 .ff-empty p {
@@ -1075,9 +1077,12 @@
   margin: 18px 0 0;
   gap: 2px;
 }
+.grid-empty-art { display: block; height: 132px; margin: 22px auto 0; }
+@media (max-height: 700px) { .grid-empty-art { height: 92px; margin-top: 14px; } }
 .pf .grid-empty {
   margin: 0 22px;
 }
+.grid-empty-art + .grid-empty { padding-top: 14px; }
 .pf > .muted.center {
   margin-top: 20px;
 }

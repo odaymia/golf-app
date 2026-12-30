@@ -26,6 +26,7 @@ import {
 } from '../../lib/social.js';
 import { cleanUsername, compactCount, suggestUsername, usernameProblem } from '../../lib/socialFormat.js';
 import { coverOf, formatIndex, handicapBadge, parseIndex } from '../../lib/feedLayout.js';
+import photoArt from '../../assets/art/photo.webp';
 import Avatar from './Avatar.jsx';
 import HomeCoursePicker from '../HomeCoursePicker.jsx';
 import PostGrid from './PostGrid.jsx';
@@ -441,6 +442,7 @@ export default function ProfilePage({ userId, meId, account, nav, back, onSettin
                   { tab },
                 )
               }
+              art={mine ? photoArt : null}
               empty={mine ? 'Share your first round: tap + above.' : 'No posts yet.'}
             />
           )}

@@ -1,7 +1,13 @@
 import { Icon } from '../ui.jsx';
 // Three-across square grid of posts (first photo, or a video's cover).
-export default function PostGrid({ posts, onOpen, empty }) {
-  if (!posts.length) return <p className="muted center grid-empty">{empty}</p>;
+export default function PostGrid({ posts, onOpen, empty, art }) {
+  if (!posts.length)
+    return (
+      <>
+        {art && <img className="grid-empty-art" src={art} alt="" />}
+        <p className="muted center grid-empty">{empty}</p>
+      </>
+    );
   return (
     <div className="post-grid">
       {posts.map((p) => {

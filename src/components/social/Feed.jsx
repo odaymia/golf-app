@@ -3,6 +3,7 @@ import { listFeed } from '../../lib/social.js';
 import { unreadCount } from '../../lib/messages.js';
 import { FEED_FILTERS, filterPosts } from '../../lib/feedLayout.js';
 import { Logo, PenLine } from '../ui.jsx';
+import photoArt from '../../assets/art/photo.webp';
 import FullFeed from './FullFeed.jsx';
 import { FeedIcon } from './FeedIcons.jsx';
 import { useStatusBar } from './useStatusBar.js';
@@ -152,6 +153,7 @@ export default function Feed({ meId, nav, params = {} }) {
               </>
             ) : (
               <>
+                {filter === 'all' && <img className="ff-empty-art" src={photoArt} alt="" />}
                 <h3>
                   {filter !== 'all'
                     ? `No ${filter === 'video' ? 'videos' : 'photos'} here yet`
