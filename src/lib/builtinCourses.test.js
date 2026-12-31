@@ -35,6 +35,18 @@ describe('built-in courses', () => {
     expect(matchSaved('willow glen', BUILTIN_COURSES).map((c) => c.id)).toEqual(['sc-singing-hills-willow-glen']);
   });
 
+  it('Omni Interlocken: three par-72 cards, each nine the same wherever it is played', () => {
+    const card = (id) => BUILTIN_COURSES.find((c) => c.id === `sc-interlocken-${id}`).holes.map((h) => h.par);
+    const [ev, vs, se] = ['eldorado-vista', 'vista-sunshine', 'sunshine-eldorado'].map(card);
+    for (const c of [ev, vs, se]) expect(c.reduce((a, b) => a + b, 0)).toBe(72);
+    expect(ev.slice(0, 9)).toEqual(se.slice(9));
+    expect(vs.slice(0, 9)).toEqual(ev.slice(9));
+    expect(se.slice(0, 9)).toEqual(vs.slice(9));
+    for (const q of ['Omni Interlocken', 'interlocken', 'Omni Interlocken Golf Club', 'omni interloken']) {
+      expect(matchSaved(q, BUILTIN_COURSES).filter((c) => c.id.startsWith('sc-interlocken-'))).toHaveLength(3);
+    }
+  });
+
   it('shows up in search, even misspelled', () => {
     expect(matchSaved('steele canyon', BUILTIN_COURSES)).toHaveLength(3);
     expect(matchSaved('steel canyon ranch', BUILTIN_COURSES).map((c) => c.id)).toContain('sc-steele-canyon-ranch');
