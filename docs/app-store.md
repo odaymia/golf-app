@@ -130,10 +130,11 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
-**1.1.3 (not uploaded yet; new first-open screens), What’s New:**
+**1.1.3 (build 202612310006, uploaded Dec 31, 2026; new first-open screens), What’s New:**
 
 • A simpler start for new golfers: pick your username when you sign up, and Feed, Clubs and your profile are ready right away
 • A shorter tour that takes you straight to your first round
+• New in course search: Omni Interlocken in Broomfield, Colorado
 • Small fixes and improvements
 
 Before submitting 1.1.3: replace the review notes in App Store Connect with the
