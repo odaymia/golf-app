@@ -7,6 +7,7 @@
 // course loading fall back to it.
 import { courseFromApi } from './courseImport.js';
 import { keyWords, matchScore, rankClose } from './fuzzy.js';
+import { REPLACED_COURSES } from './builtinCourses.js';
 import { backupCourse, loadBackup, searchBackup } from './courseBackup.js';
 
 const BASE = 'https://api.opengolfapi.org/api/v1';
@@ -71,7 +72,7 @@ const toResult = (c) => ({
 
 async function rawSearch(q, limit, signal) {
   const data = await get(`/courses/search?q=${encodeURIComponent(q)}&limit=${limit}`, signal);
-  return (data.courses ?? []).map(toResult);
+  return (data.courses ?? []).filter((c) => !REPLACED_COURSES.has(c.id)).map(toResult);
 }
 
 // [{ id, name, place, holes, par, lat, lng, type, similar? }]
@@ -86,7 +87,7 @@ export async function searchCourses(query, { signal } = {}) {
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     // OpenGolfAPI down: courses members have played, from the shared backup.
-    const saved = await searchBackup(q).catch(() => []);
+    const saved = (await searchBackup(q).catch(() => [])).filter((c) => !REPLACED_COURSES.has(c.id));
     if (!saved.length) throw e;
     const ranked = matchSaved(q, saved);
     return (ranked.length ? ranked : saved).slice(0, 15);

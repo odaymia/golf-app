@@ -31,6 +31,31 @@ const singingHills = (id, name, pars, hcps, tees) => ({
   source: { provider: 'scribble', note: 'Built into Scribble' },
 });
 
+// Omni Interlocken Golf Club, Broomfield, CO: 27 holes (three par-36 nines).
+// OpenGolfAPI and GolfPass name the nines back to front ("Eldorado Sunshine"
+// plays Sunshine first). Which nine is which comes from the club's own black
+// tee lengths: Eldorado 3436, Vista 3521, Sunshine 3519.
+const ELDORADO = [4, 3, 4, 4, 5, 3, 4, 4, 5];
+const VISTA = [4, 3, 4, 5, 3, 4, 4, 5, 4];
+const SUNSHINE = [4, 4, 3, 4, 4, 5, 4, 3, 5];
+
+const interlocken = (id, name, pars, hcps, tees) => ({
+  id,
+  name: `Omni Interlocken Golf Club ${name}`,
+  place: 'Broomfield, CO',
+  holes: holes(pars, hcps),
+  tees: tees.map(([teeName, yards, rating, slope]) => ({ name: teeName, rating, slope, yards })),
+  source: { provider: 'scribble', note: 'Built into Scribble' },
+});
+
+// OpenGolfAPI courses a built-in one replaces (left out of search results):
+// the three Interlocken cards with their nines named back to front.
+export const REPLACED_COURSES = new Set([
+  'a6caa464-a709-46ed-a522-b9b8870c5476',
+  'b6e3cc13-bdb5-47a0-9fd2-25ef2b82f000',
+  'cc23d9cf-9d6c-46c8-a18f-890760416ee7',
+]);
+
 export const BUILTIN_COURSES = [
   steele(
     'sc-steele-vineyard-canyon',
@@ -106,6 +131,60 @@ export const BUILTIN_COURSES = [
       ['Blue (W)', 6820, 79.2, 143],
       ['White (W)', 6186, 75.7, 135],
       ['Red (W)', 5359, 71.1, 124],
+    ],
+  ),
+  interlocken(
+    'sc-interlocken-eldorado-vista',
+    'Eldorado/Vista',
+    [...ELDORADO, ...VISTA],
+    [7, 13, 1, 15, 3, 9, 11, 5, 17, 10, 16, 12, 8, 6, 18, 2, 14, 4],
+    [
+      ['Black', 6957, 72.1, 141],
+      ['Black/Gold', 6678, 70.7, 135],
+      ['Gold', 6538, 70.1, 133],
+      ['Gold/Blue', 6236, 68.8, 130],
+      ['Blue', 6071, 68.1, 125],
+      ['White', 5593, 66.1, 116],
+      ['Red', 5182, 64.2, 109],
+      ['Blue (W)', 6071, 73.5, 147],
+      ['White (W)', 5593, 70.9, 134],
+      ['Red (W)', 5182, 68.8, 129],
+    ],
+  ),
+  interlocken(
+    'sc-interlocken-vista-sunshine',
+    'Vista/Sunshine',
+    [...VISTA, ...SUNSHINE],
+    [9, 17, 13, 3, 11, 15, 1, 5, 7, 14, 10, 12, 16, 6, 4, 2, 18, 8],
+    [
+      ['Black', 7040, 72.5, 140],
+      ['Black/Gold', 6778, 71.1, 136],
+      ['Gold', 6622, 70.3, 131],
+      ['Gold/Blue', 6347, 69.3, 128],
+      ['Blue', 6131, 68.7, 122],
+      ['White', 5655, 66.1, 117],
+      ['Red', 5178, 63.9, 110],
+      ['Blue (W)', 6131, 74.1, 146],
+      ['White (W)', 5655, 71.6, 132],
+      ['Red (W)', 5178, 69.0, 124],
+    ],
+  ),
+  interlocken(
+    'sc-interlocken-sunshine-eldorado',
+    'Sunshine/Eldorado',
+    [...SUNSHINE, ...ELDORADO],
+    [9, 3, 7, 11, 5, 17, 1, 13, 15, 8, 14, 2, 16, 4, 10, 12, 6, 18],
+    [
+      ['Black', 6955, 72.2, 137],
+      ['Black/Gold', 6738, 71.0, 134],
+      ['Gold', 6552, 70.2, 130],
+      ['Gold/Blue', 6313, 69.3, 128],
+      ['Blue', 6094, 68.6, 124],
+      ['White', 5676, 66.4, 119],
+      ['Red', 5200, 64.1, 110],
+      ['Blue (W)', 6094, 74.0, 146],
+      ['White (W)', 5676, 71.7, 135],
+      ['Red (W)', 5200, 69.0, 126],
     ],
   ),
 ];

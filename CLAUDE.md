@@ -1848,7 +1848,10 @@ slopes. Turning it back on would mean searching it in courseSearch.js.
   when OpenGolfAPI is down); picking one goes through `onPick` like an API
   course. Now: Steele Canyon (Jamul, CA) Vineyard/Canyon, Canyon/Ranch,
   Ranch/Vineyard; Singing Hills Golf Resort at Sycuan (El Cajon, CA) Willow
-  Glen and Oak Glen (GolfPass ratings, Nov 2026). Add more there.
+  Glen and Oak Glen (GolfPass ratings, Nov 2026); Omni Interlocken
+  (Broomfield, CO) Eldorado/Vista, Vista/Sunshine, Sunshine/Eldorado (Dec
+  2026; replaces OpenGolfAPI's three, whose nines are named back to front:
+  `REPLACED_COURSES` keeps them out of search). Add more there.
 - Tee corrections (`lib/courseFixes.js`, tested): when a database course's
   tee ratings are out of date, its men's tees go in `FIXES` under its
   `oga-<id>` key (name, yards, rating, slope from the club's current
