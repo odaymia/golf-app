@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { agoText, cumulative, fillDays, fillWeeks, retentionPct, statsCsv, stickiness, deleteWarning, minutesText, perSession, userRounds, weekOf, weekOverWeek } from './metrics.js';
+import { agoText, cumulative, fillDays, fillWeeks, retentionPct, statsCsv, stickiness, deleteWarning, minutesText, perSession, userRounds, weekOf, weekOverWeek, inAppNow } from './metrics.js';
 
 describe('owner dashboard metrics', () => {
   it('finds the Monday of a week', () => {
@@ -121,5 +121,15 @@ describe('time in app and user rounds', () => {
   it('averages minutes per session', () => {
     expect(perSession(60, 5)).toBe(12);
     expect(perSession(10, 0)).toBe(null);
+  });
+});
+
+describe('green dot', () => {
+  it('shows only for someone seen in the last 2 minutes', () => {
+    const now = Date.parse('2027-01-01T20:00:00Z');
+    expect(inAppNow('2027-01-01T19:59:00Z', now)).toBe(true);
+    expect(inAppNow('2027-01-01T19:57:59Z', now)).toBe(false);
+    expect(inAppNow(null, now)).toBe(false);
+    expect(inAppNow(undefined, now)).toBe(false);
   });
 });

@@ -875,7 +875,8 @@ search, sort, CSV.
   last in the app, minutes per day chart, and every round (shared casual
   rounds + league/tournament score cards: course, date, holes, final;
   `userRounds` in metrics.js), plus a count of old phone-only casual rounds.
-  Time column: `admin_user_minutes()`. SQL rules tested in PGlite
+  Time column: `admin_user_minutes()`. A green dot by a name = in the app now
+  (`inAppNow`, its `seen_at` under 2 min old; refreshes every 30 s). SQL rules tested in PGlite
   (scratch script, not in the repo).
 - Deleting from a person's panel (supabase/admin_delete.sql, owners only,
   for everyone, can't be undone; the dashboard asks first with

@@ -4,7 +4,7 @@ import { amIAdmin, deleteCasualRound, deleteCompetition, deleteLeagueRound, load
 import { appLabel } from '../lib/appVersion.js';
 import SignIn from '../components/SignIn.jsx';
 import { BarChart, LineChart, Sparkline } from './charts.jsx';
-import { agoText, cumulative, deleteWarning, fillDays, fillWeeks, filterUsers, retentionPct, shortDate, sortUsers, minutesText, perSession, statsCsv, stickiness, userRounds, usersCsv, weekOf, weekOverWeek } from './metrics.js';
+import { agoText, cumulative, deleteWarning, fillDays, fillWeeks, filterUsers, inAppNow, retentionPct, shortDate, sortUsers, minutesText, perSession, statsCsv, stickiness, userRounds, usersCsv, weekOf, weekOverWeek } from './metrics.js';
 
 const fmt = (n) => (n == null ? '–' : Number(n).toLocaleString());
 
@@ -302,7 +302,7 @@ const USER_COLS = [
   ['joined', 'Joined', 'desc'],
   ['last_seen', 'Last opened', 'desc'],
   ['active_days_30', 'Active days (30)', 'desc'],
-  ['leagues', 'Leagues', 'desc'],
+  ['leagues', 'Leagues & tournaments', 'desc', 'How many leagues and tournaments they’re in or run, ever, including ones they only watch'],
   ['minutes_30', 'Time in app (30)', 'desc'],
   ['app', 'App', 'asc'],
   ['free_since', 'Free for life', 'desc'],
@@ -316,7 +316,7 @@ const OLD_APP = {
   'Web page, not refreshed': 'Scribble in a browser that hasn\u2019t reloaded since the update; it updates itself next time it opens',
 };
 
-export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, setFree = setFreeAccess, loadMinutes = loadUserMinutes, loadDetail = loadUserDetail, loadApps = loadAppVersions }) {
+export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, setFree = setFreeAccess, loadMinutes = loadUserMinutes, loadDetail = loadUserDetail, loadApps = loadAppVersions, every = 30_000 }) {
   const [list, setUsers] = useState(null);
   const [free, setFreeMap] = useState(null); // { userId: { note, since } }; null = not loaded
   const [freeError, setFreeError] = useState('');
@@ -328,16 +328,28 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
   const [open, setOpen] = useState(null); // the user whose detail is showing
   const [apps, setApps] = useState({}); // { userId: { app, at } }
 
+  // Everyone, and when each was last in the app (the green dot): again every
+  // 30 s while the page is on screen, like Right now.
   useEffect(() => {
-    load()
-      .then(setUsers)
-      .catch((e) => setError(e.message));
-  }, [load]);
-  useEffect(() => {
-    loadMinutes()
-      .then(setMinutes)
-      .catch(() => setMinutes({})); // admin_detail.sql not run yet: blank column
-  }, [loadMinutes]);
+    let gone = false;
+    const get = () => {
+      if (document.visibilityState !== 'visible') return;
+      load()
+        .then((d) => !gone && (setUsers(d), setError('')))
+        .catch((e) => !gone && setError(e.message));
+      loadMinutes()
+        .then((d) => !gone && setMinutes(d))
+        .catch(() => !gone && setMinutes((m) => m ?? {})); // admin_detail.sql not run yet: blank column
+    };
+    get();
+    const t = setInterval(get, every);
+    document.addEventListener('visibilitychange', get);
+    return () => {
+      gone = true;
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', get);
+    };
+  }, [load, loadMinutes, every]);
   useEffect(() => {
     loadApps()
       .then(setApps)
@@ -377,6 +389,7 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
     free_note: free?.[u.user_id]?.note ?? '',
     minutes_30: minutes ? Number(minutes[u.user_id]?.minutes_30 ?? 0) : null,
     app: appLabel(apps?.[u.user_id]?.app),
+    live: inAppNow(minutes?.[u.user_id]?.seen_at),
   }));
   const shown = users ? sortUsers(filterUsers(users, q), sort.key, sort.dir) : [];
   const sortBy = (key, firstDir) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: firstDir }));
@@ -385,7 +398,7 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
       <div className="ad-users-head">
         <div>
           <h2>Users{users ? ` · ${users.length.toLocaleString()}` : ''}</h2>
-          <p className="ad-muted">Everyone with an account. Click someone for their rounds and time in the app. Private: only owners can see this.</p>
+          <p className="ad-muted">Everyone with an account. Click someone for their rounds and time in the app. <span className="ad-live-dot" aria-hidden="true" /> = in the app now. Private: only owners can see this.</p>
         </div>
         <div className="ad-users-tools">
           <input className="ad-search" placeholder="Search name, username or email" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -404,8 +417,8 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
           <table className="ad-table">
             <thead>
               <tr>
-                {USER_COLS.map(([key, label, firstDir]) => (
-                  <th key={key} className={key === 'name' || key === 'email' ? '' : 'num'}>
+                {USER_COLS.map(([key, label, firstDir, about]) => (
+                  <th key={key} title={about} className={key === 'name' || key === 'email' ? '' : 'num'}>
                     <button className="ad-sort" onClick={() => sortBy(key, firstDir)}>
                       {label}
                       {sort.key === key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
@@ -418,6 +431,7 @@ export function UsersTable({ load = loadAdminUsers, loadFree = loadFreeAccess, s
               {shown.map((u) => (
                 <tr key={u.user_id} className="ad-row" onClick={() => setOpen(u)}>
                   <td>
+                    {u.live && <span className="ad-live-dot" role="img" aria-label="In the app now" title="In the app now" />}
                     <button className="ad-link" onClick={(e) => (e.stopPropagation(), setOpen(u))}>
                       {u.name || <span className="ad-muted">No name yet</span>}
                     </button>

@@ -61,6 +61,8 @@ section.ad-card { margin-bottom: 16px; }
 .ad-live-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .ad-live-head h2 { display: flex; align-items: center; gap: 8px; }
 .ad-live-dot { width: 9px; height: 9px; border-radius: 50%; background: #1f9d4c; box-shadow: 0 0 0 4px rgb(31 157 76 / 18%); }
+.ad-users .ad-live-dot, .ad-muted .ad-live-dot { display: inline-block; width: 8px; height: 8px; margin: 0 8px 1px 3px; box-shadow: 0 0 0 3px rgb(31 157 76 / 18%); }
+.ad-muted .ad-live-dot { margin-right: 4px; }
 .ad-live-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 6px 0 14px; }
 .ad-live-nums > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #f4f1e8; }
 .ad-live-nums strong { font-family: Fraunces, Georgia, serif; font-size: 28px; line-height: 1.1; color: #033a1a; }

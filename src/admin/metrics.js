@@ -142,6 +142,10 @@ export function minutesText(n) {
   return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
 }
 
+// In the app right now: seen in the last 2 minutes (apps check in every
+// minute), the same rule as admin_live().
+export const inAppNow = (seenAt, now = Date.now()) => !!seenAt && now - new Date(seenAt).getTime() < 120_000;
+
 // "just now", "5 min ago", "3 h ago", "2 days ago"; '' for nothing.
 export function agoText(iso, now = Date.now()) {
   if (!iso) return '';
