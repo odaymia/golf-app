@@ -74,3 +74,21 @@ async function adminDelete(fn, args) {
 export const deleteCasualRound = (id) => adminDelete('admin_delete_casual_round', { p_round: id });
 export const deleteLeagueRound = (eventId) => adminDelete('admin_delete_league_round', { p_event: eventId });
 export const deleteCompetition = (eventId) => adminDelete('admin_delete_competition', { p_event: eventId });
+
+// supabase/admin_competitions.sql -------------------------------------------
+const needCompetitions = (error) => new Error(/admin_competition/.test(error.message) ? 'Run supabase/admin_competitions.sql in Supabase to see this.' : error.message);
+
+// Every league and tournament, newest first: [{ id, name, kind, settings,
+// organizer, created, players, rounds: [{ status, date, past }], last_score }].
+export async function loadCompetitions() {
+  const { data, error } = await supabase.rpc('admin_competitions');
+  if (error) throw needCompetitions(error);
+  return data ?? [];
+}
+
+// One of them: { people: [...], rounds: [...] }.
+export async function loadCompetitionDetail(leagueId) {
+  const { data, error } = await supabase.rpc('admin_competition_detail', { p_league: leagueId });
+  if (error) throw needCompetitions(error);
+  return data;
+}

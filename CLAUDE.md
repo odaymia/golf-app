@@ -378,6 +378,8 @@ supabase/admin_detail.sql  app_usage + app_presence, log_heartbeat(), admin_live
                     admin_user_minutes(), admin_user_detail() (dashboard detail)
 supabase/admin_delete.sql  admin_delete_casual_round(), admin_delete_league_round(),
                     admin_delete_competition() (owner deletes from the dashboard)
+supabase/admin_competitions.sql  admin_competitions(), admin_competition_detail() (every
+                    league and tournament, for the owner dashboard)
 supabase/course_ratings.sql  course_ratings (5 categories, 1-5), course_rating_summary(),
                     ai_recaps + claim_recap() (20 recaps/day per person),
                     round_recaps (shared league recaps)
@@ -878,6 +880,11 @@ search, sort, CSV.
   Time column: `admin_user_minutes()`. A green dot by a name = in the app now
   (`inAppNow`, its `seen_at` under 2 min old; refreshes every 30 s). SQL rules tested in PGlite
   (scratch script, not in the repo).
+- **Leagues & tournaments** table (supabase/admin_competitions.sql, owners
+  only; `CompetitionsTable.jsx`, rules in `admin/competitions.js`, tested):
+  every one with its organizer, players, rounds, dates, status (`isCompleted`
+  plus Upcoming / No scores) and last score; All / Tournaments / Leagues,
+  search, sort, CSV; a click opens its rounds and people.
 - Deleting from a person's panel (supabase/admin_delete.sql, owners only,
   for everyone, can't be undone; the dashboard asks first with
   `deleteWarning` in metrics.js): **Round** on any row

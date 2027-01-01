@@ -4,7 +4,9 @@ import { amIAdmin, deleteCasualRound, deleteCompetition, deleteLeagueRound, load
 import { appLabel } from '../lib/appVersion.js';
 import SignIn from '../components/SignIn.jsx';
 import { BarChart, LineChart, Sparkline } from './charts.jsx';
+import { CompetitionsTable } from './CompetitionsTable.jsx';
 import { agoText, cumulative, deleteWarning, fillDays, fillWeeks, filterUsers, inAppNow, retentionPct, shortDate, sortUsers, minutesText, perSession, statsCsv, stickiness, userRounds, usersCsv, weekOf, weekOverWeek } from './metrics.js';
+import { saveCsv } from './saveCsv.js';
 
 const fmt = (n) => (n == null ? '–' : Number(n).toLocaleString());
 
@@ -81,17 +83,9 @@ export default function Admin() {
       {stats && <LiveNow />}
       {stats && <Dashboard stats={stats} />}
       {stats && <UsersTable key={stats.generated_at} />}
+      {stats && <CompetitionsTable key={`c${stats.generated_at}`} />}
     </div>
   );
-}
-
-function saveCsv(text, filename) {
-  const blob = new Blob([text], { type: 'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(a.href);
 }
 
 const download = (stats) => saveCsv(statsCsv(stats), `scribble-stats-${stats.today}.csv`);

@@ -86,3 +86,8 @@ section.ad-card { margin-bottom: 16px; }
 .ad-drawer .ad-table td:first-child { white-space: nowrap; }
 .ad-warn { color: #9a3b00; font-weight: 600; }
 .ad-app { white-space: nowrap; }
+/* Leagues & tournaments (admin_competitions.sql) */
+.ad-types { display: flex; gap: 4px; }
+.ad-types .ad-btn { white-space: nowrap; }
+.ad-format { margin: 0; font-size: 12.5px; }
+.ad-comps td.num { white-space: nowrap; }
