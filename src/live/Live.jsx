@@ -3,7 +3,7 @@ import { loadPublicBoard } from '../lib/publicBoard.js';
 import { isLive, liveEvent, publicLink } from '../lib/liveBoard.js';
 import { describeLeague } from '../lib/league/format.js';
 import { sideColorVars } from '../lib/league/teamColors.js';
-import { APP_STORE_URL } from '../lib/appLinks.js';
+import { storeUrl } from '../lib/appLinks.js';
 import { shortDate } from '../lib/display.js';
 import { useLeagueComputed } from '../components/useLeagueComputed.js';
 import { useLiveRefresh } from '../components/useLiveRefresh.js';
@@ -92,7 +92,7 @@ export default function Live() {
             Live scoring by <strong>Scribble Golf Club</strong>. Score your own rounds, leagues and tournaments.
           </p>
           <div className="live-links">
-            <a className="btn btn-primary" href={APP_STORE_URL}>
+            <a className="btn btn-primary" href={storeUrl()}>
               Get the app
             </a>
             <a className="text-btn" href={publicLink(code, true)}>

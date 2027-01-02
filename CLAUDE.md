@@ -62,7 +62,7 @@ npm run build:android  # signed .aab for Google Play on the Desktop (first run m
   iPad screenshots, and Apple doesn't let you drop iPad once it's released.
 - Icons/splash come from `assets/` via `npx @capacitor/assets generate`
   (don't let it write public/manifest.webmanifest: the PWA plugin owns that).
-- Android (docs/google-play.md; not on Google Play yet): `lib/androidPhone.js`
+- Android (docs/google-play.md; live on Google Play, US only, since Jan 2027): `lib/androidPhone.js`
   (tested; does nothing elsewhere) + `MainActivity.java`. The phone's Back
   button presses whatever Back the screen shows (`backTarget`: newest sheet or
   pop-up, then `.hd-back` / `.fl-back` / the first button in `.topbar`, then
@@ -183,7 +183,8 @@ Actions). A failing test blocks the deploy.
   `lib/appLinks.js` (tested) has the link and the invite texts; the homepage and
   /support/ link to it and show Safari's app banner (`apple-itunes-app`).
   The home-screen web app still works too.
-  Android: Chrome → ⋮ → Install app / Add to Home screen (on the website too).
+  Android: on Google Play (US only for now; `PLAY_STORE_URL`, linked on the
+  homepage, /support/, /live/ and in invites). Elsewhere: Chrome → ⋮ → Install app.
 - Older phones (out-of-date Android Chrome / Samsung Internet, older iOS):
   `src/polyfills.js` (loaded first in main.jsx, tested) adds `.at()` and
   `structuredClone` when missing. CSS: don't put `:has()` in a selector list

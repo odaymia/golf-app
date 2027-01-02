@@ -137,10 +137,9 @@ Post photos and videos from your rounds, follow golfers, message friends, and ta
 
 ## Once it's live
 
-- `src/lib/appLinks.js`: add the Google Play link to both invite texts.
-- `index.html` (top button, "Free on…" lines, Getting started) and
-  `support/index.html`: "On Android, get it from Google Play".
-- `docs/google-play.md`: note the version and date here.
+Done Jan 2, 2027: the Google Play link is in the invite texts
+(`src/lib/appLinks.js`), the homepage, /support/ and /live/. When it opens
+outside the US, drop the "only in the US" lines there.
 
 ## Updates
 
