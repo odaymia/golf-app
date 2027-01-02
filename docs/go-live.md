@@ -108,8 +108,10 @@ watch the first genuine customer's payment. What to check on it:
    Payments in Stripe shows the transfer and the 15% fee.
 
 Status Dec 22, 2026: Stripe verified, live Connect / key / webhooks / test-id
-cleanup done, live instructor checkout opens. Left: organizer checkout look,
-App Privacy, then the switch.
+cleanup done, live instructor and organizer ($99) checkouts both open with the
+right price and logo, Purchase History added in App Privacy. Not confirmed:
+that the billing SQL was run, that the Stripe `stripe-webhook` destination is
+Active, and whether the switch below has been run.
 
 Turn either off again by running the same line with `false`.
 
