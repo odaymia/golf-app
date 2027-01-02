@@ -150,11 +150,18 @@ Production with What's new text. Keep it in step with the iPhone version.
 **1.1.1 (build 29969600):** approved by Google by Dec 31, 2026, United States
 only, managed publishing on. The owner presses Publish.
 
-**1.1.3 (build 29978433, built Dec 31, 2026, not uploaded yet), What's new
+**1.1.3 (build 29978433, built Dec 31, 2026; in the production release by Jan 1, 2027), What's new
 (500 characters at most):**
 
 • A simpler start for new golfers: pick your username when you sign up, and Feed, Clubs and your profile are ready right away
 • A shorter tour that takes you straight to your first round
 • New in course search: Omni Interlocken in Broomfield, Colorado
 • Scribble tells you when a new version is ready
+• Small fixes and improvements
+
+**1.1.4 (build 29981353, built and checked on the simulator Jan 2, 2027, not uploaded yet), What's new:**
+
+• Alerts during a round: lost a club? Send a message that pops up on a group's screen, or everyone's, while they enter scores
+• League rules: answer a few questions and get a rules page for your league, with your formats, scoring and payouts
+• Setting up a league is easier, one question at a time
 • Small fixes and improvements
