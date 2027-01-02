@@ -31,7 +31,10 @@ Prices and rules: docs/pricing.md.
 - Products:
   - Tournament: up to 40 players $19.99, up to 144 $49. Free up to 16, and
     each organizer's first tournament is free.
-  - League season: up to 16 players $99, up to 60 $199, any size $349.
+  - League season: free up to 16 players, up to 30 $49, any size $99; over 16,
+    the first 3 rounds are free. Keys stay up16 / up60 (= up to 30) / unlimited
+    so apps up to 1.1.3 work: `plan_for_league` reports `paidTier` for them and
+    `bought` / `trial` / `trialLeft` for newer ones.
   - Extra league rounds: 1 for $10, 10 for $49.
   - Club plan: $999 a year, or $499 a year for the first 50 clubs. It's a
     subscription covering every league and tournament the buyer organizes.
@@ -107,8 +110,9 @@ where key = 'plans';
    back to the tournament, "Payment received" shows, and the plan reads
    "Paid: up to 40 players". Now the 9th player can be added.
 4. **Upgrade.** Upgrade to 144. It charges the $29.01 difference.
-5. **League.** Create a league. Buy up to 16 players for $99, then buy
-   +1 round for $10. The rounds count goes to 16.
+5. **League.** Create a league with 17+ players and add 3 rounds (free). The
+   4th asks for a plan: buy up to 30 players for $49, then +1 round for $10.
+   The rounds count goes to 16.
 6. **Club plan.** Go to Settings → Plan & billing → Get the club plan.
    Pay, and the plan reads "Active (founding price)". League and
    tournament limits are lifted.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LIMITS, addRoundProblem, casualMaxPlayers, fieldSizeProblem, leagueRoundProblem, planTerms, playedRounds, seasonEnds, tierFor, tournamentDateProblem, tournamentPlan } from './plans.js';
+import { LIMITS, addRoundProblem, boughtTier, casualMaxPlayers, fieldSizeProblem, leagueRoundProblem, planTerms, playedRounds, seasonEnds, tierFor, tournamentDateProblem, tournamentPlan } from './plans.js';
 
 describe('plan limits', () => {
   it('are off until payments go live', () => {
@@ -19,8 +19,10 @@ describe('plan limits', () => {
     expect(tierFor('tournament', 40).key).toBe('up40');
     expect(tierFor('tournament', 144).cents).toBe(4900);
     expect(tierFor('tournament', 145)).toBe(null);
-    expect(tierFor('league', 16).cents).toBe(9900);
-    expect(tierFor('league', 17).cents).toBe(19900);
+    expect(tierFor('league', 16).cents).toBe(0);
+    expect(tierFor('league', 17).cents).toBe(4900);
+    expect(tierFor('league', 30).cents).toBe(4900);
+    expect(tierFor('league', 31).cents).toBe(9900);
     expect(tierFor('league', 500).key).toBe('unlimited');
   });
 
@@ -32,7 +34,9 @@ describe('plan limits', () => {
     expect(fieldSizeProblem({ kind: 'tournament', players: 200, firstFree: true }, true)).toMatch(/club plan/);
     expect(fieldSizeProblem({ kind: 'tournament', players: 40, paidTier: 'up40' }, true)).toBe(null);
     expect(fieldSizeProblem({ kind: 'tournament', players: 41, paidTier: 'up40' }, true)).toMatch(/up to 40.*\$49\.00/);
-    expect(fieldSizeProblem({ kind: 'league', players: 10 }, true)).toMatch(/is \$99\.00/);
+    expect(fieldSizeProblem({ kind: 'league', players: 16 }, true)).toBe(null);
+    expect(fieldSizeProblem({ kind: 'league', players: 17 }, true)).toMatch(/Free leagues are up to 16.*\$49\.00/);
+    expect(fieldSizeProblem({ kind: 'league', players: 90, trial: true }, true)).toBe(null);
     expect(fieldSizeProblem({ kind: 'league', players: 300, paidTier: 'unlimited' }, true)).toBe(null);
     expect(fieldSizeProblem({ kind: 'league', players: 300, club: true }, true)).toBe(null);
   });
@@ -110,5 +114,32 @@ describe('what a plan includes', () => {
   });
   it('says the tournament window', () => {
     expect(text('tournament')).toContain(`within ${LIMITS.tournamentDays} days`);
+  });
+});
+
+describe('leagues over 16 players: first 3 rounds free', () => {
+  const data = (players, rounds, plan = {}) => ({
+    league: { settings: {}, createdAt: new Date().toISOString() },
+    events: Array.from({ length: rounds }, (_, i) => ({ id: `e${i}` })),
+    scores: {},
+    members: [],
+    plan: { players, bought: null, paidTier: 'up16', edition: 1, ...plan },
+  });
+  const add = (...a) => addRoundProblem(data(...a), '2027-01-09', true);
+  it('counts rounds as they are added, and only past the free size', () => {
+    expect(add(40, 2)).toBe(null);
+    expect(add(40, 3)).toMatch(/3 free rounds/);
+    expect(add(16, 10)).toBe(null);
+  });
+  it('a plan lifts it, if it fits the field; a new season has no trial', () => {
+    expect(add(30, 3, { bought: 'up60' })).toBe(null);
+    expect(add(31, 3, { bought: 'up60' })).toMatch(/paid for up to 30/);
+    expect(add(200, 3, { bought: 'unlimited' })).toBe(null);
+    expect(add(20, 0, { edition: 2 })).toMatch(/each season/);
+  });
+  it('reads what was really paid for, before and after the SQL update', () => {
+    expect(boughtTier({ bought: null, paidTier: 'up16' })).toBe(null);
+    expect(boughtTier({ paidTier: 'up40' })).toBe('up40');
+    expect(boughtTier(null)).toBe(null);
   });
 });

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { buy, canBuyHere, loadPlan, paysInBrowser, takeAway, takeCheckoutResult } from '../lib/billing.js';
-import { LIMITS, LEAGUE_TIERS, TOURNAMENT_TIERS, billingTestMode, planTerms, playedRounds, plansLive, tierToBuy, upgradeCents } from '../lib/plans.js';
+import { LIMITS, LEAGUE_TIERS, TOURNAMENT_TIERS, billingTestMode, boughtTier, leagueTrialProblem, planTerms, playedRounds, plansLive, tierToBuy, upgradeCents } from '../lib/plans.js';
 
 // What a plan looks like before paying, kept through the trip to Stripe so
 // the card can tell when the webhook's purchase has arrived.
-const planSig = (p) => JSON.stringify([p?.paidTier ?? null, p?.spentCents ?? 0, p?.extraRounds ?? 0, !!p?.club]);
+const planSig = (p) => JSON.stringify([boughtTier(p), p?.spentCents ?? 0, p?.extraRounds ?? 0, !!p?.club]);
 const beforeKey = (id) => `scribble:plan-before:${id}`;
 
 const money = (cents) => `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`;
@@ -90,13 +90,17 @@ export default function PlanCard({ data, reload }) {
 
   const players = plan?.players ?? data.members.length;
   const club = !!plan?.club;
-  const paidTier = plan?.paidTier ?? null;
+  const paidTier = boughtTier(plan);
   const tiers = kind === 'tournament' ? TOURNAMENT_TIERS : LEAGUE_TIERS;
   const paid = tiers.find((t) => t.key === paidTier);
   const need = tierToBuy({ kind, players, paidTier, firstFree: !!plan?.firstFree, club });
-  // Room to grow: the next bigger tier, even when the field fits today.
-  const bigger = tiers.filter((t) => t.cents > (paid?.cents ?? 0) && t.cents > 0 && t !== need);
+  // Room to grow: bigger tiers, even when the field fits today (never one too small).
+  const bigger = tiers.filter((t) => t.cents > Math.max(paid?.cents ?? 0, need?.cents ?? 0));
   const used = playedRounds(data.events, data.scores);
+  // A league over the free size with no plan: its first 3 rounds are free.
+  const overFree = kind === 'league' && !club && !paid && players > LEAGUE_TIERS[0].maxPlayers;
+  const trialLeft = overFree && plan?.trial ? plan.trialLeft ?? 0 : 0;
+  const trialOver = overFree ? leagueTrialProblem({ players, rounds: data.events.length, plan }) : null;
   const cap = LIMITS.leagueRounds + (plan?.extraRounds ?? 0);
 
   async function go(product, tier) {
@@ -128,9 +132,11 @@ export default function PlanCard({ data, reload }) {
       ? 'Your first tournament is free, up to 144 players.'
       : paid
         ? `Paid: ${sizeText(paid)}.`
-        : kind === 'tournament'
-          ? `Free: ${sizeText(TOURNAMENT_TIERS[0])}.`
-          : 'No plan yet. Leagues start at $99 a season.';
+        : overFree
+          ? trialOver
+            ? 'Pick a plan to add more rounds.'
+            : `Free trial: ${trialLeft} free round${trialLeft === 1 ? '' : 's'} left, any number of players.`
+          : `Free: ${sizeText(tiers[0])}.`;
 
   return (
     <section className="card plan-card">
@@ -142,12 +148,17 @@ export default function PlanCard({ data, reload }) {
       </p>
       <p className="muted small">
         {players} player{players === 1 ? '' : 's'}
-        {kind === 'league' && !club ? ` · ${used} of ${cap} rounds played this season` : ''}
+        {kind === 'league' && !club ? ` · ${overFree ? `${used} round${used === 1 ? '' : 's'}` : `${used} of ${cap} rounds`} played this season` : ''}
       </p>
       {kind === 'tournament' && (plan?.edition ?? 1) > 1 && data.season && !club && (
         <p className="muted small">Annual: each year is its own plan. This plan is for {data.season.name}.</p>
       )}
-      {need && !paid && kind === 'league' && <p className="plan-note">Pick a plan to start adding players.</p>}
+      {trialOver && <p className="plan-note">{trialOver}</p>}
+      {kind === 'league' && plan && !club && !paid && !overFree && (
+        <p className="muted small">
+          Growing past {LEAGUE_TIERS[0].maxPlayers}? {(plan.edition ?? 1) > 1 ? 'A bigger league needs a plan.' : `The first ${LIMITS.leagueTrialRounds} rounds are free at any size.`}
+        </p>
+      )}
       {need && (paid || kind === 'tournament') && (
         <p className="plan-over">{players} players is more than this plan covers. New players can’t be added until it’s upgraded.</p>
       )}
@@ -164,7 +175,7 @@ export default function PlanCard({ data, reload }) {
                 {busy === `${kind}:${t.key}` ? 'Opening checkout…' : `${offer(need ? 'Or' : paid ? 'Upgrade' : 'Get', t)} · ${money(upgradeCents(t.cents, plan.spentCents))}`}
               </button>
             ))}
-          {kind === 'league' && paid && (
+          {kind === 'league' && (paid || (!overFree && used >= cap - 3)) && (
             <div className="row2">
               <button className="btn btn-ghost outline" disabled={!!busy} onClick={() => go('rounds', 'one')}>
                 {busy === 'rounds:one' ? 'Opening…' : '+1 round · $10'}

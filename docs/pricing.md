@@ -1,4 +1,4 @@
-# Pricing plan (revised Nov 27, 2026, not live yet)
+# Pricing plan (live since Dec 22, 2026; leagues revised Jan 2, 2027)
 
 The app is free to download and use. Everyone who plays needs a Scribble
 account (members only). Organizers pay; players never do. Prices scale with
@@ -10,7 +10,7 @@ field size, so big events pay more and small groups can try everything free.
 | Crew | **$49 / year** | A regular group's recurring game: unlimited players, a running money tally across the season, group standings. **Not built yet.** (Free **Clubs**, the group chat with round plans, polls and tournament sign-ups, shipped Dec 2026 and stay free.) |
 | Tournament | **Free** up to 16 players · **$19.99** up to 40 · **$49** up to 144 | Each organizer's **first tournament is free** at any size up to 144. Every round must fall within **7 days** of the first round. Over 144: club plan. |
 | Annual tournament | Same as a tournament, **per year** | A tournament played every year (e.g. a group's Ryder Cup) is marked Annual. Each year ("Run it again") is a new paid tournament plan at the same prices: free up to 16, **$19.99** up to 40, **$49** up to 144. The first-tournament-free deal covers only its first year. Past years, champions and lifetime player records stay free forever. |
-| League | **$99** up to 16 players · **$199** up to 60 · **$349** for 61+ | Per season: **15 played rounds or 12 months**, whichever comes first. Extra rounds sold as add-ons ($10 each or $49 for 10). |
+| League | **Free** up to 16 players · **$49** for 17–30 · **$99** for 31+ (the owner's call, Jan 2, 2027: cheap leagues bring in golfers; was $99 / $199 / $349) | A league over 16 players gets its **first 3 rounds free** (first season only; counted as rounds are added). Per season, free or paid: **15 played rounds or 12 months**, whichever comes first. Extra rounds sold as add-ons ($10 each or $49 for 10). |
 | Club | **$999 / year** (**$499** founding price for the first 50 clubs) | Every league and tournament at the venue, any size, plus branding and staff accounts. Must stay above the price of the leagues it replaces. |
 
 The old $9.99/month unlimited-tournaments plan is dropped: it overlapped

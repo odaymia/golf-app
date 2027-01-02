@@ -58,7 +58,7 @@ describe('checkout helpers', () => {
     expect(safeReturn('not a url', app)).toBe('https://scribblegolfclub.com/app/');
   });
   it('an upgrade pays the difference, the same on both sides', () => {
-    for (const [tier, spent] of [[4900, 1999], [1999, 0], [1999, 4900], [34900, 9900]]) {
+    for (const [tier, spent] of [[4900, 1999], [1999, 0], [1999, 4900], [9900, 4900]]) {
       expect(upgradeCents(tier, spent)).toBe(serverUpgrade(tier, spent));
     }
     expect(upgradeCents(4900, 1999)).toBe(2901);
@@ -75,11 +75,13 @@ describe('what to buy', () => {
     expect(tierToBuy({ kind: 'tournament', players: 100, firstFree: true })).toBe(null);
     expect(tierToBuy({ kind: 'tournament', players: 200 })).toBe(null); // club plan territory
   });
-  it('leagues always need a plan; club covers everything', () => {
-    expect(tierToBuy({ kind: 'league', players: 4 }).key).toBe('up16');
+  it('leagues: free up to 16, $49 up to 30, $99 past that; club covers everything', () => {
+    expect(tierToBuy({ kind: 'league', players: 16 })).toBe(null);
+    expect(tierToBuy({ kind: 'league', players: 30 })).toMatchObject({ key: 'up60', cents: 4900 });
+    expect(tierToBuy({ kind: 'league', players: 31 })).toMatchObject({ key: 'unlimited', cents: 9900 });
     expect(tierToBuy({ kind: 'league', players: 61, paidTier: 'up60' }).key).toBe('unlimited');
     expect(tierToBuy({ kind: 'league', players: 61, club: true })).toBe(null);
-    expect(fieldSizeProblem({ kind: 'league', players: 20, paidTier: 'up16' }, true)).toMatch(/Upgrade/);
+    expect(fieldSizeProblem({ kind: 'league', players: 31, paidTier: 'up60' }, true)).toMatch(/Upgrade/);
     expect(fieldSizeProblem({ kind: 'league', players: 20, club: true }, true)).toBe(null);
   });
   it('extra rounds come from the plan; a club plan lifts round limits', () => {

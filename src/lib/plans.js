@@ -54,19 +54,22 @@ export const LIMITS = {
   tournamentDays: 7, // every round within 7 days of the first
   leagueRounds: 15, // played rounds per league season (+ add-ons)
   leagueMonths: 12, // season length from creation
+  leagueTrialRounds: 3, // a league over the free size: first rounds free (first season)
 };
 
 // Prices in integer cents. Field-size tiers: the cheapest tier whose
-// maxPlayers covers the field (null = no cap). Tournaments free up to 16.
+// maxPlayers covers the field (null = no cap). Free up to 16 players.
+// League keys are from the first prices ('up60' is now up to 30): app versions
+// already on phones and plan_tiers (billing.sql) use them, so don't rename.
 export const TOURNAMENT_TIERS = [
   { key: 'free', maxPlayers: 16, cents: 0 },
   { key: 'up40', maxPlayers: 40, cents: 1999 },
   { key: 'up144', maxPlayers: 144, cents: 4900 },
 ];
 export const LEAGUE_TIERS = [
-  { key: 'up16', maxPlayers: 16, cents: 9900 },
-  { key: 'up60', maxPlayers: 60, cents: 19900 },
-  { key: 'unlimited', maxPlayers: null, cents: 34900 },
+  { key: 'up16', maxPlayers: 16, cents: 0 },
+  { key: 'up60', maxPlayers: 30, cents: 4900 },
+  { key: 'unlimited', maxPlayers: null, cents: 9900 },
 ];
 export const PRICES = {
   crewYear: 4900, // a regular group's recurring game (Crew features not built yet)
@@ -94,22 +97,36 @@ export function tournamentPlan(players, live = plansLive()) {
 }
 
 // A message when `players` won't fit the tier paid for, else null.
-// paidTier: the tier key bought (none = free; leagues have no free tier).
+// paidTier: the tier key bought (none = free, up to 16 players).
+// trial: a league with free rounds left (any size).
 // firstFree: the organizer's first tournament, free at any size up to 144.
 // club: the venue's club plan covers every size.
-export function fieldSizeProblem({ kind = 'league', players, paidTier = null, firstFree = false, club = false }, live = plansLive()) {
-  if (!live || club) return null;
+export function fieldSizeProblem({ kind = 'league', players, paidTier = null, firstFree = false, club = false, trial = false }, live = plansLive()) {
+  if (!live || club || (kind === 'league' && trial)) return null;
   const need = tierFor(kind, players);
   if (!need) return `${players} players is more than any ${kind} plan covers. A club plan covers any size.`;
   if (kind === 'tournament' && firstFree) return null;
   const tiers = tiersFor(kind);
-  const paid = tiers.find((t) => t.key === paidTier) ?? (kind === 'tournament' ? tiers[0] : null);
-  if (paid && (paid.maxPlayers == null || players <= paid.maxPlayers)) return null;
+  const paid = tiers.find((t) => t.key === paidTier) ?? tiers[0];
+  if (paid.maxPlayers == null || players <= paid.maxPlayers) return null;
   const price = `$${(need.cents / 100).toFixed(2)}`;
-  if (paid?.cents === 0) return `Free ${kind}s are up to ${paid.maxPlayers} players. A ${kind} of ${players} players is ${price}.`;
-  return paid
-    ? `This ${kind} is paid for up to ${paid.maxPlayers} players. Upgrade to fit ${players} (${price}).`
-    : `A ${kind} of ${players} players is ${price}.`;
+  if (paid.cents === 0) return `Free ${kind}s are up to ${paid.maxPlayers} players. A ${kind} of ${players} players is ${price}.`;
+  return `This ${kind} is paid for up to ${paid.maxPlayers} players. Upgrade to fit ${players} (${price}).`;
+}
+
+// What was really paid for. league_plan() reports it as `bought`; its
+// `paidTier` also covers free leagues, for app versions up to 1.1.3.
+export const boughtTier = (plan) => (plan && 'bought' in plan ? plan.bought : plan?.paidTier) ?? null;
+
+// Adding a round to a league over the free size with no plan: the first 3
+// rounds of its first season are free. rounds = this season's so far.
+export function leagueTrialProblem({ players, rounds, plan }, live = plansLive()) {
+  if (!live || !plan || plan.club || boughtTier(plan)) return null;
+  const free = LEAGUE_TIERS[0].maxPlayers;
+  if (players <= free) return null;
+  if ((plan.edition ?? 1) > 1) return `Leagues over ${free} players need a plan each season. Pick one on the league page to add rounds.`;
+  if (rounds < LIMITS.leagueTrialRounds) return null;
+  return `Leagues over ${free} players get ${LIMITS.leagueTrialRounds} free rounds. Pick a plan on the league page to add more.`;
 }
 
 const DAY = 86400000;
@@ -173,6 +190,7 @@ export function planTerms(kind, { start = null } = {}) {
   const end = seasonEnds(start);
   const day = end?.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   return [
+    ['Free', `Up to ${LEAGUE_TIERS[0].maxPlayers} players. Bigger leagues get their first ${LIMITS.leagueTrialRounds} rounds free`],
     ['Rounds', `${LIMITS.leagueRounds} rounds a season. A round counts once it has a score, so rainouts don’t`],
     ['Time', `${LIMITS.leagueMonths} months from the start of the season${day ? ` (until ${day})` : ''}, or when the rounds are used, whichever is first`],
     ['Players', 'Up to the size you pick. People watching don’t count'],
@@ -193,7 +211,7 @@ export function addRoundProblem(data, date, live = plansLive()) {
     // keeps last year's players: this year's plan comes first).
     const field = data.plan
       ? fieldSizeProblem(
-          { kind, players: data.plan.players ?? data.members.length, paidTier: data.plan.paidTier, firstFree: !!data.plan.firstFree, club: !!data.plan.club },
+          { kind, players: data.plan.players ?? data.members.length, paidTier: boughtTier(data.plan), firstFree: !!data.plan.firstFree, club: !!data.plan.club },
           live,
         )
       : null;
@@ -201,7 +219,10 @@ export function addRoundProblem(data, date, live = plansLive()) {
   }
   // A league plan is per season (league_seasons.sql): 12 months from the season's start.
   const start = data.plan?.seasonStart ?? data.season?.startedAt ?? data.league.createdAt;
-  return leagueRoundProblem({ events: data.events, scores: data.scores, createdAt: start, extraRounds: data.plan?.extraRounds ?? 0 }, live);
+  const players = data.plan?.players ?? data.members?.length ?? 0;
+  const bought = boughtTier(data.plan);
+  const size = bought ? fieldSizeProblem({ kind, players, paidTier: bought }, live) : null;
+  return size ?? leagueTrialProblem({ players, rounds: data.events.length, plan: data.plan }, live) ?? leagueRoundProblem({ events: data.events, scores: data.scores, createdAt: start, extraRounds: data.plan?.extraRounds ?? 0 }, live);
 }
 
 // The next tier to offer when a field of `players` doesn't fit what's paid

@@ -3,7 +3,7 @@
 // with no signal wait in a queue until they can be sent.
 import { supabase } from './supabase.js';
 import { formatPoints, formatWithPoints } from './league/ryder.js';
-import { fieldSizeProblem, plansLive } from './plans.js';
+import { boughtTier, fieldSizeProblem, plansLive } from './plans.js';
 import { isComingUp } from './homeRound.js';
 import { clubBrand } from './clubs.js';
 
@@ -428,7 +428,7 @@ async function checkField(leagueId, adding) {
   if (!plansLive() || adding <= 0) return;
   const { data: plan, error } = await supabase.rpc('league_plan', { p_league: leagueId });
   if (error || !plan) return;
-  const msg = fieldSizeProblem({ kind: plan.kind, players: plan.players + adding, paidTier: plan.paidTier, firstFree: plan.firstFree, club: plan.club });
+  const msg = fieldSizeProblem({ kind: plan.kind, players: plan.players + adding, paidTier: boughtTier(plan), firstFree: plan.firstFree, club: plan.club, trial: plan.trial });
   if (msg) throw new Error(msg);
 }
 

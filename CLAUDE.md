@@ -832,17 +832,19 @@ club plan's payment is still off.
 - Not built: a dashboard across all events, a public club page (check the club
   is real before one exists), changing the owner.
 
-## Pricing (not live)
+## Pricing (live since Dec 22, 2026)
 
 Plan in docs/pricing.md (organizers pay, players never do; priced by field
 size): casual free up to 8 players; Crew $49/yr (recurring group, not
 built); tournament free up to 16 / $19.99 up to 40 / $49 up to 144, first
-one free, rounds within 7 days, an annual tournament pays again each year; league $99 up to 16 / $199 up to 60 / $349
-for 61+ per season (15 played rounds or 12 months, add-on rounds); club
+one free, rounds within 7 days, an annual tournament pays again each year; league free up to 16 / $49 up to 30 / $99
+for 31+ per season, first 3 rounds free over 16 (15 played rounds or 12 months, add-on rounds); club
 $999/yr ($499 founding). Limits and prices (cents) in `lib/plans.js`
-(tested) behind `PLANS_LIVE = false`; checked in casual Setup (player
-count) and every add-round screen (`AddRound`, desktop Schedule). `fieldSizeProblem` is not wired yet. Turn on together with
-Stripe + server-side checks (see the doc).
+(tested), on through the database switch (`PLANS_LIVE` stays false); checked in
+casual Setup (player count), adding players (`checkField`) and every add-round
+screen (`AddRound`, desktop Schedule), and enforced by billing.sql. League tier
+keys are old names (`up60` = up to 30): apps up to 1.1.3 read `paidTier` from
+`plan_for_league`, newer ones `bought` / `trial` / `trialLeft`.
 
 ## Owner dashboard
 

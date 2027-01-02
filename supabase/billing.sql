@@ -29,9 +29,11 @@ insert into public.plan_tiers (kind, key, max_players, cents) values
   ('tournament', 'free', 16, 0),
   ('tournament', 'up40', 40, 1999),
   ('tournament', 'up144', 144, 4900),
-  ('league', 'up16', 16, 9900),
-  ('league', 'up60', 60, 19900),
-  ('league', 'unlimited', null, 34900),
+  -- Keys kept from the first prices ('up60' now means up to 30), so app
+  -- versions already on phones still understand them.
+  ('league', 'up16', 16, 0),
+  ('league', 'up60', 30, 4900),
+  ('league', 'unlimited', null, 9900),
   ('rounds', 'one', 1, 1000),
   ('rounds', 'ten', 10, 4900)
 on conflict (kind, key) do update set max_players = excluded.max_players, cents = excluded.cents;
@@ -187,6 +189,10 @@ declare
   players int;
   enforced boolean;
   season_start timestamptz;
+  edition int;
+  free_max int;
+  n_rounds int;
+  trial boolean := false; -- a league's first 3 rounds are free at any size
 begin
   select * into lg from leagues where id = p_league;
   if lg.id is null then return null; end if;
@@ -257,10 +263,25 @@ begin
   -- 'club', below) because the apps check those, not 'enforced'.
   if coalesce((cfg ->> 'on')::boolean, false) and not enforced then free := true; end if;
 
+  -- Leagues: free up to 16 players; bigger ones get their first 3 rounds
+  -- free (first season only, counted as rounds are added, this season's).
+  edition := public.league_season_number(p_league);
+  select count(*) into n_rounds from league_events e
+  where e.league_id = p_league and not coalesce((to_jsonb(e) ->> 'past')::boolean, false);
+  select max_players into free_max from plan_tiers where kind = 'league' and key = 'up16';
+  trial := v_kind = 'league' and paid.key is null and edition = 1 and n_rounds <= 3;
+
   return jsonb_build_object(
     'kind', v_kind,
-    'paidTier', paid.key,
-    'paidMax', paid.max_players,
+    -- What apps up to 1.1.3 check ('bought' is what was really paid for):
+    -- a free league reads as the up-to-16 plan, and any size while free
+    -- rounds are left.
+    'paidTier', case when v_kind = 'league' and paid.key is null
+      then case when trial and n_rounds < 3 then 'unlimited' else 'up16' end else paid.key end,
+    'paidMax', case when v_kind = 'league' and paid.key is null then free_max else paid.max_players end,
+    'bought', paid.key,
+    'trial', trial,
+    'trialLeft', case when trial then 3 - n_rounds else 0 end,
     'spentCents', coalesce(paid.spent, 0),
     'extraRounds', extra,
     'club', club or free,  -- covered: any size, any number of rounds
@@ -269,7 +290,7 @@ begin
     'players', players,
     'enforced', enforced,
     'seasonStart', season_start,
-    'edition', public.league_season_number(p_league)
+    'edition', edition
   );
 end $$;
 
@@ -297,19 +318,18 @@ declare
 begin
   if pl is null or not (pl ->> 'enforced')::boolean or (pl ->> 'club')::boolean then return null; end if;
   if v_kind = 'tournament' and (pl ->> 'firstFree')::boolean and p_players <= 144 then return null; end if;
-  if pl ->> 'paidTier' is not null then
+  if (pl ->> 'trial')::boolean then return null; end if;  -- a league's first 3 rounds: any size
+  if pl ->> 'bought' is not null then
     if pl ->> 'paidMax' is null then return null; end if;
     cap := (pl ->> 'paidMax')::int;
-  elsif v_kind = 'tournament' then
-    select max_players into cap from plan_tiers where plan_tiers.kind = 'tournament' and key = 'free';
   else
-    cap := 1;  -- leagues have no free tier: just the organizer until a plan is bought
+    select max_players into cap from plan_tiers where plan_tiers.kind = v_kind and cents = 0;
   end if;
   if p_players <= cap then return null; end if;
-  if pl ->> 'paidTier' is null and v_kind = 'league' then
-    return 'A league needs a plan before players can be added. Pick one on the league page.';
+  if pl ->> 'bought' is null and v_kind = 'league' then
+    return format('Free leagues are up to %s players after the first 3 rounds. Pick a plan on the league page for more.', cap);
   end if;
-  if pl ->> 'paidTier' is null then
+  if pl ->> 'bought' is null then
     return format('Free tournaments are up to %s players. Upgrade on the tournament page to add more.', cap);
   end if;
   select key, cents into need from plan_tiers
@@ -382,6 +402,21 @@ begin
     -- seasons), and only this season's rounds count (past ones are done).
     if now() > coalesce((pl ->> 'seasonStart')::timestamptz, lg.created_at) + interval '12 months' then
       raise exception 'This league''s 12-month season is over. Start a new season to keep playing.' using errcode = 'P0001';
+    end if;
+    -- More than 16 players and no plan: the first 3 rounds are free. Counted
+    -- here, not in plan_for_league, so rounds added together all count.
+    if pl ->> 'bought' is null and (pl ->> 'players')::int > (pl ->> 'paidMax')::int
+       and ((pl ->> 'edition')::int > 1 or (
+         select count(*) from league_events e where e.league_id = new.league_id
+           and not coalesce((to_jsonb(e) ->> 'past')::boolean, false)) >= 3) then
+      raise exception '%', case when (pl ->> 'edition')::int > 1
+        then format('Leagues over %s players need a plan each season. Pick one on the league page to add rounds.', pl ->> 'paidMax')
+        else format('Leagues over %s players get 3 free rounds. Pick a plan on the league page to add more.', pl ->> 'paidMax') end
+        using errcode = 'P0001';
+    end if;
+    -- A plan that's too small for the field (bought for 30, now 31+).
+    if pl ->> 'bought' is not null and (pl ->> 'players')::int > coalesce((pl ->> 'paidMax')::int, 100000) then
+      raise exception '%', public.field_size_problem(new.league_id, (pl ->> 'players')::int) using errcode = 'P0001';
     end if;
     select count(*) into played from league_events e
     where e.league_id = new.league_id
