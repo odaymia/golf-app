@@ -17,7 +17,8 @@ import FoursomeGames from './FoursomeGames.jsx';
 import { groupOf } from '../lib/league/groups.js';
 import { roundField } from '../lib/league/foursomeGames.js';
 import LeagueChat, { ChatButton, useChatUnread } from './LeagueChat.jsx';
-import { ActionButton, AppHeader, LivePill, PageTitle, StateNote, StatusChip, TextTabs } from './ui.jsx';
+import RoundAlerts, { useRoundAlerts } from './RoundAlerts.jsx';
+import { ActionButton, AppHeader, LivePill, MoreMenu, PageTitle, StateNote, StatusChip, TextTabs } from './ui.jsx';
 
 // initialTab: 'results' | 'score' | 'manage'; onTab(tab) when it changes.
 export default function LeagueEvent({ data, eventId, me, reload, onBack, initialTab = 'results', onTab = () => {} }) {
@@ -34,6 +35,7 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
   };
   const [chat, setChat] = useState(false);
   const chatUnread = useChatUnread(data.league?.id, me?.userId, chat);
+  const alerts = useRoundAlerts(event, me);
   useLiveLeaderboard(data, event, computed, me); // iPhone lock-screen board
   useLeagueRoundPlayed(data, event, me);
   if (!event) return null;
@@ -53,14 +55,20 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
   // Short on screen so it never cuts off next to the logo.
   const back = { label: data.league.settings?.kind === 'tournament' ? 'Tournament' : 'League', ariaLabel: `Back to ${leagueName}`, onClick: onBack };
   const chatBtn = me ? <ChatButton unread={chatUnread} onClick={() => setChat(true)} /> : null;
-  const chatPanel = chat && (
-    <LeagueChat leagueId={data.league.id} title={leagueName} people={data.people ?? data.members} me={me} isAdmin={isAdmin} onClose={() => setChat(false)} />
+  const people = data.people ?? data.members;
+  // Chat, and alerts from other players: over whichever tab is open.
+  const overlays = (
+    <>
+      {chat && <LeagueChat leagueId={data.league.id} title={leagueName} people={people} me={me} isAdmin={isAdmin} onClose={() => setChat(false)} />}
+      <RoundAlerts state={alerts} event={event} league={data.league} members={data.members} people={people} me={me} />
+    </>
   );
+  const sendAlert = alerts.on && { label: 'Send an alert', onClick: () => alerts.write() };
 
   if (tab === 'score')
     return (
       <>
-        {chatPanel}
+        {overlays}
         {canScore ? (
           <LeagueScore
             data={data}
@@ -72,6 +80,7 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
             reload={reload}
             back={back}
             chat={chatBtn}
+            sendAlert={sendAlert}
             onResults={() => setTab('results')}
             onManage={isAdmin ? () => setTab('manage') : null}
           />
@@ -89,8 +98,17 @@ export default function LeagueEvent({ data, eventId, me, reload, onBack, initial
   const canEnter = canScore && me && !viewer;
   return (
     <div className={`screen ${canEnter && tab === 'results' ? 'has-dock' : ''}`}>
-      {chatPanel}
-      <AppHeader layout="split" back={back} action={chatBtn} />
+      {overlays}
+      <AppHeader
+        layout="split"
+        back={back}
+        action={
+          <>
+            {chatBtn}
+            <MoreMenu label="Round options" items={[sendAlert]} />
+          </>
+        }
+      />
       <PageTitle
         aside={final ? <StatusChip>Final</StatusChip> : Object.values(result.players).some((p) => p.thru > 0) ? <LivePill /> : null}
         sub={

@@ -187,6 +187,7 @@ export const GUIDES = [
           'Enter scores for your own group. Any player in the group can do it.',
           'Tap **Leaderboard** to see how everyone’s doing, live.',
           'Want side games with your foursome too? Tap **Money** and add them. They don’t change the leaderboard.',
+          'Lost a club? Tap **⋯**, then **Send an alert**. Pick a group or everyone, and it pops up on their screen while they have the round open.',
         ],
       },
       {
@@ -241,6 +242,7 @@ export const GUIDES = [
         steps: [
           'Players tap **Tee off** and score their own group. The leaderboard updates by itself.',
           'Under **Board**, turn on the **Live leaderboard link** so family can follow without an account. It has a big screen view for the clubhouse TV.',
+          'Need everyone’s attention, like for weather? Open the round, tap **⋯**, then **Send an alert**.',
           'When every group has submitted, open the round, tap **Manage**, then **Mark round final**.',
         ],
         tip: 'Playing it again next year? Turn on **We play it every year** to keep past champions and lifetime records.',

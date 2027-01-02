@@ -370,6 +370,7 @@ supabase/invites.sql  league_members.invite_status, league_events.rsvp,
 supabase/league_chat.sql  league_chat (one chat room per league/tournament) +
                     league_chat_reports
 supabase/foursome_games.sql  group_side_games (each foursome's own side games) + can_edit_group_games()
+supabase/round_alerts.sql  round_alerts + send_round_alert(): pop-up alerts to groups or everyone in a round
 supabase/join_code.sql  join_league: reserved spot or else spectator (one Join button)
 supabase/watchers.sql  league_members.plays, role 'viewer', watch_league(), stop_watching(),
                     join_league upgrade, can_score refuses viewers/non-players
@@ -1258,6 +1259,19 @@ search, sort, CSV.
   as yourself, blocked people hidden both ways, delete your own (the
   commissioner any). Tap a message: Delete / Report (league_chat_reports,
   write-only) / Block. 500 characters max. No notifications.
+- Alerts during a round (`RoundAlerts.jsx`, `lib/league/alerts.js` tested,
+  `lib/roundAlerts.js` the only code touching the table;
+  supabase/round_alerts.sql): ⋯ → **Send an alert** on Enter scores and
+  Results, to everyone or picked groups (`event.groups`, else the matches'
+  foursomes), 200 characters, with starters (Lost a club, Found a club, Play
+  through, Weather). It pops up fixed over whatever tab of the round they have
+  open (checked every 10 s, 6 hours at most) until **Got it** (remembered per
+  phone); Reply goes to the sender's group; Report uses league_chat_reports.
+  Sender or organizer can Take back. Sent only through `send_round_alert()`:
+  players and organizers, not watchers, not on a final round, 10 per 10
+  minutes; only the people it's for, the sender and organizers can read it.
+  No push yet: it shows only with the round open. SQL rules tested in PGlite
+  (scratch script, not in the repo).
 - Payouts by place (`league/payouts.js`, tested; UI `Payouts.jsx`): purse =
   entry x entrants, or a fixed purse; percent per place (presets winner /
   60-40 / 50-30-20 / 40-30-20-10 / 35-25-18-13-9, or custom; scaled to pay

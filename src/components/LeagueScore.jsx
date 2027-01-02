@@ -27,9 +27,9 @@ const TABS = [
 
 // Scores, Leaderboard, Money and Card for one group in a league or tournament
 // round. They all share this component, so switching never drops a score.
-// back: { label, onClick }; chat: the Chat button; onResults / onManage open
+// back: { label, onClick }; chat: the Chat button; sendAlert: its menu item; onResults / onManage open
 // the round's own page.
-export default function LeagueScore({ data, event, me, result, indexes, settings, reload, back, chat, onResults, onManage }) {
+export default function LeagueScore({ data, event, me, result, indexes, settings, reload, back, chat, sendAlert = null, onResults, onManage }) {
   const holes = event.course.holes;
   const scored = useMemo(() => data.scores[event.id] ?? {}, [data.scores, event.id]);
   // Open straight on my foursome's card (players and a playing commissioner).
@@ -238,6 +238,7 @@ export default function LeagueScore({ data, event, me, result, indexes, settings
             <MoreMenu
               label="Round options"
               items={[
+                sendAlert,
                 { label: 'Round results', onClick: onResults },
                 onManage && { label: 'Manage round', onClick: onManage },
                 ...extra,
