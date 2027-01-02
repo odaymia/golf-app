@@ -316,7 +316,10 @@ review@scribblegolfclub.com and its password), then paste:
 > opens, sign-up completed, round played). The app works the same either way,
 > and shows no ads.
 >
-> Paid organizer plans are not offered in this version.
+> Paid plans: organizers of larger leagues and tournaments can buy a plan, and
+> golfers can subscribe to an instructor. On the US storefront, Buy and
+> Subscribe open Stripe's web checkout in Safari (an external purchase link);
+> the app never takes card details. Outside the US these buttons are hidden.
 
 ## Age rating (App Store Connect → App Information → Age Rating)
 
@@ -357,7 +360,7 @@ Data.
 | Other Data → handicap index, home course, GHIN number (self-reported) | App Functionality | No |
 
 Not collected: location, contacts, health, financial info, browsing or search
-history, purchases. When paid plans go live, add
+history, purchases. Paid plans are live, so it includes
 **Purchases → Purchase History** (App Functionality). Payments are on Stripe's
 page; the app never sees card details.
 

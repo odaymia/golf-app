@@ -109,9 +109,10 @@ watch the first genuine customer's payment. What to check on it:
 
 Status Dec 22, 2026: Stripe verified, live Connect / key / webhooks / test-id
 cleanup done, live instructor and organizer ($99) checkouts both open with the
-right price and logo, Purchase History added in App Privacy. Not confirmed:
-that the billing SQL was run, that the Stripe `stripe-webhook` destination is
-Active, and whether the switch below has been run.
+right price and logo, Purchase History added in App Privacy. **Both switches have been
+ON since Dec 22, 2026, 23:19 UTC** (confirmed by the owner's query on Jan 1, 2027;
+billing SQL is in). Not confirmed: the Stripe `stripe-webhook` destination is
+Active.
 
 Turn either off again by running the same line with `false`.
 
