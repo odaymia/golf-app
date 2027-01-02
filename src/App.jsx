@@ -9,7 +9,7 @@ import UsernamePrompt from './components/UsernamePrompt.jsx';
 import PushAskHost, { askAboutAlerts } from './components/PushAsk.jsx';
 import { JoinSheet } from './components/golf/parts.jsx';
 import League from './components/League.jsx';
-import LeagueBuilder from './components/LeagueBuilder.jsx';
+import NewLeague from './components/league/NewLeague.jsx';
 import NewTournament from './components/tournament/NewTournament.jsx';
 import ClubPage, { NewClub } from './components/ClubPage.jsx';
 import { claimMyInvites, createLeague, createTournament, discardTournament, joinLeague } from './lib/leagueApi.js';
@@ -501,7 +501,7 @@ function Screens() {
     return newKind === 'tournament' ? (
       <NewTournament club={newFor} onCancel={cancel} onCreate={(t) => create(createTournament, t)} onDiscard={discardTournament} />
     ) : (
-      <LeagueBuilder club={newFor} onCancel={cancel} onSave={(l) => create(createLeague, l)} />
+      <NewLeague club={newFor} onCancel={cancel} onCreate={(l) => create(createLeague, l)} onTournament={() => setNewKind('tournament')} />
     );
   }
   if (screen === 'newClub') return <NewClub onBack={() => setScreen('profile')} onCreated={openClub} />;

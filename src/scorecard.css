@@ -1669,3 +1669,31 @@ html.guiding, html.guiding body { overflow: hidden; }
 .pa-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: #065025; overflow: hidden; }
 .pa-icon .logo { width: 36px; height: auto; filter: brightness(0) invert(1); }
 .pa-nav { display: grid; gap: 6px; margin-top: 22px; }
+
+/* Six or seven steps (New league) on a phone: no lines, smaller circles. */
+@media (max-width: 520px) {
+  .steps.many.lots { margin-right: 0; }
+  .steps.many.lots li + li { flex: 0 0 auto; }
+  .steps.many.lots li + li::before { display: none; }
+  .steps.many.lots button { min-width: 28px; gap: 6px; }
+  .steps.many.lots b { width: 26px; height: 26px; font-size: 14px; }
+}
+
+/* League rules (components/league/LeagueRules.jsx) */
+.rule-q { margin: 0; padding: 16px 0; border: 0; border-bottom: 1px solid var(--divider); min-width: 0; }
+.rule-q legend { float: left; width: 100%; margin-bottom: 10px; padding: 0; font-weight: 700; font-size: 16.5px; }
+.rule-q .chips { clear: both; }
+.rule-preview { margin: 12px 0 0; padding-left: 12px; border-left: 3px solid var(--cobalt); line-height: 1.5; white-space: pre-line; }
+.rule-row { margin-bottom: 14px; text-align: right; }
+.rule-row textarea { display: block; width: 100%; line-height: 1.45; }
+.rule-row .text-btn { min-height: 40px; color: var(--down); }
+.rule-edit { margin-bottom: 18px; }
+.rule-actions { display: flex; gap: 10px; margin: 4px 0 8px; }
+.rule-actions .btn { flex: 1; }
+.rule-sec { margin-top: 22px; }
+.rule-sec ul { margin: 0; padding: 0; list-style: none; }
+.rule-sec li { padding: 11px 0; border-bottom: 1px solid var(--divider); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.rule-sec dl { margin: 0; }
+.rule-sec dl > div { padding: 11px 0; border-bottom: 1px solid var(--divider); }
+.rule-sec dt { font-size: 14px; color: var(--secondary, #5b6b65); font-weight: 600; }
+.rule-sec dd { margin: 2px 0 0; line-height: 1.5; }

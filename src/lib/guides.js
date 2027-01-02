@@ -299,11 +299,11 @@ export const GUIDES = [
       {
         title: 'Create it',
         steps: [
-          'On **Golf**, tap **Leagues**, then **Create a league**.',
-          'Name it and say who plays: single players or teams.',
-          'Pick how each round is scored, net or gross.',
-          'Pick how the season is won.',
-          'Payouts and playoffs are optional. Tap **Create league**.',
+          'On **Golf**, tap **Leagues**, then **Create a league**. Each page asks one thing; tap **Next** to move on.',
+          'Say how many players, then pick singles, teams or two big teams.',
+          'Pick how each round is scored, net or gross, and how the season is won.',
+          'Handicaps, payouts and playoffs already have a sensible answer. Change them or keep going.',
+          'Under **Name it and check it**, give it a name and tap **Create league**.',
         ],
         tip: 'You can change most of this later from the options menu: **Edit format and settings**.',
       },
@@ -322,6 +322,15 @@ export const GUIDES = [
           'Or tap **Add Scribble members** to add people yourself.',
           'Collecting a season fee? Open **League fees** to track who has paid. Only organizers see it, and players pay you directly.',
         ],
+      },
+      {
+        title: 'Write your league rules',
+        steps: [
+          'Open the league and tap **League rules**, then **Answer the questions**: white stakes, gimmes, mulligans, pace and more. Skip any you don’t need.',
+          'Tap **See the draft**. Change any wording, or tap **Add a rule** to write your own.',
+          'Tap **Save rules**. Everyone in the league can read them.',
+        ],
+        tip: 'Format, scoring and payouts are on the page already, straight from your settings. Tap **Edit rules** any time to change yours.',
       },
       {
         title: 'Every round',

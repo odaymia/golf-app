@@ -5,6 +5,8 @@ import { byeCount, describePlayoffs, eliminationPlan, PLAYOFF_FORMATS, roundCoun
 
 // League builder: playoffs after the season (settings.playoffs).
 // s: normalized settings; set(patch) normalizes again.
+// number: its place on the format page; without one (New league, where it's a
+// step of its own) there's no heading.
 export default function PlayoffsFields({ s, set, number }) {
   const p = s.playoffs;
   const started = !!p.seeds;
@@ -13,7 +15,7 @@ export default function PlayoffsFields({ s, set, number }) {
   const setField = (i, n) => put({ fields: p.fields.map((x, j) => (j === i ? n : x)).slice(0, i + 1).concat(p.fields.slice(i + 1).filter((x) => x < n)) });
   return (
     <section className="card">
-      <h2>{number}. Playoffs</h2>
+      {number != null && <h2>{number}. Playoffs</h2>}
       <Toggle label="Playoffs after the season" checked={p.on} onChange={(on) => put({ on })} />
       {!p.on && <p className="hint">The top of the season standings can play it off at the end: a match play bracket, or cuts after each round.</p>}
       {p.on && (

@@ -58,7 +58,7 @@ export function RoundsStep({ s, set }) {
   );
 }
 
-function BigCount({ label, ...props }) {
+export function BigCount({ label, ...props }) {
   return (
     <div className="big-count">
       <Stepper label={label} {...props} />

@@ -286,6 +286,8 @@ src/
                     matches whole, singles/team matches, tee sheet
       ryder.js      Ryder Cup: foursomes from matches, match checks, scorekeeper
                     discrepancies (tested)
+      leagueSetup.js  New league draft -> steps that apply, checks, settings (tested)
+      rules.js      League rules: questions -> draft, facts from the settings (tested)
       tournamentSetup.js  New tournament draft -> settings + rounds, step
                     checks, Set up tabs, what can change later (tested)
       sideGames.js  Side games for a league/tournament round (skins, Stableford,
@@ -316,6 +318,7 @@ src/
   components/golf/  The Golf tab's My golf screens (MyGolf.jsx: Tournaments,
                     Leagues, Casual rounds), shared parts (parts.jsx: top bar,
                     Join with code sheet, fixed button) and icons (art.jsx)
+  components/league/  NewLeague (+ steps), LeagueRules
   components/tournament/  NewTournament (+ steps), TournamentSetup (Set up:
                     a tab per round), RyderTeams, RyderMatches, RoundFormatFields
   components/instructor/  InstructorSetup (teach), InstructorCard (profile:
@@ -925,6 +928,26 @@ search, sort, CSV.
 
 ## Leagues
 
+- New league (`components/league/NewLeague.jsx` + `steps.jsx`, logic in
+  `league/leagueSetup.js`, tested), one question per page like New
+  tournament: Players (price from `leaguePlan()` in plans.js; "Just one
+  event? Make a tournament"), Teams, Scoring, Season, Handicaps, Payouts
+  (with the season fee), Playoffs, then "Name it and check it". Only steps
+  that apply show (`leagueSteps`). The draft keeps every answer as given
+  (`raw`), so switching format and back loses nothing; `draftSettings` saves
+  the same settings shape `LeagueBuilder` edits (now only for existing
+  leagues and tournaments; shared parts in `SeasonFields.jsx`).
+- League rules (`LeagueRules.jsx`, `league/rules.js`, tested; leagues only;
+  a bar on the league page, "League rules" in the desktop sidebar): everyone
+  reads, organizers write. `RULE_QUESTIONS` (white stakes, gimmes, pace…)
+  each write a ready-made rule (no AI); the draft is editable, with rules of
+  their own; saved as `settings.rules` `{ answers, items, fallback,
+  updatedAt }`, no schema change. Answering again rewrites only changed
+  answers (`draftRules`). Format, scoring, points, playoffs, fee and payouts
+  are worked out from the settings every time (`leagueFacts`), never stored.
+  `fallback`: anything else goes by the course's local rules, then USGA.
+  Rules are words only: the app doesn't enforce them. `public_board()`
+  returns them with the other settings when the live link is on (not shown).
 - `leagues.settings` (jsonb) holds the format; `normalizeSettings` fills
   defaults and drops invalid combos. `teamScore` (stroke/Stableford teams):
   bestBall / best2 / best3 / best4 (the best N scores on each hole count;
@@ -1060,8 +1083,8 @@ search, sort, CSV.
   and round ids, so Try again after no signal finishes the same tournament
   instead of making a second, and leaving a half-made one removes it
   (`discardTournament`). Rounds on the same day keep their order by
-  `created_at`. Leagues still use `LeagueBuilder`, which also edits the
-  format of leagues and tournaments (shared parts in `formatFields.jsx`).
+  `created_at`. `LeagueBuilder` edits the format of existing leagues and
+  tournaments (shared parts in `formatFields.jsx`).
 - Set up (`TournamentSetup`; organizers only: a tab on the phone, where the
   leaderboard tab reads Board, and a section of the desktop console; every
   tournament and Ryder Cup, older ones too): a tab per round, with ✓ once
@@ -2001,8 +2024,8 @@ emojis; handwriting only in the logo (`public/logo.png`).
     games, players, Resume round / Settle up) / Completed (✕ deletes, or
     takes it off my list when someone else started it). **Start a round**.
 - New round: three steps (Course, Players, Games; `components/setup/`);
-  going back keeps everything. New tournament: five, with the same step
-  indicator (`setup/Steps.jsx`).
+  going back keeps everything. New tournament: five, New league: up to
+  seven, with the same step indicator (`setup/Steps.jsx`).
 - Scores / Money / Card are three views of one round, casual
   (`Play` + `Settle`) and league/tournament (`LeagueScore`, `FoursomeGames`,
   `RoundReview`), under the same header and tabs.

@@ -96,6 +96,14 @@ export function tournamentPlan(players, live = plansLive()) {
   return { free: tier?.cents === 0, maxPlayers: tier?.maxPlayers ?? null, cents: tier?.cents ?? null };
 }
 
+// The same for New league, step 1: { free, maxPlayers, cents, trialRounds }.
+// maxPlayers null = any size.
+export function leaguePlan(players, live = plansLive()) {
+  if (!live) return null;
+  const tier = tierFor('league', players);
+  return { free: tier.cents === 0, maxPlayers: tier.maxPlayers, cents: tier.cents, trialRounds: LIMITS.leagueTrialRounds };
+}
+
 // A message when `players` won't fit the tier paid for, else null.
 // paidTier: the tier key bought (none = free, up to 16 players).
 // trial: a league with free rounds left (any size).

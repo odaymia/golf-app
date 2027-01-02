@@ -38,8 +38,9 @@ import { ActionButton, AppHeader, Icon, LivePill, MoreMenu, PageTitle, SectionHe
 // (to show that season's fee tracker). onSeasons opens the Seasons screen.
 // Annual tournaments (league/annual.js): onRunAgain opens Run it again,
 // onPlayerRecord(memberId) a player's lifetime record.
+// onRules opens the League rules page (leagues only).
 // initialTab: open on that tab (Golf → Leagues → Standings / Schedule / Players).
-export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat, onBack, onSeasons = null, onRunAgain = null, onPlayerRecord = null, past = null, realAdmin = false, initialTab = null }) {
+export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat, onBack, onSeasons = null, onRules = null, onRunAgain = null, onPlayerRecord = null, past = null, realAdmin = false, initialTab = null }) {
   const computed = useLeagueComputed(data);
   const isAdmin = !past && me?.role === 'commissioner';
   const { league, members, events } = data;
@@ -198,6 +199,14 @@ export default function LeagueHome({ data, me, reload, onOpenEvent, onEditFormat
             </span>
           </button>
         )
+      )}
+      {!past && onRules && (
+        <button className="ssn-bar" onClick={onRules}>
+          <strong>League rules</strong>
+          <span className="ssn-bar-link">
+            {isAdmin && !league.settings?.rules ? 'Write yours' : 'Read'} <Icon name="next" size={18} />
+          </span>
+        </button>
       )}
       {offerAnnual && (
         <section className="panel on-pine next-round run-again">

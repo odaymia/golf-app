@@ -24,7 +24,7 @@ const SECTIONS = [
 ];
 
 // Desktop League Pro console: everything a commissioner runs, on a big screen.
-export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onLeaveClub, onDelete, onSeasons = null }) {
+export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onLeaveClub, onDelete, onSeasons = null, onRules = null }) {
   const computed = useLeagueComputed(data);
   const isAdmin = me?.role === 'commissioner';
   // Tournaments and Ryder Cups: a tab for each round under Set up.
@@ -84,6 +84,7 @@ export default function ProConsole({ data, me, reload, onBack, onSaveFormat, onL
               {label}
             </button>
           ))}
+          {onRules && <button onClick={onRules}>League rules</button>}
           {onSeasons && (!tournament || data.league.settings?.annual || data.seasons?.some((x) => x.endedAt)) && (
             <button onClick={onSeasons}>{tournament ? 'Past years' : 'Seasons'}{data.season ? ` · ${data.season.name}` : ''}</button>
           )}

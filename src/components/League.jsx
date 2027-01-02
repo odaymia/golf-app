@@ -7,6 +7,7 @@ import { setLeagueClub } from '../lib/clubs.js';
 import LeagueHome from './LeagueHome.jsx';
 import LeagueEvent from './LeagueEvent.jsx';
 import LeagueBuilder from './LeagueBuilder.jsx';
+import LeagueRules from './league/LeagueRules.jsx';
 import ProConsole from './pro/ProConsole.jsx';
 import { sideColorVars } from '../lib/league/teamColors.js';
 import { useWide } from './pro/useWide.js';
@@ -96,6 +97,11 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
     await reload();
   };
 
+  // League rules: everyone reads them, organizers write them.
+  const openRules = data.league.settings?.kind === 'tournament' ? null : () => setView({ name: 'rules' });
+  if (view.name === 'rules')
+    return <LeagueRules league={data.league} isAdmin={me?.role === 'commissioner'} reload={reload} onBack={() => setView({ name: 'home' })} />;
+
   const openSeasons = () => setView({ name: 'seasons' });
   // An annual tournament: one player's lifetime record (tapped on the page).
   const openRecord = (player) => setView({ name: 'seasons', player });
@@ -174,6 +180,7 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
     return (
       <ProConsole
         onSeasons={data.season ? openSeasons : null}
+        onRules={openRules}
         data={data}
         me={me}
         reload={reload}
@@ -234,6 +241,7 @@ function LeagueScreens({ leagueId, user, onBack, start = null, onPlace = () => {
       onOpenEvent={(eventId, tab = 'results') => setView({ name: 'event', eventId, tab })}
       onEditFormat={() => setView({ name: 'format' })}
       onSeasons={data.season ? openSeasons : null}
+      onRules={openRules}
       onRunAgain={() => setView({ name: 'newSeason' })}
       onPlayerRecord={openRecord}
       onBack={onBack}

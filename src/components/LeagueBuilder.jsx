@@ -2,19 +2,16 @@ import { useState } from 'react';
 import {
   describeLeague,
   leagueSettings,
-  MAJOR_MULTIPLIERS,
   normalizeSettings,
   placesFor,
   teamSizes,
-  POINT_PRESETS,
   scoringOptions,
-  tableForTier,
   seasonOptions,
   SCORING,
   SEASONS,
   UNITS,
 } from '../lib/league/format.js';
-import { NumberField, OptionCards, Seg, Stepper, Toggle } from './controls.jsx';
+import { OptionCards, Seg, Stepper, Toggle } from './controls.jsx';
 import { HandicapFields, SidesFields, TeamNamesField, TeamScoreField } from './formatFields.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import StablefordScoring from './StablefordScoring.jsx';
@@ -22,23 +19,18 @@ import { PayoutsEditor } from './Payouts.jsx';
 import { normalizePayouts } from '../lib/league/payouts.js';
 import { playoffsAllowed } from '../lib/league/playoffs.js';
 import PlayoffsFields from './PlayoffsFields.jsx';
+import { BestWeeksField, PointsTable, RecordFields } from './SeasonFields.jsx';
 
-const numberOrNull = (text) => {
-  const n = Number(String(text).trim());
-  return String(text).trim() === '' || !Number.isFinite(n) ? null : n;
-};
-
-// Create a league (league = null) or edit an existing league's or tournament's
-// format. New tournaments go step by step instead (tournament/NewTournament.jsx).
+// Edit an existing league's or tournament's format. New ones are made step by
+// step instead (league/NewLeague.jsx, tournament/NewTournament.jsx).
 // onSave({ name, settings }) may throw; its message is shown.
 export default function LeagueBuilder({ league, club = null, onSave, onCancel, onDelete, onLeaveClub }) {
-  const [name, setName] = useState(league?.name ?? '');
-  const [s, setS] = useState(() => leagueSettings(league?.settings ?? {}));
+  const [name, setName] = useState(league.name);
+  const [s, setS] = useState(() => leagueSettings(league.settings ?? {}));
   const isTournament = s.kind === 'tournament';
   const noun = isTournament ? 'tournament' : 'league';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [playing, setPlaying] = useState(true); // creating: am I in the field?
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false); // taking it off its club
 
@@ -57,7 +49,6 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
       await onSave({
         name: name.trim(),
         settings: { ...s, sides: s.sides.map((x) => x.trim()) },
-        playing,
       });
     } catch (e) {
       setError(e.message);
@@ -71,7 +62,7 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
         <button className="btn btn-ghost" onClick={onCancel}>
           ‹ Back
         </button>
-        <h1>{league ? (isTournament ? 'Tournament format' : 'League format') : 'New league'}</h1>
+        <h1>{isTournament ? 'Tournament format' : 'League format'}</h1>
         <span />
       </div>
 
@@ -85,7 +76,6 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
           />
         </label>
         <p className="hint">{describeLeague(s)}</p>
-        {!league && club && <p className="hint">For {club.name}. All of its staff can run it.</p>}
         {isTournament && (
           <>
             <Toggle label="We play it every year" checked={!!s.annual} onChange={(annual) => set({ annual })} />
@@ -94,12 +84,6 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
                 ? 'Annual: when this year is done, Run it again starts next year with the same players. Past years and lifetime records stay.'
                 : 'Annual tournaments keep every year’s results and give players lifetime records and championships.'}
             </p>
-          </>
-        )}
-        {!league && (
-          <>
-            <Toggle label="I’m playing in this league" checked={playing} onChange={setPlaying} />
-            {!playing && <p className="hint">You’ll run it (rounds, groups, scores) without being in the standings.</p>}
           </>
         )}
       </section>
@@ -216,33 +200,8 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
           onChange={(season) => set({ season })}
         />
         {s.season === 'points' && <PointsTable s={s} set={set} />}
-        {(s.season === 'points' || s.season === 'cumulative') && (
-          <label className="field">
-            <span>Count only the best weeks</span>
-            <select value={s.bestOf ?? ''} onChange={(e) => set({ bestOf: numberOrNull(e.target.value) })}>
-              <option value="">Every week counts</option>
-              {[4, 5, 6, 8, 10, 12, 15].map((n) => (
-                <option key={n} value={n}>
-                  Best {n} weeks
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {s.season === 'record' && (
-          <div className="row3">
-            {['win', 'tie', 'loss'].map((k) => (
-              <label key={k} className="field">
-                <span>Points for a {k}</span>
-                <input
-                  inputMode="decimal"
-                  value={s.record[k]}
-                  onChange={(e) => set({ record: { ...s.record, [k]: numberOrNull(e.target.value) ?? 0 } })}
-                />
-              </label>
-            ))}
-          </div>
-        )}
+        {(s.season === 'points' || s.season === 'cumulative') && <BestWeeksField s={s} set={set} />}
+        {s.season === 'record' && <RecordFields s={s} set={set} />}
       </section>
       )}
 
@@ -258,10 +217,10 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
 
       {error && <div className="card error-box">{error}</div>}
       <button className="btn btn-primary btn-xl" onClick={save} disabled={busy}>
-        {busy ? 'Saving…' : league ? 'Save format' : 'Create league'}
+        {busy ? 'Saving…' : 'Save format'}
       </button>
 
-      {league && club && onLeaveClub && (
+      {club && onLeaveClub && (
         <section className="card">
           <h2>Run by {club.name}</h2>
           <p className="hint">Everyone on the club’s staff can run this {noun}, and players see the club’s name and logo.</p>
@@ -291,7 +250,7 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
           )}
         </section>
       )}
-      {league && onDelete && (
+      {onDelete && (
         <section className="card danger-zone">
           <h3>Delete {noun}</h3>
           <p className="hint">
@@ -328,74 +287,6 @@ export default function LeagueBuilder({ league, club = null, onSave, onCancel, o
           }}
         />
       )}
-    </div>
-  );
-}
-
-const ordinal = (n) => {
-  const t = n % 100;
-  const suffix = t >= 11 && t <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
-  return `${n}${suffix}`;
-};
-
-// Points by finish: a preset, how much majors are worth, and one row per place.
-function PointsTable({ s, set }) {
-  const [showAll, setShowAll] = useState(false);
-  const major = tableForTier(s, 'major');
-  const rows = showAll ? s.pointsTable.length : Math.min(10, s.pointsTable.length);
-  const setPlace = (i, v) => set({ pointsPreset: 'custom', pointsTable: s.pointsTable.map((p, j) => (j === i ? v : p)) });
-
-  return (
-    <div className="points-setup">
-      <p className="hint">
-        Like the FedEx Cup: every round is a <strong>Regular</strong> event or a <strong>Major</strong>, and majors pay
-        more. You choose which rounds are majors when you add them.
-      </p>
-      <p className="label">Points style</p>
-      <Seg
-        value={s.pointsPreset}
-        options={Object.entries(POINT_PRESETS).map(([k, v]) => [k, v.label])}
-        onChange={(pointsPreset) => set({ pointsPreset })}
-      />
-      <p className="hint">{POINT_PRESETS[s.pointsPreset].help}</p>
-      <p className="label">Majors are worth</p>
-      <Seg
-        value={s.majorMultiplier}
-        options={MAJOR_MULTIPLIERS.map((m) => [m, `${m}×`])}
-        onChange={(majorMultiplier) => set({ majorMultiplier })}
-      />
-      <table className="points-table">
-        <thead>
-          <tr>
-            <th>Finish</th>
-            <th>Regular</th>
-            <th>Major</th>
-          </tr>
-        </thead>
-        <tbody>
-          {s.pointsTable.slice(0, rows).map((p, i) => (
-            <tr key={i}>
-              <td>{ordinal(i + 1)}</td>
-              <td>
-                <NumberField
-                  aria-label={`Points for ${ordinal(i + 1)}`}
-                  value={p}
-                  min={0}
-                  max={10000}
-                  onChange={(v) => setPlace(i, v)}
-                />
-              </td>
-              <td className="muted">{major[i]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {s.pointsTable.length > 10 && (
-        <button type="button" className="btn btn-ghost full" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? 'Show top 10' : `Show all ${s.pointsTable.length} places`}
-        </button>
-      )}
-      <p className="hint">Ties split the points for the places they cover. Type in any box to make your own table.</p>
     </div>
   );
 }
