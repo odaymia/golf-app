@@ -111,8 +111,8 @@ Status Dec 22, 2026: Stripe verified, live Connect / key / webhooks / test-id
 cleanup done, live instructor and organizer ($99) checkouts both open with the
 right price and logo, Purchase History added in App Privacy. **Both switches have been
 ON since Dec 22, 2026, 23:19 UTC** (confirmed by the owner's query on Jan 1, 2027;
-billing SQL is in). Not confirmed: the Stripe `stripe-webhook` destination is
-Active.
+billing SQL is in). All three Stripe webhook
+destinations are Active (Jan 1, 2027).
 
 Turn either off again by running the same line with `false`.
 
