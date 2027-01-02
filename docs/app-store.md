@@ -130,6 +130,19 @@ ios/App/App.xcodeproj/project.pbxproj), then `npm run upload:ios`. In App
 Store Connect: + next to iOS App, the new version number, paste What's New,
 pick the build, Add for Review, Submit. Screenshots and the rest carry over.
 
+**1.1.4 (replaces 1.1.3, which never came out on iPhone), What’s New:**
+
+• Alerts during a round: lost a club? Send a message that pops up on a group's screen, or everyone's, while they enter scores
+• League rules: answer a few questions and get a rules page for your league, with your formats, scoring and payouts
+• Setting up a league is easier, one question at a time
+• A simpler start for new golfers: pick your username when you sign up, and Feed, Clubs and your profile are ready right away
+• A shorter tour that takes you straight to your first round
+• New in course search: Omni Interlocken in Broomfield, Colorado
+• Small fixes and improvements
+
+In App Store Connect: remove 1.1.3 from review, change its version number to
+1.1.4, swap the build, paste the text above and the review notes below.
+
 **1.1.3 (build 202612310006, uploaded Dec 31, 2026; new first-open screens), What’s New:**
 
 • A simpler start for new golfers: pick your username when you sign up, and Feed, Clubs and your profile are ready right away
